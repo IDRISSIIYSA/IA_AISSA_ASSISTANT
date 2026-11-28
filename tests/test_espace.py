@@ -996,9 +996,12 @@ def test_voix_reponse_mixte_phrase_par_phrase(monkeypatch):
     monkeypatch.setattr(I, "_PANNE_VOIX", {"echecs": 0, "jusqu_a": 0.0})
     I._VOIX_GARDEES.clear()
     audio = I._dire_mixte("La TVA est de 20 %. The standard VAT rate in Morocco is 20 percent.", "Français")
-    from ia_aissa.parole import SILENCE_MP3
-    assert audio == b"<Fran\xc3\xa7ais>" + SILENCE_MP3 + b"<English>" and {l for l, _ in dites} == {"Français",
-                                                                                                  "English"}
+    from ia_aissa.parole import SILENCE_MP3, pause_apres, silence
+    assert audio == b"<Fran\xc3\xa7ais>" + silence(20) + b"<English>" and {l for l, _ in dites} == {"Français",
+                                                                                                    "English"}
+    # pause selon la ponctuation : ~0,48 s après un point, ~0,24 s après une virgule, ~0,36 s sinon
+    assert len(pause_apres("Fin.")) == 20 * 144 and len(pause_apres("Bon,")) == 10 * 144
+    assert pause_apres("مرحبا؟") == silence(20) and pause_apres("sans ponctuation") == silence(15) == SILENCE_MP3
     # silence : ~0,3 s de trames MP3 au format des voix edge-tts (24 kHz, mono), sans en-tête ID3
     assert SILENCE_MP3[:2] == b"\xff\xf3" and SILENCE_MP3[2] >> 4 == 6 and 1_500 < len(SILENCE_MP3) < 3_000
     dites.clear()
@@ -1419,3 +1422,28 @@ def test_voix_marocaine_pour_le_darija_en_ecriture_arabe():
     # « ف + ال » collés devant un lieu ou un moment : darija ; ailleurs, « فال… » reste de l'arabe standard
     assert detecter_langue("السلعة فالبور") == detecter_langue("كنت فالدار") == "Darija"
     assert detecter_langue("فالحل هو الحوار") == detecter_langue("فالضريبة تحسب على الدخل") == "Arabe"
+
+
+def test_vitesse_de_la_voix_choisie_par_le_visiteur(monkeypatch):
+    """La vitesse choisie (−30 % à +30 %) va jusqu'à edge-tts (paramètre rate) ; vitesse normale : appel inchangé."""
+    import ia_aissa.interface as I
+    import ia_aissa.parole as P
+    appels = []
+    monkeypatch.setattr(I, "synthetiser", lambda t, l, *v: appels.append((l, v)) or b"<v>")
+    monkeypatch.setattr(I, "_VOIX_GARDEES", {})
+    assert I._dire_mixte("Bonjour à toi.", "Français", vitesse=20) == b"<v>" and appels[-1] == ("Français", (20,))
+    I._dire_mixte("Bonjour encore.", "Français")
+    assert appels[-1] == ("Français", ())                                          # normale : comme avant
+    vus = {}
+
+    class Communication:
+        def __init__(self, texte, voix, rate="+0%"):
+            vus.update(voix=voix, rate=rate)
+
+        async def stream(self):
+            yield {"type": "audio", "data": b"mp3"}
+    import types
+    monkeypatch.setitem(__import__("sys").modules, "edge_tts", types.SimpleNamespace(Communicate=Communication))
+    assert P.synthetiser("Salut", "Français", 50) == b"mp3" and vus["rate"] == "+30%"     # borné à +30 %
+    assert P.synthetiser("Salut", "Français", -10) == b"mp3" and vus["rate"] == "-10%"
+

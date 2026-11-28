@@ -84,13 +84,36 @@ def extrait_a_lire(texte, limite=700):
     return t[:coupe + 1] if coupe > limite // 3 else t[:limite]
 
 
-def synthetiser(texte, langue):
-    """Renvoie l'audio MP3 de la réponse dite par IA AISSA dans la langue demandée."""
+TRAME_MP3 = 144                  # octets d'une trame MP3 à 48 kbit/s et 24 kHz (24 ms)
+PAUSES = {"virgule": 10, "défaut": 15, "point": 20}     # en trames : ~0,24 s, ~0,36 s, ~0,48 s
+VITESSES = (-30, 30)             # bornes de la vitesse des voix, en %
+
+
+def silence(trames):
+    """Un silence de `trames` × 24 ms, au format des voix (trames du silence de référence mises bout à bout)."""
+    unites = [SILENCE_MP3[i:i + TRAME_MP3] for i in range(0, len(SILENCE_MP3), TRAME_MP3)]
+    return b"".join(unites[i % len(unites)] for i in range(trames))
+
+
+def pause_apres(texte):
+    """La pause qui suit un morceau : plus longue après un point (ou ? !), plus courte après une virgule."""
+    fin = (texte or "").rstrip()[-1:]
+    if fin in ".!?…؟":
+        return silence(PAUSES["point"])
+    if fin in ",;:،؛":
+        return silence(PAUSES["virgule"])
+    return silence(PAUSES["défaut"])
+
+
+def synthetiser(texte, langue, vitesse=0):
+    """Renvoie l'audio MP3 de la réponse dite par IA AISSA dans la langue demandée. vitesse : -30 à +30 (en %)."""
     import edge_tts
+    vitesse = max(VITESSES[0], min(VITESSES[1], int(vitesse or 0)))
 
     async def _parler():
         tampon = io.BytesIO()
-        async for morceau in edge_tts.Communicate(texte_a_dire(texte), VOIX_NEURONALES[langue]).stream():
+        async for morceau in edge_tts.Communicate(texte_a_dire(texte), VOIX_NEURONALES[langue],
+                                                  rate=f"{vitesse:+d}%").stream():
             if morceau["type"] == "audio":
                 tampon.write(morceau["data"])
         return tampon.getvalue()

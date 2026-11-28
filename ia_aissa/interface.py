@@ -239,10 +239,18 @@ _PANNE_VOIX = {"echecs": 0, "jusqu_a": 0.0}
 _VOIX_GARDEES = {}                 # texte et langue → audio : un salut ou une phrase déjà dits ne se refabriquent pas
 
 
-def _dire(texte, langue, attente=ATTENTE_VOIX_S):
+def vitesse_voix():
+    """La vitesse des voix choisie par le visiteur (en %), lue dans la session (0 : normale)."""
+    try:
+        return int(st.session_state.get("vitesse_voix", 0))
+    except Exception:
+        return 0
+
+
+def _dire(texte, langue, attente=ATTENTE_VOIX_S, vitesse=0):
     """La voix neuronale, si elle arrive à temps ; sinon None et la voix du navigateur prend le relais."""
     import threading
-    cle = (texte, langue)
+    cle = (texte, langue, vitesse)
     if cle in _VOIX_GARDEES:
         return _VOIX_GARDEES[cle]
     if time.time() < _PANNE_VOIX["jusqu_a"]:      # service vocal en panne : la voix du navigateur, sans attendre
@@ -251,7 +259,7 @@ def _dire(texte, langue, attente=ATTENTE_VOIX_S):
 
     def fabriquer():
         try:
-            resultat["audio"] = synthetiser(texte, langue)
+            resultat["audio"] = synthetiser(texte, langue, vitesse) if vitesse else synthetiser(texte, langue)
         except Exception:
             pass
     fil = threading.Thread(target=fabriquer, daemon=True)
@@ -269,7 +277,7 @@ def _dire(texte, langue, attente=ATTENTE_VOIX_S):
     return resultat.get("audio")
 
 
-def _dire_mixte(texte, langue, attente=ATTENTE_VOIX_S, ecriture_arabe=None):
+def _dire_mixte(texte, langue, attente=ATTENTE_VOIX_S, ecriture_arabe=None, vitesse=0):
     """Une réponse mixte lue phrase par phrase, chaque morceau avec la voix de sa langue (fabriqués en parallèle,
     mis bout à bout : des MP3 qui se suivent se lisent d'une traite). Une seule langue, ou une voix manquante : la
     lecture habituelle dans la langue de la réponse."""
@@ -280,19 +288,23 @@ def _dire_mixte(texte, langue, attente=ATTENTE_VOIX_S, ecriture_arabe=None):
     if len(segments) > 1:
         from concurrent.futures import ThreadPoolExecutor
         with ThreadPoolExecutor(len(segments)) as fabrique:
-            audios = list(fabrique.map(lambda s: _dire(s[1], s[0], attente), segments))
+            audios = list(fabrique.map(lambda s: _dire(s[1], s[0], attente, vitesse), segments))
         if all(audios):
-            from .parole import SILENCE_MP3
-            return SILENCE_MP3.join(audios)          # une courte pause au changement de langue (donc de voix)
-    return _dire(partie_dans_la_langue(texte, langue), langue, attente)
+            from .parole import pause_apres          # une pause au changement de langue (donc de voix), plus longue
+            sortie = audios[0]                       # après un point qu'après une virgule
+            for (_, morceau), audio in zip(segments, audios[1:]):
+                sortie += pause_apres(morceau) + audio
+            return sortie
+    return _dire(partie_dans_la_langue(texte, langue), langue, attente, vitesse)
 
 
 _VOIX_EN_COURS = {}                # jeton → {"audio", "fini", "debut"} : voix fabriquées après l'affichage
 ATTENTE_MAX_VOIX_S = 12           # au-delà, la voix du navigateur lit la réponse
 
 
-def lancer_voix(texte, langue):
-    """Fabrique la voix dans un fil d'arrière-plan et renvoie son jeton (None en mode test : voix immédiate)."""
+def lancer_voix(texte, langue, vitesse=0):
+    """Fabrique la voix dans un fil d'arrière-plan et renvoie son jeton (None en mode test : voix immédiate).
+    vitesse : lue dans la session par l'appelant (le fil d'arrière-plan n'a pas accès à la session)."""
     if SYNCHRONE:
         return None
     import threading
@@ -302,7 +314,7 @@ def lancer_voix(texte, langue):
 
     def fabriquer():
         try:
-            _VOIX_EN_COURS[jeton]["audio"] = _dire_mixte(texte, langue, attente=ATTENTE_MAX_VOIX_S)
+            _VOIX_EN_COURS[jeton]["audio"] = _dire_mixte(texte, langue, attente=ATTENTE_MAX_VOIX_S, vitesse=vitesse)
         finally:
             _VOIX_EN_COURS[jeton]["fini"] = True
     threading.Thread(target=fabriquer, daemon=True, name="ia-aissa-voix").start()
@@ -565,6 +577,20 @@ def choix_lecture():
                           "sous l'alien reste disponible quand la lecture est coupée.")
 
 
+def reglage_vitesse_voix():
+    """Vitesse des voix d'IA AISSA (−30 % à +30 %), retenue sur l'appareil (coffre du navigateur)."""
+    if "vitesse_voix" not in st.session_state:
+        try:
+            st.session_state["vitesse_voix"] = int(coffre.lire("ia_aissa_vitesse_voix") or 0)
+        except (TypeError, ValueError):
+            st.session_state["vitesse_voix"] = 0
+
+    def memoriser():
+        coffre.ecrire("ia_aissa_vitesse_voix", str(st.session_state["vitesse_voix"]))
+    st.select_slider("🗣️ Vitesse de la voix", options=[-30, -20, -10, 0, 10, 20, 30], key="vitesse_voix",
+                     format_func=lambda v: "normale" if v == 0 else f"{v:+d} %", on_change=memoriser)
+
+
 def reglages_visiteur(utilisateur):
     """Le panneau des visiteurs : comment IA AISSA répond, et leurs conversations. Rien d'autre."""
     mem = memoire()
@@ -575,6 +601,7 @@ def reglages_visiteur(utilisateur):
                         if st.session_state.get("mode_reponse") in modes else 0,
                         horizontal=True)
         st.session_state["mode_reponse"] = mode
+        reglage_vitesse_voix()
         niveaux = list(NIVEAUX)
         niveau = st.selectbox("Accompagnement (niveau scolaire, invention…)", niveaux,
                               index=niveaux.index(st.session_state.get("niveau", niveaux[0])))
@@ -650,6 +677,7 @@ def reglages(utilisateur):
                         if st.session_state.get("mode_reponse") in modes else 0,
                         horizontal=True)
         st.session_state["mode_reponse"] = mode
+        reglage_vitesse_voix()
         niveaux = list(NIVEAUX)
         niveau = st.selectbox("Accompagnement (niveau scolaire, invention…)", niveaux,
                               index=niveaux.index(st.session_state.get("niveau", niveaux[0])))
@@ -686,7 +714,8 @@ def reglages(utilisateur):
                 qui, score = qui_est_ce(empreinte, mem.visages_connus())
                 if qui:
                     texte = SALUTATIONS["Darija"][moment_de_la_journee()].format(nom=qui)
-                    st.session_state["parole"] = {"texte": texte, "audio": _dire(texte, "Darija"), "voix": "ar-MA",
+                    st.session_state["parole"] = {"texte": texte, "audio": _dire(texte, "Darija", vitesse=vitesse_voix()),
+                                                  "voix": "ar-MA",
                                                   "nouveau": True}
                 else:
                     mem.ajouter_visage(utilisateur, empreinte)
@@ -1264,7 +1293,7 @@ def espace_visiteur():
                  "ou dis-moi simplement ce qui ne va pas.").replace(" ,", ",").replace("  ", " ")
         audio = None
         if lecture_activee():                     # chaque partie avec sa voix : darija (marocaine), puis français
-            audio = _dire_mixte(texte, "Français", ecriture_arabe="Darija")
+            audio = _dire_mixte(texte, "Français", ecriture_arabe="Darija", vitesse=vitesse_voix())
         st.session_state["parole"] = {"texte": texte, "audio": audio, "voix": "ar-MA", "nouveau": True}
 
     from .espace_simulations import (MODES, afficher as afficher_simulation, barre_laterale, choix_principal,
@@ -1352,11 +1381,11 @@ def espace_visiteur():
         parole = {"texte": reponse, "audio": None, "voix": LANGUES[langue]["voix"], "nouveau": True, "etat": etat,
                   "meta": meta}
         if r["vocal"]:                  # la voix se fabrique APRÈS l'affichage : la page ne l'attend jamais
-            jeton = lancer_voix(extrait_a_lire(reponse), langue)
+            jeton = lancer_voix(extrait_a_lire(reponse), langue, vitesse_voix())
             if jeton:
                 parole.update(nouveau=False, voix_jeton=jeton)   # lue dès qu'elle est prête (relance séparée)
             else:
-                parole["audio"] = _dire_mixte(extrait_a_lire(reponse), langue)   # tests : tout de suite
+                parole["audio"] = _dire_mixte(extrait_a_lire(reponse), langue, vitesse=vitesse_voix())  # tests
         st.session_state["parole"] = parole
 
     parole = st.session_state["parole"]
