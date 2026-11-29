@@ -1458,8 +1458,14 @@ def test_mots_darija_ajoutes_depuis_l_administration(tmp_path):
     try:
         assert L.charger_mots_darija(mem) == 0
         assert L.detecter_langue("زعما الحساب مفهوم") == "Arabe"                     # « زعما » pas encore connu
-        ajoutes, refuses, connus = L.ajouter_mots_darija(mem, "زعما، bezzaf, دابا ;  ا")
+        ajoutes, refuses, connus, standard = L.ajouter_mots_darija(mem, "زعما، bezzaf, دابا ;  ا خدمة")
         assert ajoutes == ["زعما"] and refuses == ["bezzaf", "ا"] and connus == ["دابا"]
+        # « خدمة » est aussi de l'arabe standard (CGI 2026 en arabe) : mis de côté, sauf si on insiste
+        assert list(standard) == ["خدمة"] and standard["خدمة"] > 0 and "خدمة" not in L.MOTS_AJOUTES
+        assert L.ajouter_mots_darija(mem, "خدمة", forcer={"خدمة"})[0] == ["خدمة"]
+        L.retirer_mot_darija(mem, "خدمة")
+        assert L.aussi_standard("صافي") > 0 and "صافي" not in L.DARIJA_ARABE           # « صافي » : « net » en standard
+        assert "CGI" in L.reference_standard()["source"] and len(L.reference_standard()["mots"]) > 10_000
         assert L.detecter_langue("زعما الحساب مفهوم") == "Darija"
         L.MOTS_AJOUTES.clear()                                                         # redémarrage : relu en base
         assert L.charger_mots_darija(mem) == 1 and L.detecter_langue("زعما الحساب مفهوم") == "Darija"

@@ -163,7 +163,7 @@ DARIJA_ARABE = {
     # mots de liaison et questions
     "واش", "ديال", "كيفاش", "دابا", "هاد", "هادشي", "هادي", "هادا", "هادوك", "هاديك", "هاداك", "شنو", "شنا", "شكون",
     "فين", "منين", "فاش", "علاش", "شحال", "بشحال", "بزاف", "شوية", "شويا", "شي", "والو", "ياك", "راه", "راها", "راني",
-    "راك", "راكي", "واخا", "صافي", "كاين", "كاينة", "كاينين", "ماشي", "غادي", "غادية", "ديما", "البارح", "مزيان",
+    "راك", "راكي", "واخا", "كاين", "كاينة", "كاينين", "ماشي", "غادي", "غادية", "ديما", "البارح", "مزيان",
     "مزيانة", "زوين", "زوينة", "بصح", "لاباس", "داز", "نهارك", "دغيا", "حيت", "باش", "مورا",
     # possessifs « ديال… »
     "ديالك", "ديالي", "ديالو", "ديالها", "ديالنا", "ديالكم", "ديالهم",
@@ -203,23 +203,48 @@ def charger_mots_darija(memoire):
     return len(MOTS_AJOUTES)
 
 
-def ajouter_mots_darija(memoire, texte):
+_REFERENCE_STANDARD = {}
+
+
+def reference_standard():
+    """Les formes de mots de l'arabe standard d'un texte officiel de référence (le CGI 2026 en arabe), avec leur
+    nombre d'occurrences : {"source": …, "mots": {mot: n}}. Chargé au premier usage."""
+    if not _REFERENCE_STANDARD:
+        import gzip
+        import json
+        from pathlib import Path
+        with gzip.open(Path(__file__).with_name("arabe_standard_cgi.json.gz"), "rt", encoding="utf-8") as f:
+            _REFERENCE_STANDARD.update(json.load(f))
+    return _REFERENCE_STANDARD
+
+
+def aussi_standard(mot):
+    """Nombre d'occurrences du mot (ou de sa forme avec l'article « ال ») dans le texte de référence en arabe standard."""
+    mots = reference_standard()["mots"]
+    return mots.get(mot, 0) + (mots.get("ال" + mot, 0) if not mot.startswith("ال") else 0)
+
+
+def ajouter_mots_darija(memoire, texte, forcer=()):
     """Ajoute les mots en écriture arabe du texte (séparés par des espaces, virgules ou retours à la ligne).
-    Renvoie (ajoutés, refusés, déjà connus)."""
+    Un mot trouvé dans le texte de référence en arabe standard est mis de côté (il ferait lire l'arabe standard avec
+    la voix marocaine), sauf s'il est dans `forcer`. Renvoie (ajoutés, refusés, déjà connus, aussi standard
+    {mot: occurrences})."""
     import json
     candidats = [m.strip() for m in _re.split(r"[\s,،;؛]+", texte or "") if m.strip()]
-    ajoutes, refuses, connus = [], [], []
+    ajoutes, refuses, connus, standard = [], [], [], {}
     for m in candidats:
         if not _MOT_ARABE.match(m):
             refuses.append(m)
         elif m in DARIJA_ARABE or m in MOTS_AJOUTES:
             connus.append(m)
+        elif aussi_standard(m) and m not in forcer:
+            standard[m] = aussi_standard(m)
         else:
             MOTS_AJOUTES.add(m)
             ajoutes.append(m)
     if ajoutes:
         memoire.definir_reglage(CLE_MOTS_DARIJA, json.dumps(sorted(MOTS_AJOUTES), ensure_ascii=False))
-    return ajoutes, refuses, connus
+    return ajoutes, refuses, connus, standard
 
 
 def retirer_mot_darija(memoire, mot):

@@ -224,13 +224,23 @@ def mots_darija(mem):
         texte = st.text_area("Mots à ajouter (séparés par des espaces ou des virgules)", key="darija_mots",
                              placeholder="بزاف، زعما، دابا…")
         if st.button("Ajouter ces mots", key="darija_ajouter"):
-            ajoutes, refuses, connus = L.ajouter_mots_darija(mem, texte)
+            ajoutes, refuses, connus, standard = L.ajouter_mots_darija(mem, texte)
+            st.session_state["darija_standard"] = standard
             if ajoutes:
                 st.success(f"Ajouté(s) : {' '.join(ajoutes)}")
             if connus:
                 st.caption(f"Déjà connu(s) : {' '.join(connus)}")
             if refuses:
                 st.warning(f"Refusé(s) (écriture arabe uniquement, 2 à 20 lettres) : {' '.join(refuses)}")
+        standard = st.session_state.get("darija_standard") or {}
+        if standard:
+            st.warning("Mis de côté, car aussi employé en arabe standard dans le texte de référence (CGI 2026 en arabe) : "
+                       + " ; ".join(f"{m} ({n} fois)" for m, n in standard.items())
+                       + ". Ajoutés, ils feraient lire ce texte standard avec la voix marocaine.")
+            if st.button("Ajouter quand même", key="darija_forcer"):
+                ajoutes, *_ = L.ajouter_mots_darija(mem, " ".join(standard), forcer=set(standard))
+                st.session_state.pop("darija_standard", None)
+                st.success(f"Ajouté(s) malgré tout : {' '.join(ajoutes)}")
         if L.MOTS_AJOUTES:
             c = st.columns([4, 1])
             retirer = c[0].selectbox("Retirer un mot ajouté", sorted(L.MOTS_AJOUTES), key="darija_retirer")
