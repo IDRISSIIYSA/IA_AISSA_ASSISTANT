@@ -8,6 +8,7 @@ marocains (taux, lois) sur des sources fiables avant de les encoder, et noter le
 
 ## À faire
 
+- [ ] URGENT — Base Neon : le 29/11/2026, la connexion échoue (« Your account or project has exceeded the quota ») : l'application tourne en mémoire temporaire. Réduire les réveils de la base (regrouper les écritures des tâches de fond — broutage, point mémoire horaire, résumé du soir, sauvegarde — et ne plus écrire quand rien n'a changé), afficher dans l'administration le nombre de requêtes par heure, et décider avec Aissa : attendre la remise à zéro mensuelle du quota ou passer à l'offre payante de Neon
 - [x] Matières de lycée : mathématiques (limites de fonctions usuelles en l'infini), chimie (équilibrer une réaction simple)
 - [x] Matières d'université : comptabilité générale (écritures débit/crédit d'une opération), audit et contrôle interne, marketing digital, logistique (choix du mode de transport)
 - [x] Invention : matière « principes inventifs TRIZ » (galerie des idées déjà gardée en mémoire)
