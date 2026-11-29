@@ -1395,7 +1395,8 @@ def espace_visiteur():
         st.iframe(avatar(parole["texte"][:400] + ("…" if len(parole["texte"]) > 400 else ""), parole.get("audio"),
                          parole.get("voix", "fr-FR"), image, type_image or "image/png",
                          lecture_auto=parole.get("nouveau", False) and r["vocal"], etat=parole.get("etat", "normal"),
-                         indicateur=parole.get("meta"), en_haut=not st.session_state["affichage"]), height=640)
+                         indicateur=parole.get("meta"), en_haut=not st.session_state["affichage"],
+                         vitesse=vitesse_voix()), height=640)
     parole["nouveau"] = False
     if parole.get("voix_jeton"):
         attendre_la_voix()

@@ -1467,3 +1467,11 @@ def test_mots_darija_ajoutes_depuis_l_administration(tmp_path):
         assert L.detecter_langue("زعما الحساب مفهوم") == "Arabe" and L.charger_mots_darija(mem) == 0
     finally:
         L.MOTS_AJOUTES.clear()
+
+
+def test_vitesse_appliquee_aussi_a_la_voix_du_navigateur():
+    """Quand la voix neuronale manque, la voix du navigateur lit à la vitesse choisie (rate 0,7 à 1,3)."""
+    from ia_aissa.avatar import avatar
+    assert "VITESSE = 1.2" in avatar("Bonjour", en_3d=False, vitesse=20) and "u.rate = VITESSE" in avatar("Bonjour")
+    assert "VITESSE = 1.0" in avatar("Bonjour", en_3d=False)                          # normale par défaut
+    assert "VITESSE = 0.7" in avatar("Bonjour", en_3d=False, vitesse=-90)             # bornée à −30 %

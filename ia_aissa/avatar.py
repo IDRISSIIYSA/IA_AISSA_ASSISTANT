@@ -195,7 +195,7 @@ def sans_markdown(texte):
 
 
 def avatar(texte="", audio=None, code_voix="fr-FR", image=None, type_image="image/png", lecture_auto=True,
-           bulle=True, etat="normal", indicateur=None, en_3d=True, rendu="3d", en_haut=False):
+           bulle=True, etat="normal", indicateur=None, en_3d=True, rendu="3d", en_haut=False, vitesse=0):
     """Le visage d'IA AISSA qui dit `texte` : avec l'audio MP3 fourni, sinon avec la voix du navigateur.
     etat = "hyper" : portail en hyper-propulsion (« QUANTUM FUSION ») pendant l'invention.
     indicateur = {"confiance": 0-1, "details": "…"} : indicateur de méta-conscience affiché avant qu'il parle.
@@ -228,7 +228,8 @@ def avatar(texte="", audio=None, code_voix="fr-FR", image=None, type_image="imag
 {REMONTER if en_haut else ""}
 <div style="margin-top:8px; text-align:center"><button id="ecouter" class="principal" style="display:none; border-radius:999px; padding:8px 18px; background:linear-gradient(180deg,#38bdf8,#0284c7); border:none; color:#fff; font-weight:600; box-shadow:0 4px 0 #075985, 0 8px 18px rgba(2,132,199,.3)">🔊 Écouter IA AISSA</button></div>
 <script>
-const TEXTE = {js(sans_markdown(texte))}, VOIX = {js(code_voix)}, SON = {js(son)}, AUTO = {js(bool(lecture_auto))};
+const TEXTE = {js(sans_markdown(texte))}, VOIX = {js(code_voix)}, SON = {js(son)}, AUTO = {js(bool(lecture_auto))},
+      VITESSE = {js(round(1 + max(-30, min(30, int(vitesse or 0))) / 100, 2))};   // voix du navigateur : même vitesse
 const alien = document.getElementById('alien'), bouton = document.getElementById('ecouter');
 const parle = oui => {{ alien.classList.toggle('parle', oui); window.alienParle = oui; }};
 function dire() {{
@@ -239,7 +240,7 @@ function dire() {{
   }}
   if (!TEXTE) return Promise.resolve();
   speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(TEXTE); u.lang = VOIX;
+  const u = new SpeechSynthesisUtterance(TEXTE); u.lang = VOIX; u.rate = VITESSE;
   const v = choisirVoix(VOIX); if (v) u.voice = v;
   u.onstart = () => parle(true); u.onend = u.onerror = () => parle(false);
   speechSynthesis.speak(u);
