@@ -1447,3 +1447,23 @@ def test_vitesse_de_la_voix_choisie_par_le_visiteur(monkeypatch):
     assert P.synthetiser("Salut", "Français", 50) == b"mp3" and vus["rate"] == "+30%"     # borné à +30 %
     assert P.synthetiser("Salut", "Français", -10) == b"mp3" and vus["rate"] == "-10%"
 
+
+
+def test_mots_darija_ajoutes_depuis_l_administration(tmp_path):
+    """L'administratrice ajoute des mots darija (gardés en base, rechargés au démarrage) : la voix marocaine les
+    reconnaît ; un mot hors écriture arabe est refusé ; un mot retiré n'est plus reconnu."""
+    from ia_aissa import langues as L
+    from ia_aissa.memoire import Memoire
+    mem = Memoire(f"sqlite:///{tmp_path / 'm.db'}")
+    try:
+        assert L.charger_mots_darija(mem) == 0
+        assert L.detecter_langue("زعما الحساب مفهوم") == "Arabe"                     # « زعما » pas encore connu
+        ajoutes, refuses, connus = L.ajouter_mots_darija(mem, "زعما، bezzaf, دابا ;  ا")
+        assert ajoutes == ["زعما"] and refuses == ["bezzaf", "ا"] and connus == ["دابا"]
+        assert L.detecter_langue("زعما الحساب مفهوم") == "Darija"
+        L.MOTS_AJOUTES.clear()                                                         # redémarrage : relu en base
+        assert L.charger_mots_darija(mem) == 1 and L.detecter_langue("زعما الحساب مفهوم") == "Darija"
+        L.retirer_mot_darija(mem, "زعما")
+        assert L.detecter_langue("زعما الحساب مفهوم") == "Arabe" and L.charger_mots_darija(mem) == 0
+    finally:
+        L.MOTS_AJOUTES.clear()

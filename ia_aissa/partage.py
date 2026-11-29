@@ -98,6 +98,11 @@ def memoire():
         charger_coefficients(m)
     except Exception:
         pass
+    try:                                          # mots darija ajoutés par l'administratrice (choix de la voix)
+        from .langues import charger_mots_darija
+        charger_mots_darija(m)
+    except Exception:
+        pass
     return m
 
 

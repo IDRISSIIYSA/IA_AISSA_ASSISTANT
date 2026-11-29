@@ -188,6 +188,46 @@ ARABE = _re.compile(r"[؀-ۿ]")
 LATIN = _re.compile(r"[A-Za-zÀ-ÿ]")
 
 
+# Mots darija ajoutés par l'administratrice depuis l'administration (gardés en base, chargés au démarrage)
+CLE_MOTS_DARIJA = "langues:mots_darija"
+MOTS_AJOUTES = set()
+_MOT_ARABE = _re.compile(r"^[؀-ۿ]{2,20}$")
+
+
+def charger_mots_darija(memoire):
+    """Charge les mots ajoutés (au démarrage du serveur). Renvoie leur nombre."""
+    import json
+    brut = memoire.reglage(CLE_MOTS_DARIJA) if memoire is not None else None
+    MOTS_AJOUTES.clear()
+    MOTS_AJOUTES.update(json.loads(brut) if brut else [])
+    return len(MOTS_AJOUTES)
+
+
+def ajouter_mots_darija(memoire, texte):
+    """Ajoute les mots en écriture arabe du texte (séparés par des espaces, virgules ou retours à la ligne).
+    Renvoie (ajoutés, refusés, déjà connus)."""
+    import json
+    candidats = [m.strip() for m in _re.split(r"[\s,،;؛]+", texte or "") if m.strip()]
+    ajoutes, refuses, connus = [], [], []
+    for m in candidats:
+        if not _MOT_ARABE.match(m):
+            refuses.append(m)
+        elif m in DARIJA_ARABE or m in MOTS_AJOUTES:
+            connus.append(m)
+        else:
+            MOTS_AJOUTES.add(m)
+            ajoutes.append(m)
+    if ajoutes:
+        memoire.definir_reglage(CLE_MOTS_DARIJA, json.dumps(sorted(MOTS_AJOUTES), ensure_ascii=False))
+    return ajoutes, refuses, connus
+
+
+def retirer_mot_darija(memoire, mot):
+    import json
+    MOTS_AJOUTES.discard(mot)
+    memoire.definir_reglage(CLE_MOTS_DARIJA, json.dumps(sorted(MOTS_AJOUTES), ensure_ascii=False))
+
+
 def detecter_langue(texte, defaut="Français"):
     """Langue de la voix pour un texte : Arabe ou Darija pour l'écriture arabe (mots darija reconnus), sinon Français,
     English ou Español selon les mots caractéristiques. Français par défaut (langue de l'application)."""
@@ -195,8 +235,8 @@ def detecter_langue(texte, defaut="Français"):
     nb_arabe, nb_latin = len(ARABE.findall(texte)), len(LATIN.findall(texte))
     if nb_arabe > nb_latin:
         mots_arabes = set(_re.findall(r"[؀-ۿ]+", texte))
-        darija = (mots_arabes & DARIJA_ARABE or any(NEGATION_DARIJA.match(m) or FI_AL_DARIJA.match(m)
-                                                    for m in mots_arabes))
+        darija = (mots_arabes & (DARIJA_ARABE | MOTS_AJOUTES)
+                  or any(NEGATION_DARIJA.match(m) or FI_AL_DARIJA.match(m) for m in mots_arabes))
         return "Darija" if darija else "Arabe"
     # Écriture latine : la voix marocaine lit mal le darija en lettres latines (3lik, l7sab) ; on choisit la voix
     # française, anglaise ou espagnole qui lit le mieux le texte

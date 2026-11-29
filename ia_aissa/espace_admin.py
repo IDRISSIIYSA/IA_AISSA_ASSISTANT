@@ -188,6 +188,7 @@ def apprentissage(mem, afficher_element):
     tester_ses_apprentissages(mem)
     affinage_du_modele_local(mem)
     coefficients_du_profit_foncier(mem)
+    mots_darija(mem)
     banc_d_essai(mem)
     baremes_historiques(mem)
     mises_a_jour_des_taux(mem)
@@ -209,6 +210,33 @@ def apprentissage(mem, afficher_element):
         st.dataframe(corrections.sort_values("id", ascending=False)[["cree_le", "matiere", "question", "bonne_reponse",
                                                                      "source", "apprise"]].head(100),
                      hide_index=True, width="stretch")
+
+
+def mots_darija(mem):
+    """Ajouter des mots darija en écriture arabe : la voix marocaine les reconnaîtra (sans toucher au code)."""
+    from . import langues as L
+    L.charger_mots_darija(mem)
+    with st.expander(f"🗣️ Mots darija pour la voix marocaine — {len(L.DARIJA_ARABE)} intégrés, "
+                     f"{len(L.MOTS_AJOUTES)} ajoutés"):
+        st.caption("Un texte en écriture arabe qui contient un de ces mots est lu par la voix marocaine ; sinon, par "
+                   "la voix de l'arabe standard. N'ajoutez que des mots propres au darija (pas ceux de l'arabe "
+                   "standard, comme عندك ou خدمة, sinon l'arabe standard serait lu avec la voix marocaine).")
+        texte = st.text_area("Mots à ajouter (séparés par des espaces ou des virgules)", key="darija_mots",
+                             placeholder="بزاف، زعما، دابا…")
+        if st.button("Ajouter ces mots", key="darija_ajouter"):
+            ajoutes, refuses, connus = L.ajouter_mots_darija(mem, texte)
+            if ajoutes:
+                st.success(f"Ajouté(s) : {' '.join(ajoutes)}")
+            if connus:
+                st.caption(f"Déjà connu(s) : {' '.join(connus)}")
+            if refuses:
+                st.warning(f"Refusé(s) (écriture arabe uniquement, 2 à 20 lettres) : {' '.join(refuses)}")
+        if L.MOTS_AJOUTES:
+            c = st.columns([4, 1])
+            retirer = c[0].selectbox("Retirer un mot ajouté", sorted(L.MOTS_AJOUTES), key="darija_retirer")
+            if c[1].button("Retirer", key="darija_retirer_btn"):
+                L.retirer_mot_darija(mem, retirer)
+                st.rerun()
 
 
 def coefficients_du_profit_foncier(mem):
