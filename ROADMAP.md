@@ -8,7 +8,8 @@ marocains (taux, lois) sur des sources fiables avant de les encoder, et noter le
 
 ## À faire
 
-- [ ] URGENT — Base Neon : le 29/11/2026, la connexion échoue (« Your account or project has exceeded the quota ») : l'application tourne en mémoire temporaire. Réduire les réveils de la base (regrouper les écritures des tâches de fond — broutage, point mémoire horaire, résumé du soir, sauvegarde — et ne plus écrire quand rien n'a changé), afficher dans l'administration le nombre de requêtes par heure, et décider avec Aissa : attendre la remise à zéro mensuelle du quota ou passer à l'offre payante de Neon
+- [x] URGENT — Base Neon : quota dépassé le 29/11/2026 — premiers allègements (fait le 29/11/2026, d'après la documentation de Neon : la base s'endort 5 min après la dernière requête, une connexion inactive ne la retient pas) : crises synthétiques du travailleur autonome toutes les 6 h au lieu de chaque heure, une seule ligne de réglage glissante au lieu d'une nouvelle par passage, bandeau « pouls » de l'administration relu toutes les 10 min au lieu de chaque minute, compteur des requêtes par heure et par jour dans « 🩺 Santé du serveur »
+- [ ] Base Neon (à décider par Aissa) : attendre la remise à zéro mensuelle du quota ou passer à l'offre payante ; puis lire le compteur de requêtes pendant quelques jours pour repérer ce qui réveille encore la base
 - [x] Matières de lycée : mathématiques (limites de fonctions usuelles en l'infini), chimie (équilibrer une réaction simple)
 - [x] Matières d'université : comptabilité générale (écritures débit/crédit d'une opération), audit et contrôle interne, marketing digital, logistique (choix du mode de transport)
 - [x] Invention : matière « principes inventifs TRIZ » (galerie des idées déjà gardée en mémoire)
@@ -102,6 +103,7 @@ marocains (taux, lois) sur des sources fiables avant de les encoder, et noter le
 - [x] Voix : signaler dans l'administration les mots ajoutés qui sont aussi de l'arabe standard (en les cherchant dans un texte standard de référence, par exemple le CGI en arabe) avant de les accepter (fait le 29/11/2026 : référence = CGI 2026 en arabe, PDF officiel, 14 082 formes de mots gardées en ia_aissa/arabe_standard_cgi.json.gz ; un mot trouvé — seul ou avec « ال » — est mis de côté avec son nombre d'occurrences, « Ajouter quand même » possible ; la vérification a révélé « صافي » (« net », 91 fois) dans la liste intégrée : retiré ; limite : vocabulaire juridique, des mots courants de l'arabe standard comme عندك n'y figurent pas)
 - [ ] Voix : la même vitesse pour l'atelier de prononciation (bouton « Écouter » de la phrase à répéter), avec en plus un bouton « 🐢 plus lentement »
 - [ ] Voix : élargir la référence de l'arabe standard au-delà du vocabulaire fiscal (un texte public de langue courante, sous licence libre) pour repérer aussi عندك، كيف…
+- [ ] Base : quand la base est injoignable (quota, panne), le dire aux visiteurs par une ligne discrète (« mémoire temporaire : tes conversations ne seront pas gardées ») au lieu de se taire
 - [ ] École : l'aiguilleur choisit maintenant la bonne matière, mais le cerveau Comptabilité confond encore « abonnement internet » (2351) et « ordinateur portable » : ajouter ces opérations courantes à ses exercices
 - [ ] Banc d'essai : moyenne de 3 entraînements (graines différentes) avant d'adopter un nouveau cerveau, pour ne pas confondre un vrai progrès avec le hasard
 - [ ] Orientation : préremplir la simulation ouverte avec les chiffres de la question (« je vends à 1 500 000 DH un appartement acheté 800 000 en 2010 »)

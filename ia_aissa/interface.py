@@ -1139,11 +1139,16 @@ def etude_en_arriere_plan(mem, moteur, config, cle_api):
     return en_arriere_plan("etude", lambda: etudier_seule(mem, config, client_moteur(moteur, cle_api)))
 
 
+_POULS = {}
+
+
 @st.fragment(run_every="60s")
 def pouls_d_ia_aissa():
     """La croissance en direct : concepts maîtrisés et dernier repas du broutage autonome (rafraîchi chaque minute)."""
     etat = broutage_autonome()
-    total = int(serie_croissance(memoire()).iloc[-1].sum())
+    if time.time() - _POULS.get("quand", 0) > 600:      # la base n'est relue que toutes les 10 minutes
+        _POULS.update(quand=time.time(), total=int(serie_croissance(memoire()).iloc[-1].sum()))
+    total = _POULS["total"]
     repas = etat.get("dernier_repas")
     if not etat.get("actif"):
         broutage = "broutage autonome arrêté par l'administrateur"

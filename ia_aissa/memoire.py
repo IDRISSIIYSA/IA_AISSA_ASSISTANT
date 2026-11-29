@@ -12,6 +12,7 @@ SQLite local, qui sur Streamlit Cloud est effacé à chaque redémarrage de l'ap
 
 import re
 import time
+from collections import deque
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -169,11 +170,22 @@ class Memoire:
         self.url = normaliser_url(url) if url else f"sqlite:///{FICHIER_LOCAL}"
         self.persistante = url is not None
         self.moteur = create_engine(self.url, pool_pre_ping=True)
+        # Compteur des requêtes : chaque requête réveille la base Neon (facturée au temps éveillé, 5 min après la
+        # dernière requête) ; l'administration montre combien en partent par heure.
+        self._requetes = deque(maxlen=50_000)
+        from sqlalchemy import event
+        event.listen(self.moteur, "before_cursor_execute",
+                     lambda *a, **k: self._requetes.append(time.monotonic()))
         meta.create_all(self.moteur)
         # Base distante (Neon) : chaque requête traverse le réseau. Les réglages lus à chaque affichage (secrets
         # absents, quotas…) sont gardés 30 s en mémoire du serveur ; toute écriture par ce serveur les met à jour.
         self.cache_reglages_s = 30 if self.url.startswith("postgresql") else 0
         self._cache_reglages = {}
+
+    def requetes(self, fenetre_s=3600):
+        """Nombre de requêtes envoyées à la base pendant les `fenetre_s` dernières secondes (par ce serveur)."""
+        limite = time.monotonic() - fenetre_s
+        return sum(1 for t in self._requetes if t >= limite)
 
     # ---------- Conversations ----------
     def nouvelle_conversation(self, utilisateur, premiere_question):

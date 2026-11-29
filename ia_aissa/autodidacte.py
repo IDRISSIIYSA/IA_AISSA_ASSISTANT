@@ -231,6 +231,10 @@ def generer_crise(rng):
             "ecart_pct": facteur - 1, "tendance": tendance}
 
 
+CLE_CRISES = "crises:dernieres"
+GARDER_CRISES = 20               # les 20 derniers passages (une ligne de réglage, au lieu d'une nouvelle par passage)
+
+
 def resoudre_crises(memoire, n=CRISES_PAR_HEURE, rng=None):
     """Elle résout n crises avec son propre cerveau « pilotage des écarts », se corrige avec la règle du contrôleur
     (classer_situation), et, si elle s'est trompée, s'exerce aussitôt sur cette matière (adopté seulement si
@@ -251,7 +255,9 @@ def resoudre_crises(memoire, n=CRISES_PAR_HEURE, rng=None):
         justes += juste
         details.append({**{k: round(v, 4) if isinstance(v, float) else v for k, v in c.items()},
                         "decision": choix["reponse"], "attendu": attendu, "juste": juste})
-    memoire.definir_reglage(f"crises:{int(time.time() * 1000)}", json.dumps(details, ensure_ascii=False))
+    garde = json.loads(memoire.reglage(CLE_CRISES) or "[]")[-(GARDER_CRISES - 1):]     # une seule clé, glissante
+    garde.append({"quand": int(time.time()), "crises": details})
+    memoire.definir_reglage(CLE_CRISES, json.dumps(garde, ensure_ascii=False))
     bilan = {"crises": n, "justes": justes, "pratique": None}
     if justes < n:
         bilan["pratique"] = pratiquer(memoire, cle="controle_gestion", pas=800)

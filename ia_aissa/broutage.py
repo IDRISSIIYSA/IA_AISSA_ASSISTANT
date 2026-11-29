@@ -243,6 +243,11 @@ def cycle(memoire, moteur_config, client, brouteur=None, rng=random):
     return bilan
 
 
+# Toutes les 6 heures (et non chaque heure) : chaque passage écrit dans la base et réveille Neon, dont l'offre gratuite
+# compte le temps éveillé (quota dépassé le 29/11/2026).
+INTERVALLE_CRISES_S = 6 * 3600
+
+
 def demarrer(memoire, moteur_config, fabrique_client, par_jour=6):
     """Lance le travailleur d'arrière-plan (un seul par serveur). Il dort entre deux repas pour respecter
     le budget quotidien ; une erreur n'arrête jamais la boucle."""
@@ -261,7 +266,7 @@ def demarrer(memoire, moteur_config, fabrique_client, par_jour=6):
             jour = datetime.now(timezone.utc).date()
             if ETAT["jour"] != jour:
                 ETAT.update(jour=jour, repas_du_jour=0)
-            if maintenant - derniere_crise >= 3600:     # 5 crises synthétiques par heure
+            if maintenant - derniere_crise >= INTERVALLE_CRISES_S:     # crises synthétiques toutes les 6 heures
                 derniere_crise = maintenant
                 try:
                     from .autodidacte import resoudre_crises
@@ -301,7 +306,7 @@ def demarrer(memoire, moteur_config, fabrique_client, par_jour=6):
             except Exception:
                 pass
             ETAT["prochain"] = prochain_repas
-            time.sleep(max(60.0, min(prochain_repas, derniere_crise + 3600) - time.time()))
+            time.sleep(max(60.0, min(prochain_repas, derniere_crise + INTERVALLE_CRISES_S) - time.time()))
 
     threading.Thread(target=boucle, name="ia-aissa-broutage", daemon=True).start()
     return ETAT

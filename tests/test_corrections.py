@@ -963,3 +963,23 @@ def test_loi_de_finances_scannee_lue_par_ocr(tmp_path, monkeypatch):
     trouvees = L.analyser(mem, octets, "LF_scannee.pdf", 2027)
     frais = [t for t in trouvees if t["cle"] == "plafond_frais_pro"]
     assert frais and frais[0]["valeur"] == 40_000 and frais[0]["ocr"] and frais[0]["article"] == "7"
+
+
+def test_moins_de_reveils_de_la_base_neon(labo):
+    """Quota Neon dépassé le 29/11/2026 : les requêtes sont comptées (administration), les crises synthétiques passent
+    toutes les 6 heures et ne gardent qu'une ligne glissante (20 passages) au lieu d'une ligne nouvelle à chaque fois."""
+    import numpy as np
+    from ia_aissa import autodidacte as A
+    from ia_aissa import broutage
+    mem, _ = labo
+    avant = mem.requetes()
+    mem.definir_reglage("essai", "1")
+    mem.reglage("essai")
+    assert mem.requetes() >= avant + 2 and mem.requetes(86_400) >= mem.requetes()
+    assert broutage.INTERVALLE_CRISES_S == 6 * 3600
+    for i in range(A.GARDER_CRISES + 3):
+        A.resoudre_crises(mem, n=1, rng=np.random.default_rng(i))
+    lignes = mem.reglages("crises:")
+    assert list(lignes) == [A.CLE_CRISES]                                          # une seule ligne de réglage
+    import json
+    assert len(json.loads(lignes[A.CLE_CRISES])) == A.GARDER_CRISES

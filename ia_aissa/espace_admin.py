@@ -103,7 +103,10 @@ def tableau_de_bord(mem):
     trop = alerte_passages(biblio)
     if trop:
         st.warning(trop)
-    etat_serveur = lignes_sante(sante()) + [
+    requetes = (f"Requêtes à la base : {mem.requetes(3600)} dans la dernière heure, {mem.requetes(86_400)} en 24 h "
+                "(depuis le démarrage du serveur) — chacune réveille la base Neon, facturée au temps éveillé."
+                if hasattr(mem, "requetes") else None)
+    etat_serveur = lignes_sante(sante()) + ([requetes] if requetes else []) + [
         f"Passages en mémoire : {biblio['total']} ({biblio['web']} lus seule sur le web, {biblio['autres']} donnés), "
         f"seuil d'alerte {SEUIL_PASSAGES}."]
     points = courbe_memoire(mem)
