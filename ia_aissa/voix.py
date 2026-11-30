@@ -27,16 +27,23 @@ function choisirVoix(code) {
   return voix.find(v => v.lang.replace('_', '-') === code)
       || voix.find(v => v.lang.startsWith(code.split('-')[0]));
 }
-function parler(texte, code, vitesse) {
-  speechSynthesis.cancel();
+function parler(texte, code, vitesse, suite) {
+  if (!suite) speechSynthesis.cancel();      // suite : à la file des paroles (mot par mot)
   const u = new SpeechSynthesisUtterance(texte);
   u.lang = code; u.rate = vitesse || 1;
   const v = choisirVoix(code); if (v) u.voice = v;
   speechSynthesis.speak(u);
 }
+function motParMot(mots, code, vitesse) {
+  speechSynthesis.cancel(); mots.forEach(m => parler(m, code, vitesse, true));
+}
 speechSynthesis.onvoiceschanged = () => speechSynthesis.getVoices();
 </script>
 """
+
+
+SEUIL_MOT_PAR_MOT = 70     # en dessous de ce score, l'atelier fait répéter les mots ratés un par un
+LENT_MOT_PAR_MOT = 0.5     # chaque mot raté est lu seul, lentement (× la vitesse choisie par le visiteur)
 
 
 def js(valeur):
@@ -61,7 +68,7 @@ def bouton_ecouter(texte, code_voix, libelle="🔊 Écouter IA AISSA", vitesse=0
 def atelier_prononciation(phrase, code_voix):
     """IA AISSA prononce la phrase, l'utilisateur la répète, le navigateur la transcrit et note la prononciation."""
     return f"""{_SCRIPT_COMMUN}
-<script>const cible = {js(phrase)}, VOIX = {js(code_voix)};</script>
+<script>const cible = {js(phrase)}, VOIX = {js(code_voix)}, SEUIL = {SEUIL_MOT_PAR_MOT}, LENT = {LENT_MOT_PAR_MOT};</script>
 <div>
   <button class="principal" onclick="parler(cible, VOIX, 0.9)">🔊 IA AISSA prononce</button>
   <button onclick="parler(cible, VOIX, 0.6)">🐢 Lentement</button>
@@ -91,11 +98,17 @@ function ecouter() {{
     const a = normaliser(cible).join(' '), b = normaliser(dit).join(' ');
     const score = Math.max(0, Math.round(100 * (1 - distance(a, b) / Math.max(a.length, b.length, 1))));
     const entendus = new Set(normaliser(dit));
-    const mots = normaliser(cible).map(m => `<span class="${{entendus.has(m) ? 'mot-ok' : 'mot-ko'}}">${{m}}</span>`).join(' ');
-    const conseil = score >= 90 ? "Excellent ! 🎉" : score >= 70 ? "Très bien, retravaillez les mots soulignés."
-                  : "Écoutez la version lente puis réessayez en articulant chaque mot.";
+    const mots = normaliser(cible).map(m => entendus.has(m) ? `<span class="mot-ok">${{m}}</span>`
+      : `<span class="mot-ko" title="Écouter ce mot" onclick="parler(this.textContent, VOIX, LENT)">${{m}}</span>`).join(' ');
+    const rates = normaliser(cible).filter(m => !entendus.has(m) && m.length > 1);   // « l' » seul ne se relit pas
+    const repeter = score < SEUIL && rates.length
+      ? `<button id="motparmot">🔁 Mot par mot (${{rates.length}})</button>` : '';
+    const conseil = score >= 90 ? "Excellent ! 🎉" : score >= SEUIL ? "Très bien, retravaillez les mots soulignés."
+                  : "Écoutez chaque mot raté, lu seul et lentement, puis réessayez la phrase.";
     zone.innerHTML = `<div class="score">Prononciation : ${{score}} / 100</div>
-      <div>Entendu : « ${{dit}} »</div><div>${{mots}}</div><div class="note">${{conseil}}</div>`;
+      <div>Entendu : « ${{dit}} »</div><div>${{mots}}</div><div class="note">${{conseil}}</div>${{repeter}}`;
+    if (repeter) {{ const b = document.getElementById('motparmot');
+      b.onclick = () => motParMot(rates, VOIX, LENT); motParMot(rates, VOIX, LENT); }}
   }};
   rec.onerror = e => zone.textContent = "Erreur du micro : " + e.error;
   rec.start();
@@ -121,9 +134,12 @@ export default function(component) {
       <div class="resultat">Cliquez sur 🎙️, autorisez le micro, puis répétez la phrase.</div>
     </div>`;
   const zone = parentElement.querySelector('.resultat');
-  const parler = v => { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(cible); u.lang = VOIX; u.rate = v;
+  const dire = (texte, v) => { const u = new SpeechSynthesisUtterance(texte); u.lang = VOIX; u.rate = v;
     const voix = speechSynthesis.getVoices(); const choix = voix.find(x => x.lang.replace('_', '-') === VOIX)
       || voix.find(x => x.lang.startsWith(VOIX.split('-')[0])); if (choix) u.voice = choix; speechSynthesis.speak(u); };
+  const parler = v => { speechSynthesis.cancel(); dire(cible, v); };
+  // score bas : chaque mot raté lu seul, lentement, l'un après l'autre (file des paroles du navigateur)
+  const motParMot = mots => { speechSynthesis.cancel(); mots.forEach(m => dire(m, __LENT__ * F)); };
   parentElement.querySelectorAll('button[data-v]').forEach(b => b.onclick = () => parler(parseFloat(b.dataset.v) * F));
   const normaliser = t => t.toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f\\u064B-\\u0652]/g, '')
     .replace(/[^\\p{L}\\p{N}\\s]/gu, ' ').split(/\\s+/).filter(Boolean);
@@ -145,11 +161,18 @@ export default function(component) {
       const ecriture = scoreArabe > scoreLatin ? 'arabe' : 'latine';
       const score = Math.max(scoreLatin, scoreArabe), modele = ecriture === 'arabe' ? data.arabe : cible;
       const entendus = new Set(normaliser(dit));
+      const rates = normaliser(modele).filter(m => !entendus.has(m) && m.length > 1);  // « l' » seul ne se relit pas
+      const repeter = score < __SEUIL__ && rates.length;
       zone.innerHTML = `<div class="score">Prononciation : ${score} / 100 (écriture ${ecriture})</div>
         <div>Entendu : « ${dit.replace(/</g, '&lt;')} »</div>
-        <div>${normaliser(modele).map(m => `<span class="${entendus.has(m) ? 'ok' : 'ko'}">${m}</span>`).join(' ')}</div>`;
+        <div>${normaliser(modele).map(m => `<span class="${entendus.has(m) ? 'ok' : 'ko'}">${m}</span>`).join(' ')}</div>
+        ${repeter ? `<div class="conseil">Écoutez chaque mot raté, lu seul et lentement, puis réessayez la phrase.</div>
+          <button class="motparmot">🔁 Mot par mot (${rates.length})</button>` : ''}`;
+      zone.querySelectorAll('.ko').forEach(s => { s.title = 'Écouter ce mot'; s.onclick = () => {
+        speechSynthesis.cancel(); dire(s.textContent, __LENT__ * F); }; });
+      if (repeter) { zone.querySelector('.motparmot').onclick = () => motParMot(rates); motParMot(rates); }
       setTriggerValue('score', {score, dit, phrase: cible, ecriture, score_latin: scoreLatin,
-                                score_arabe: scoreArabe, quand: Date.now()});
+                                score_arabe: scoreArabe, rates, quand: Date.now()});
     };
     rec.onerror = e => zone.textContent = 'Erreur du micro : ' + e.error;
     rec.start();
@@ -165,17 +188,26 @@ button { font-size: 15px; padding: 7px 14px; margin: 3px 6px 3px 0; border-radiu
 button.principal { background: linear-gradient(180deg, #38bdf8, #0284c7); color: #fff; border: none; }
 .resultat { font-size: 14px; margin-top: 8px; color: #334155; }
 .score { font-size: 22px; font-weight: 700; }
-.ok { color: #15803d; } .ko { color: #b91c1c; text-decoration: underline; }
+.ok { color: #15803d; } .ko { color: #b91c1c; text-decoration: underline; cursor: pointer; }
+.conseil { font-size: 13.5px; color: #475569; margin-top: 4px; }
 """
 _atelier = None
 
 
+def atelier_js():
+    """Le code du composant, avec sa feuille de style, le seuil du « mot par mot » et sa lenteur."""
+    return (ATELIER_JS.replace("__CSS__", ATELIER_CSS).replace("__SEUIL__", str(SEUIL_MOT_PAR_MOT))
+            .replace("__LENT__", str(LENT_MOT_PAR_MOT)))
+
+
 def atelier_suivi(st, phrase, code_voix, sens="", cle="atelier", arabe=None, vitesse=0):
     """Atelier de prononciation dont le score revient à Python ; renvoie le dernier essai (ou None).
-    vitesse : celle choisie par le visiteur ; « IA AISSA prononce » (0,9) et « 🐢 Lentement » (0,6) la suivent."""
+    vitesse : celle choisie par le visiteur ; « IA AISSA prononce » (0,9) et « 🐢 Lentement » (0,6) la suivent.
+    Sous SEUIL_MOT_PAR_MOT, les mots ratés sont relus un par un, lentement (bouton « 🔁 Mot par mot ») ; chaque mot
+    raté se réécoute d'un clic ; l'essai renvoyé porte la liste « rates »."""
     global _atelier
     if _atelier is None:
-        _atelier = st.components.v2.component("ia_aissa_atelier", js=ATELIER_JS.replace("__CSS__", ATELIER_CSS))
+        _atelier = st.components.v2.component("ia_aissa_atelier", js=atelier_js())
     resultat = _atelier(key=cle, data={"phrase": phrase, "voix": code_voix, "sens": sens, "arabe": arabe or "",
                                        "facteur": facteur_vitesse(vitesse)},
                         on_score_change=lambda: None)

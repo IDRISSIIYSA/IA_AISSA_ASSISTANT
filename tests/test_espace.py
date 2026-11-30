@@ -1493,6 +1493,13 @@ def test_vitesse_choisie_dans_l_atelier_de_prononciation(monkeypatch):
     from ia_aissa import voix as V
     assert (V.facteur_vitesse(0), V.facteur_vitesse(20), V.facteur_vitesse(-90)) == (1.0, 1.2, 0.7)
     assert "parseFloat(b.dataset.v) * F" in V.ATELIER_JS and "data.facteur" in V.ATELIER_JS
+    # score bas : les mots ratés sont relus un par un, lentement, à la vitesse du visiteur ; l'essai garde la liste
+    js = V.atelier_js()
+    assert "__SEUIL__" not in js and "__LENT__" not in js and f"score < {V.SEUIL_MOT_PAR_MOT}" in js
+    assert f"dire(m, {V.LENT_MOT_PAR_MOT} * F)" in js and "rates, quand" in js and "Mot par mot" in js
+    assert V.LENT_MOT_PAR_MOT < 0.6 < 0.9 and 50 <= V.SEUIL_MOT_PAR_MOT < 90                  # plus lent que « 🐢 »
+    page = V.atelier_prononciation("bghit nkhelles", "ar-MA")
+    assert f"SEUIL = {V.SEUIL_MOT_PAR_MOT}" in page and "motParMot(rates, VOIX, LENT)" in page
     envoye = {}
 
     class Composant:
