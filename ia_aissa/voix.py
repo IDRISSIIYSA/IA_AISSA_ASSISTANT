@@ -44,11 +44,17 @@ def js(valeur):
     return json.dumps(valeur).replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
 
 
-def bouton_ecouter(texte, code_voix, libelle="🔊 Écouter IA AISSA"):
+def facteur_vitesse(vitesse):
+    """La vitesse choisie par le visiteur (−30 % à +30 %) en facteur de la voix du navigateur (0,7 à 1,3)."""
+    return round(1 + max(-30, min(30, int(vitesse or 0))) / 100, 2)
+
+
+def bouton_ecouter(texte, code_voix, libelle="🔊 Écouter IA AISSA", vitesse=0):
+    f = facteur_vitesse(vitesse)
     return f"""{_SCRIPT_COMMUN}
 <script>const TEXTE = {js(texte)}, VOIX = {js(code_voix)};</script>
-<button class="principal" onclick="parler(TEXTE, VOIX, 1)">{html.escape(libelle)}</button>
-<button onclick="parler(TEXTE, VOIX, 0.7)">🐢 Plus lentement</button>
+<button class="principal" onclick="parler(TEXTE, VOIX, {round(1 * f, 2)})">{html.escape(libelle)}</button>
+<button onclick="parler(TEXTE, VOIX, {round(0.7 * f, 2)})">🐢 Plus lentement</button>
 <button onclick="speechSynthesis.cancel()">⏹</button>"""
 
 
@@ -103,7 +109,7 @@ function ecouter() {{
 ATELIER_JS = """
 export default function(component) {
   const { data, parentElement, setTriggerValue } = component;
-  const cible = data.phrase, VOIX = data.voix;
+  const cible = data.phrase, VOIX = data.voix, F = data.facteur || 1;    // vitesse choisie par le visiteur
   parentElement.innerHTML = `<style>__CSS__</style>
     <div class="atelier">
       <div class="phrase">« ${cible.replace(/</g, '&lt;')} »</div>
@@ -118,7 +124,7 @@ export default function(component) {
   const parler = v => { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(cible); u.lang = VOIX; u.rate = v;
     const voix = speechSynthesis.getVoices(); const choix = voix.find(x => x.lang.replace('_', '-') === VOIX)
       || voix.find(x => x.lang.startsWith(VOIX.split('-')[0])); if (choix) u.voice = choix; speechSynthesis.speak(u); };
-  parentElement.querySelectorAll('button[data-v]').forEach(b => b.onclick = () => parler(parseFloat(b.dataset.v)));
+  parentElement.querySelectorAll('button[data-v]').forEach(b => b.onclick = () => parler(parseFloat(b.dataset.v) * F));
   const normaliser = t => t.toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f\\u064B-\\u0652]/g, '')
     .replace(/[^\\p{L}\\p{N}\\s]/gu, ' ').split(/\\s+/).filter(Boolean);
   const distance = (a, b) => { const d = Array.from({length: a.length + 1}, (_, i) => [i, ...Array(b.length).fill(0)]);
@@ -164,12 +170,14 @@ button.principal { background: linear-gradient(180deg, #38bdf8, #0284c7); color:
 _atelier = None
 
 
-def atelier_suivi(st, phrase, code_voix, sens="", cle="atelier", arabe=None):
-    """Atelier de prononciation dont le score revient à Python ; renvoie le dernier essai (ou None)."""
+def atelier_suivi(st, phrase, code_voix, sens="", cle="atelier", arabe=None, vitesse=0):
+    """Atelier de prononciation dont le score revient à Python ; renvoie le dernier essai (ou None).
+    vitesse : celle choisie par le visiteur ; « IA AISSA prononce » (0,9) et « 🐢 Lentement » (0,6) la suivent."""
     global _atelier
     if _atelier is None:
         _atelier = st.components.v2.component("ia_aissa_atelier", js=ATELIER_JS.replace("__CSS__", ATELIER_CSS))
-    resultat = _atelier(key=cle, data={"phrase": phrase, "voix": code_voix, "sens": sens, "arabe": arabe or ""},
+    resultat = _atelier(key=cle, data={"phrase": phrase, "voix": code_voix, "sens": sens, "arabe": arabe or "",
+                                       "facteur": facteur_vitesse(vitesse)},
                         on_score_change=lambda: None)
     try:
         return resultat["score"]

@@ -1481,3 +1481,23 @@ def test_vitesse_appliquee_aussi_a_la_voix_du_navigateur():
     assert "VITESSE = 1.2" in avatar("Bonjour", en_3d=False, vitesse=20) and "u.rate = VITESSE" in avatar("Bonjour")
     assert "VITESSE = 1.0" in avatar("Bonjour", en_3d=False)                          # normale par défaut
     assert "VITESSE = 0.7" in avatar("Bonjour", en_3d=False, vitesse=-90)             # bornée à −30 %
+
+
+def test_vitesse_choisie_dans_l_atelier_de_prononciation(monkeypatch):
+    """L'atelier suit la vitesse du visiteur : « IA AISSA prononce » (0,9) et « 🐢 Lentement » (0,6) multipliés par
+    le facteur (+20 % → ×1,2) ; même chose pour le bouton « Écouter »."""
+    from ia_aissa import voix as V
+    assert (V.facteur_vitesse(0), V.facteur_vitesse(20), V.facteur_vitesse(-90)) == (1.0, 1.2, 0.7)
+    assert "parseFloat(b.dataset.v) * F" in V.ATELIER_JS and "data.facteur" in V.ATELIER_JS
+    envoye = {}
+
+    class Composant:
+        def __call__(self, key, data, on_score_change):
+            envoye.update(data)
+            return {"score": None}
+
+    monkeypatch.setattr(V, "_atelier", Composant())
+    V.atelier_suivi(None, "salam", "ar-MA", vitesse=20)
+    assert envoye["facteur"] == 1.2
+    page = V.bouton_ecouter("Bonjour", "fr-FR", vitesse=-30)
+    assert "parler(TEXTE, VOIX, 0.7)" in page and "parler(TEXTE, VOIX, 0.49)" in page

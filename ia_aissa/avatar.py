@@ -20,7 +20,7 @@ IMAGE_REFERENCE = Path(__file__).resolve().parent / "assets" / "alien.jpg"
 def image_reference():
     """Le visage d'IA AISSA : l'image de référence fournie par Aissa (encodée une seule fois)."""
     return base64.b64encode(IMAGE_REFERENCE.read_bytes()).decode()
-from .voix import _SCRIPT_COMMUN, js
+from .voix import _SCRIPT_COMMUN, facteur_vitesse, js
 
 ALIEN_SVG = """
 <svg viewBox="0 -24 400 454" overflow="visible" role="img" aria-label="IA AISSA : Nour, petit alien de lumière">
@@ -229,7 +229,7 @@ def avatar(texte="", audio=None, code_voix="fr-FR", image=None, type_image="imag
 <div style="margin-top:8px; text-align:center"><button id="ecouter" class="principal" style="display:none; border-radius:999px; padding:8px 18px; background:linear-gradient(180deg,#38bdf8,#0284c7); border:none; color:#fff; font-weight:600; box-shadow:0 4px 0 #075985, 0 8px 18px rgba(2,132,199,.3)">🔊 Écouter IA AISSA</button></div>
 <script>
 const TEXTE = {js(sans_markdown(texte))}, VOIX = {js(code_voix)}, SON = {js(son)}, AUTO = {js(bool(lecture_auto))},
-      VITESSE = {js(round(1 + max(-30, min(30, int(vitesse or 0))) / 100, 2))};   // voix du navigateur : même vitesse
+      VITESSE = {js(facteur_vitesse(vitesse))};   // voix du navigateur : même vitesse
 const alien = document.getElementById('alien'), bouton = document.getElementById('ecouter');
 const parle = oui => {{ alien.classList.toggle('parle', oui); window.alienParle = oui; }};
 function dire() {{

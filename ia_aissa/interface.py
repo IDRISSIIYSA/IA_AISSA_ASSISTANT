@@ -773,7 +773,7 @@ def afficher_element(e, cle):
     elif t == "atelier" and e.get("suivi"):
         utilisateur = st.session_state.get("utilisateur", "Aissa")
         essai = atelier_suivi(st, e["phrase"], LANGUES[e["langue"]]["voix"], e.get("sens", ""), cle=f"atelier{cle}",
-                              arabe=e.get("arabe"))
+                              arabe=e.get("arabe"), vitesse=vitesse_voix())
         if e.get("arabe"):
             st.markdown(f"<div dir='rtl' lang='ar' style='font-size:1.35rem;text-align:right'>✍️ {e['arabe']}</div>",
                         unsafe_allow_html=True)
