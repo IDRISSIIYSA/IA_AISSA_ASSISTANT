@@ -114,10 +114,64 @@ def etat_memoire(st_):
     elif m.erreur:
         st_.error(f"🔴 La mémoire durable `MEMOIRE_URL` est configurée mais IA AISSA n'arrive pas à s'y connecter "
                   f"({m.erreur}). Vérifiez l'adresse copiée (mot de passe compris). En attendant, sa mémoire est "
-                  f"temporaire.\n\n{AIDE_MEMOIRE}")
+                  f"temporaire ; les visiteurs en sont prévenus et une nouvelle connexion est tentée au plus tous les "
+                  f"{RETENTER_BASE_S // 60} min{' (dernier échec : ' + _RETENTATIVE['cause'] + ')' if _RETENTATIVE['cause'] else ''}."
+                  f"\n\n{AIDE_MEMOIRE}")
     else:
         st_.warning("⚠️ La mémoire d'IA AISSA est temporaire : visages, conversations et apprentissages sont effacés "
                     f"à chaque redémarrage de l'application.\n\n{AIDE_MEMOIRE}")
+
+
+LIGNE_MEMOIRE_TEMPORAIRE = ("🟠 Mémoire temporaire : ma mémoire durable est injoignable pour le moment, "
+                            "tes conversations ne seront pas gardées.")
+
+
+def ligne_memoire_visiteur(st_):
+    """Base configurée mais injoignable (quota Neon dépassé, panne) : une ligne discrète prévient le visiteur au lieu
+    de se taire. Renvoie True si la ligne est affichée."""
+    if not getattr(memoire(), "erreur", None):
+        return False
+    st_.caption(LIGNE_MEMOIRE_TEMPORAIRE)
+    return True
+
+
+RETENTER_BASE_S = 900         # base injoignable : une nouvelle tentative au plus tous les quarts d'heure
+_RETENTATIVE = {"quand": None, "fil": None, "cause": None}
+
+
+def retenter_memoire(attendre=False):
+    """La mémoire est gardée pour toute la vie du serveur : une base injoignable au démarrage (quota Neon dépassé, panne)
+    le restait jusqu'au redémarrage, même revenue. À chaque visite, au plus tous les RETENTER_BASE_S, un fil de fond
+    réessaie la connexion ; si la base répond, la mémoire temporaire est abandonnée et la visite suivante retrouve la
+    mémoire durable. Renvoie True si une tentative est lancée. Les tests attendent le fil avec attendre=True."""
+    import threading
+    import time
+    m = memoire()
+    url = adresse_memoire()
+    if not getattr(m, "erreur", None) or not url:
+        return False
+    fil = _RETENTATIVE["fil"]
+    if fil is not None and fil.is_alive():
+        return False
+    if _RETENTATIVE["quand"] is not None and time.monotonic() - _RETENTATIVE["quand"] < RETENTER_BASE_S:
+        return False
+    _RETENTATIVE["quand"] = time.monotonic()
+
+    def essayer():
+        try:
+            Memoire(url).moteur.dispose()
+        except Exception as e:                    # toujours injoignable : on réessaiera plus tard
+            _RETENTATIVE["cause"] = f"{type(e).__name__} : {str(e).splitlines()[0][:200]}"
+            return
+        _RETENTATIVE["cause"] = None
+        memoire.clear()                           # la prochaine visite se reconnecte à la base durable
+
+    fil = threading.Thread(target=essayer, daemon=True, name="ia-aissa-retenter-memoire")
+    _RETENTATIVE["fil"] = fil
+    fil.start()
+    if attendre:
+        fil.join()
+    return True
 
 
 DELAI_TACHES_S = 300      # tâches de fond repoussées après le démarrage : la première page passe d'abord

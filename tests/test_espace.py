@@ -1512,3 +1512,42 @@ def test_vitesse_choisie_dans_l_atelier_de_prononciation(monkeypatch):
     assert envoye["facteur"] == 1.2
     page = V.bouton_ecouter("Bonjour", "fr-FR", vitesse=-30)
     assert "parler(TEXTE, VOIX, 0.7)" in page and "parler(TEXTE, VOIX, 0.49)" in page
+
+
+def test_base_injoignable_le_visiteur_est_prevenu_et_la_connexion_est_retentee(tmp_path, monkeypatch):
+    """Quota Neon dépassé ou panne : une ligne discrète prévient le visiteur ; un fil réessaie la connexion au plus tous
+    les quarts d'heure et, si la base répond, la mémoire temporaire est abandonnée (sans redémarrer l'application)."""
+    from ia_aissa import partage as P
+
+    class Faux:
+        erreur, efface = None, 0
+
+        def __call__(self):
+            return self
+
+        def clear(self):
+            self.efface += 1
+
+    class Ecran:
+        def __init__(self):
+            self.lignes = []
+
+        def caption(self, t):
+            self.lignes.append(t)
+
+    faux, ecran = Faux(), Ecran()
+    monkeypatch.setattr(P, "memoire", faux)
+    monkeypatch.setitem(P._RETENTATIVE, "quand", None)
+    monkeypatch.setitem(P._RETENTATIVE, "fil", None)
+    assert P.ligne_memoire_visiteur(ecran) is False and ecran.lignes == []           # base joignable : rien
+    assert P.retenter_memoire(attendre=True) is False
+    faux.erreur = "OperationalError : quota dépassé"
+    assert P.ligne_memoire_visiteur(ecran) is True and "conversations ne seront pas gardées" in ecran.lignes[0]
+    monkeypatch.setattr(P, "adresse_memoire", lambda: "postgresql://x:y@127.0.0.1:1/z?connect_timeout=1")
+    assert P.retenter_memoire(attendre=True) is True                                 # toujours injoignable
+    assert faux.efface == 0 and P._RETENTATIVE["cause"]
+    assert P.retenter_memoire(attendre=True) is False                                # pas avant 15 min
+    monkeypatch.setitem(P._RETENTATIVE, "quand", P._RETENTATIVE["quand"] - P.RETENTER_BASE_S)
+    monkeypatch.setattr(P, "adresse_memoire", lambda: f"sqlite:///{tmp_path / 'revenue.db'}")
+    assert P.retenter_memoire(attendre=True) is True and faux.efface == 1            # revenue : on s'y reconnecte
+    assert P._RETENTATIVE["cause"] is None

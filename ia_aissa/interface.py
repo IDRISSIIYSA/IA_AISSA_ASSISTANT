@@ -34,7 +34,7 @@ from .invention import annonce_darija, debattre, evoluer
 from .langues import ECRITURE_ARABE, LANGUES, detecter_langue, partie_dans_la_langue, phrase_a_travailler
 from .memoire import historique_api
 from .partage import broutage_autonome, etat_memoire, memoire, memoire_du_serveur, repas_du_jour, resume_du_soir, \
-    sauvegarde_auto, secret
+    sauvegarde_auto, secret, ligne_memoire_visiteur, retenter_memoire
 from .parole import charger_oreille, extrait_a_lire, synthetiser, transcrire
 from .reconnaissance import Yeux, moment_de_la_journee, qui_est_ce
 from .visage import SALUTATIONS
@@ -1257,6 +1257,7 @@ def application():
         resume_du_soir()                # le soir, résumé des temps d'ouverture gardé en base (tendance)
         sauvegarde_auto()               # chaque semaine, si un stockage objet est configuré (secrets SAUVEGARDE_S3_…)
         memoire_du_serveur()            # un point par heure : courbe de la mémoire du processus
+        retenter_memoire()              # base injoignable (quota, panne) : nouvelle tentative au plus tous les 1/4 h
         prechauffage_unique()           # SDK des moteurs et aiguilleur chargés d'avance (une fois par serveur)
         from .espace_admin import espace_admin
         visiteurs = st.Page(espace_visiteur, title="IA AISSA", icon="👽", default=True)
@@ -1289,6 +1290,7 @@ def espace_visiteur():
         st.markdown(f'<span class="role">{ROLES[role_courant][0]}</span>', unsafe_allow_html=True)
         st.caption("Je t'aide en droit, comptabilité, fiscalité, social et paie, finance, technique, études… "
                    "et je t'écoute quand ça ne va pas. Je réponds en darija, français, arabe, anglais, espagnol.")
+        ligne_memoire_visiteur(st)       # base injoignable : le visiteur le sait (rien sinon)
 
     if "parole" not in st.session_state:          # première visite : l'alien salue, en darija et en français
         prenom = "" if utilisateur.startswith("Visiteur ") else utilisateur

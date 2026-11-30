@@ -459,6 +459,9 @@ son adresse **telle quelle** (`postgresql://…`) dans les secrets (`MEMOIRE_URL
 Les pages 👋 et 💬 indiquent l'état : 🟢 mémoire durable connectée, 🔴 adresse erronée (avec la cause),
 ⚠️ mémoire temporaire (avec la marche à suivre). Testé sur PostgreSQL 16 : tout revient après un
 redémarrage, y compris les cerveaux révisés. Sans ce secret, la mémoire est un fichier SQLite local.
+Base injoignable (quota Neon dépassé, panne) : les visiteurs voient une ligne discrète « 🟠 Mémoire temporaire… tes
+conversations ne seront pas gardées », et une nouvelle connexion est tentée en arrière-plan au plus tous les quarts
+d'heure ; dès que la base répond, IA AISSA la retrouve sans redémarrage.
 
 ## Administration dans l'application (`ia_aissa/admin.py`)
 

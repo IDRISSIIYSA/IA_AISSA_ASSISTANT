@@ -104,7 +104,7 @@ marocains (taux, lois) sur des sources fiables avant de les encoder, et noter le
 - [x] Voix : la même vitesse pour l'atelier de prononciation (bouton « Écouter » de la phrase à répéter), avec en plus un bouton « 🐢 plus lentement » (fait le 30/11/2026 : le bouton « 🐢 Lentement » existait déjà ; « IA AISSA prononce » (0,9) et « 🐢 Lentement » (0,6) suivent maintenant la vitesse du visiteur — facteur 0,7 à 1,3 —, de même que le bouton « Écouter / Plus lentement »)
 - [x] Voix : élargir la référence de l'arabe standard au-delà du vocabulaire fiscal (un texte public de langue courante, sous licence libre) pour repérer aussi عندك، كيف… — fait le 30/11/2026 : phrases arabes de Tatoeba (CC BY 2.0 FR, 18 005 formes vues au moins 2 fois), voyelles brèves ignorées ; Wikisource refusé (429)
 - [x] Atelier : faire répéter la phrase mot par mot quand le score est bas (chaque mot raté lu seul, lentement) — fait le 30/11/2026 : sous 70/100, mots ratés relus seuls à 0,5 × la vitesse choisie, bouton « 🔁 Mot par mot », clic sur un mot souligné, liste « rates » gardée avec l'essai
-- [ ] Base : quand la base est injoignable (quota, panne), le dire aux visiteurs par une ligne discrète (« mémoire temporaire : tes conversations ne seront pas gardées ») au lieu de se taire
+- [x] Base : quand la base est injoignable (quota, panne), le dire aux visiteurs par une ligne discrète (« mémoire temporaire : tes conversations ne seront pas gardées ») au lieu de se taire — fait le 30/11/2026 : ligne « 🟠 Mémoire temporaire » pour les visiteurs, et nouvelle connexion tentée au plus tous les 15 min (la base revenue est retrouvée sans redémarrage)
 - [ ] École : l'aiguilleur choisit maintenant la bonne matière, mais le cerveau Comptabilité confond encore « abonnement internet » (2351) et « ordinateur portable » : ajouter ces opérations courantes à ses exercices
 - [ ] Banc d'essai : moyenne de 3 entraînements (graines différentes) avant d'adopter un nouveau cerveau, pour ne pas confondre un vrai progrès avec le hasard
 - [ ] Orientation : préremplir la simulation ouverte avec les chiffres de la question (« je vends à 1 500 000 DH un appartement acheté 800 000 en 2010 »)
@@ -152,6 +152,8 @@ marocains (taux, lois) sur des sources fiables avant de les encoder, et noter le
 - [ ] Voix : reconnaître une phrase standard voyellée (« عِنْدَكَ ») comme de l'arabe standard dans detecter_langue, en ignorant les voyelles brèves comme aussi_standard
 - [ ] Atelier : garder les mots ratés (« rates ») de chaque essai et proposer, dans l'atelier, une petite série « vos mots difficiles » à partir des mots le plus souvent ratés
 - [ ] Atelier : en darija écrite en arabe, relire le mot raté avec sa forme latine à côté (« خدمة — khedma ») pour aider la lecture
+- [ ] Base : quand la mémoire durable revient après une panne, recopier dans la base les conversations écrites pendant la mémoire temporaire (au lieu de les perdre)
+- [ ] Base : afficher dans l'administration l'historique des pannes de la base (début, fin, cause) pour voir si le quota Neon est souvent atteint
 
 ## Fait
 - [x] Registre des taux et seuils (SMIG, CNSS, AMO, frais professionnels, cotisation minimale…) avec texte légal, source, date de vérification ; mises à jour par l'administrateur appliquées aussitôt à toutes les simulations, historique et annulation ; alertes de nouvelle loi de finances ; simulation « Choisir son statut » ; interrupteur « 🔊 Lecture » et voix choisie selon la vraie langue de la réponse
