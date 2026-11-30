@@ -237,7 +237,8 @@ def mots_darija(mem):
                 st.warning(f"Refusé(s) (écriture arabe uniquement, 2 à 20 lettres) : {' '.join(refuses)}")
         standard = st.session_state.get("darija_standard") or {}
         if standard:
-            st.warning("Mis de côté, car aussi employé en arabe standard dans le texte de référence (CGI 2026 en arabe) : "
+            st.warning("Mis de côté, car aussi employé en arabe standard dans les textes de référence (CGI 2026 en "
+                       "arabe, phrases courantes de Tatoeba) : "
                        + " ; ".join(f"{m} ({n} fois)" for m, n in standard.items())
                        + ". Ajoutés, ils feraient lire ce texte standard avec la voix marocaine.")
             if st.button("Ajouter quand même", key="darija_forcer"):

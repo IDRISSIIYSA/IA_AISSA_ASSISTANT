@@ -206,21 +206,35 @@ def charger_mots_darija(memoire):
 _REFERENCE_STANDARD = {}
 
 
+FICHIERS_STANDARD = ("arabe_standard_cgi.json.gz",      # langue juridique et fiscale (CGI 2026 en arabe)
+                     "arabe_standard_courant.json.gz")  # langue de tous les jours (phrases Tatoeba, CC BY 2.0 FR)
+_VOYELLES_BREVES = _re.compile("[\u064B-\u0652\u0670\u0640]")
+
+
 def reference_standard():
-    """Les formes de mots de l'arabe standard d'un texte officiel de référence (le CGI 2026 en arabe), avec leur
-    nombre d'occurrences : {"source": …, "mots": {mot: n}}. Chargé au premier usage."""
+    """Les formes de mots de l'arabe standard de textes de référence (le CGI 2026 en arabe et des phrases de la vie
+    courante), avec leur nombre d'occurrences additionné : {"source": …, "sources": [...], "mots": {mot: n}}.
+    Chargé au premier usage."""
     if not _REFERENCE_STANDARD:
         import gzip
         import json
         from pathlib import Path
-        with gzip.open(Path(__file__).with_name("arabe_standard_cgi.json.gz"), "rt", encoding="utf-8") as f:
-            _REFERENCE_STANDARD.update(json.load(f))
+        sources, mots = [], {}
+        for nom in FICHIERS_STANDARD:
+            with gzip.open(Path(__file__).with_name(nom), "rt", encoding="utf-8") as f:
+                ref = json.load(f)
+            sources.append(ref["source"])
+            for m, n in ref["mots"].items():
+                mots[m] = mots.get(m, 0) + n
+        _REFERENCE_STANDARD.update(source=" ; ".join(sources), sources=sources, mots=mots)
     return _REFERENCE_STANDARD
 
 
 def aussi_standard(mot):
-    """Nombre d'occurrences du mot (ou de sa forme avec l'article « ال ») dans le texte de référence en arabe standard."""
+    """Nombre d'occurrences du mot (ou de sa forme avec l'article « ال ») dans les textes de référence en arabe
+    standard. Les voyelles brèves et la tatouil sont ignorées (« عِنْدَكَ » = « عندك »)."""
     mots = reference_standard()["mots"]
+    mot = _VOYELLES_BREVES.sub("", mot or "")
     return mots.get(mot, 0) + (mots.get("ال" + mot, 0) if not mot.startswith("ال") else 0)
 
 

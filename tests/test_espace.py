@@ -1466,6 +1466,10 @@ def test_mots_darija_ajoutes_depuis_l_administration(tmp_path):
         L.retirer_mot_darija(mem, "خدمة")
         assert L.aussi_standard("صافي") > 0 and "صافي" not in L.DARIJA_ARABE           # « صافي » : « net » en standard
         assert "CGI" in L.reference_standard()["source"] and len(L.reference_standard()["mots"]) > 10_000
+        # langue de tous les jours (Tatoeba) : « عندك » et « كيف » sont aussi standard, même avec leurs voyelles
+        assert "Tatoeba" in L.reference_standard()["source"] and len(L.reference_standard()["sources"]) == 2
+        assert all(L.aussi_standard(m) for m in ("عندك", "كيف", "عِنْدَكَ"))
+        assert not any(L.aussi_standard(m) for m in ("زعما", "بزاف", "واش", "دابا"))  # darija pure : pas en standard
         assert L.detecter_langue("زعما الحساب مفهوم") == "Darija"
         L.MOTS_AJOUTES.clear()                                                         # redémarrage : relu en base
         assert L.charger_mots_darija(mem) == 1 and L.detecter_langue("زعما الحساب مفهوم") == "Darija"

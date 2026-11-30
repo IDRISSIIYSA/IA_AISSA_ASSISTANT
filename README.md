@@ -27,6 +27,9 @@ S'y ajoutent l'ACAPS (retraites, AMO), la CMR, la CNRA et la CNOPS. Les tableaux
 jusqu'à couvrir tout le catalogue ; sans région nommée dans la question, c'est la ligne d'ensemble (« Ensemble, Total ») qui répond. La DEPF et l'Office des changes ne sont pas lus
 (pas de licence de réutilisation, robots refusés) : IA AISSA donne leur lien sans recopier leurs publications.
 Les courriels de demande d'autorisation sont prêts dans `docs/demande_autorisation_donnees.md`.
+Pour ne pas prendre l'arabe standard pour de la darija, la voix compare les mots ajoutés à deux références : le CGI 2026
+en arabe (DGI) et 18 000 formes de mots de la vie courante tirées des phrases arabes de Tatoeba (tatoeba.org,
+licence CC BY 2.0 FR, export du 30/11/2026) ; seuls les mots et leurs nombres d'occurrences sont gardés.
 
 ## Deux espaces : visiteurs et administration
 
