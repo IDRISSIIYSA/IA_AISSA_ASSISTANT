@@ -64,6 +64,89 @@ def orienter(texte):
     return None
 
 
+# ==========================================
+# Les chiffres de la question, pour préremplir la simulation ouverte
+# ==========================================
+_MONTANT = re.compile(r"(?<![\d.,])(\d{1,3}(?:[ \u00a0\u202f.]\d{3})+|\d+(?:[.,]\d+)?)\s*"
+                      r"(millions?|mdh|m\b|k\b|mille\b|alf\b)?", re.I)
+_ANNEE = re.compile(r"(?<![\d.,])(19[4-9]\d|20[0-4]\d)(?![\d.,])")
+_VENTE = re.compile(r"vend|vente|nbi3|bi3|c[èée]d|cession", re.I)
+_ACHAT = re.compile(r"achet|acqui|chrit|chri\b|pay[ée]", re.I)
+_REVENU = re.compile(r"salaire|gagne|revenu|chahriya|touche|khlas", re.I)
+
+
+def montants(texte):
+    """[(valeur, début, fin)] des montants écrits dans le texte (« 1 500 000 », « 1.500.000 », « 1,5 million »,
+    « 800k »), sans les années seules (1940 à 2049)."""
+    trouves = []
+    for x in _MONTANT.finditer(texte or ""):
+        brut, unite = x.group(1), (x.group(2) or "").lower()
+        if _ANNEE.fullmatch(brut) and not unite:
+            continue
+        if re.fullmatch(r"\d{1,3}(?:[ \u00a0\u202f.]\d{3})+", brut):
+            v = float(re.sub(r"[ \u00a0\u202f.]", "", brut))
+        else:
+            v = float(brut.replace(",", "."))
+        v *= {"million": 1e6, "millions": 1e6, "mdh": 1e6, "m": 1e6, "k": 1e3, "mille": 1e3, "alf": 1e3}.get(unite, 1)
+        trouves.append((v, x.start(), x.end()))
+    return trouves
+
+
+def _avant(texte, debut, motif, portee=45):
+    """Vrai si le motif apparaît dans les `portee` caractères qui précèdent la position."""
+    return bool(motif.search(texte[max(0, debut - portee):debut]))
+
+
+def extraire_valeurs(nom, texte):
+    """{clé du champ de la simulation: valeur} tirées de la question (« je vends à 1 500 000 DH un appartement acheté
+    800 000 en 2010 »). Seuls les chiffres reconnus sans doute sont repris ; le reste garde ses valeurs par défaut."""
+    texte = texte or ""
+    valeurs = {}
+    if nom == "Plus-value immobilière (profit foncier)":
+        for v, debut, _ in montants(texte):
+            if v < 10_000:                              # « 3 % », « 5 ans » : pas un prix
+                continue
+            if _avant(texte, debut, _ACHAT) and "pf_pa" not in valeurs:
+                valeurs["pf_pa"] = v
+            elif _avant(texte, debut, _VENTE) and "pf_pv" not in valeurs:
+                valeurs["pf_pv"] = v
+        annees = [int(a.group(1)) for a in _ANNEE.finditer(texte)]
+        if annees:
+            valeurs["pf_aa"] = min(annees)               # l'année d'achat (la plus ancienne citée)
+    elif nom == "Capacité d'emprunt":
+        for v, debut, _ in montants(texte):
+            if 1_000 <= v <= 1_000_000 and _avant(texte, debut, _REVENU, 60):
+                valeurs["ce_r"] = v
+                break
+        duree = re.search(r"(?:sur|pendant|f|3la)\s+(\d{1,2})\s*(?:ans|ann[ée]es|3am)", texte, re.I)
+        if duree and 1 <= int(duree.group(1)) <= 30:
+            valeurs["ce_a"] = int(duree.group(1))
+    elif nom == "Indemnité de licenciement":
+        anciennete = re.search(r"(\d{1,2}(?:[.,]5)?)\s*(?:ans|ann[ée]es|3am)\b(?:.{0,25}anciennet|.{0,25}"
+                               r"(?:dans|f|chez|m3a))|anciennet[ée].{0,20}?(\d{1,2}(?:[.,]5)?)\s*(?:ans|ann[ée]es)",
+                               texte, re.I)
+        if anciennete:
+            valeurs["il_a"] = float((anciennete.group(1) or anciennete.group(2)).replace(",", "."))
+    return valeurs
+
+
+LIBELLES_VALEURS = {"pf_pv": "prix de vente", "pf_pa": "prix d'acquisition", "pf_aa": "année d'acquisition",
+                    "ce_r": "revenu net mensuel", "ce_a": "durée", "il_a": "ancienneté"}
+
+
+def resume_valeurs(valeurs):
+    """« prix de vente 1 500 000 DH, année d'acquisition 2010 » pour la réponse du chat."""
+    def f(cle, v):
+        if cle in ("pf_aa",):
+            return str(int(v))
+        if cle == "ce_a":
+            return f"{int(v)} ans"
+        if cle == "il_a":
+            return f"{v:g} ans".replace(".", ",")
+        return f"{v:,.0f}".replace(",", " ") + " DH"
+    return ", ".join(f"{LIBELLES_VALEURS[k]} {f(k, v)}" for k, v in valeurs.items())
+
+
 def reponse_orientation(texte):
     """(réponse, étapes) pour la pensée propre, ou None."""
     trouve = orienter(texte)
@@ -71,7 +154,10 @@ def reponse_orientation(texte):
         return None
     nom, raison = trouve
     from .espace_simulations import categorie_de
+    valeurs = extraire_valeurs(nom, texte)
+    prerempli = (f" Je l'ai préremplie avec tes chiffres ({resume_valeurs(valeurs)}) ; vérifie-les et complète le "
+                 "reste." if valeurs else "")
     return (f"Pour cela, la bonne simulation est **« {nom} »** ({categorie_de(nom)}) : {raison}. "
             "Ouvre-la avec le bouton ci-dessous (ou **🧮 Simulations et guides**, puis la liste) : tu auras le calcul "
-            "détaillé, les textes de loi et un rapport PDF.",
+            f"détaillé, les textes de loi et un rapport PDF.{prerempli}",
             [f"Ta question décrit une situation que je sais simuler : « {nom} »."])

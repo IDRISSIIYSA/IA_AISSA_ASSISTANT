@@ -13,7 +13,7 @@ from . import decortiqueur as D
 from . import obligations as O
 from . import projets as P
 from . import simulations as S
-from .espace_simulations import CNSS_AMO, CODE_TRAVAIL, categorie_de, dh, pc
+from .espace_simulations import CNSS_AMO, CODE_TRAVAIL, categorie_de, dh, pc, prerempli
 from .rapports import rapport
 from .reseaux import Paresseux
 
@@ -790,12 +790,12 @@ def construire_plus(nom, memoire, c):
                        "Déduction pour charges de famille de 500 DH par personne : vérifiez le montant de l'exercice."],
                        conseils=conseils)
     if nom == "Plus-value immobilière (profit foncier)":
-        prix_v = c[0].number_input("Prix de vente (DH)", 0.0, value=1_500_000.0, step=50_000.0, key="pf_pv")
+        prix_v = c[0].number_input("Prix de vente (DH)", 0.0, value=prerempli("pf_pv", 1_500_000.0), step=50_000.0, key="pf_pv")
         frais_v = c[1].number_input("Frais de cession (DH)", 0.0, value=20_000.0, step=1_000.0, key="pf_fv",
                                     help="Frais d'annonce, de courtage, de mainlevée… justifiés.")
-        prix_a = c[2].number_input("Prix d'acquisition (DH)", 0.0, value=800_000.0, step=50_000.0, key="pf_pa")
+        prix_a = c[2].number_input("Prix d'acquisition (DH)", 0.0, value=prerempli("pf_pa", 800_000.0), step=50_000.0, key="pf_pa")
         c2 = st.columns(3)
-        annee_a = c2[0].number_input("Année d'acquisition", 1900, aujourdhui.year, 2010, key="pf_aa")
+        annee_a = c2[0].number_input("Année d'acquisition", 1900, aujourdhui.year, prerempli("pf_aa", 2010), key="pf_aa")
         frais_r = c2[1].number_input("Frais d'acquisition justifiés (DH, 0 = forfait 15 %)", 0.0, value=0.0,
                                      step=1_000.0, key="pf_fa")
         travaux = c2[2].number_input("Travaux et investissements justifiés (DH)", 0.0, value=100_000.0, step=5_000.0,

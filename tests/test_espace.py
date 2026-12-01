@@ -1551,3 +1551,42 @@ def test_base_injoignable_le_visiteur_est_prevenu_et_la_connexion_est_retentee(t
     monkeypatch.setattr(P, "adresse_memoire", lambda: f"sqlite:///{tmp_path / 'revenue.db'}")
     assert P.retenter_memoire(attendre=True) is True and faux.efface == 1            # revenue : on s'y reconnecte
     assert P._RETENTATIVE["cause"] is None
+
+
+def test_orientation_preremplit_la_simulation_avec_les_chiffres_de_la_question(tmp_path, monkeypatch):
+    """« Je vends à 1 500 000 DH un appartement acheté 800 000 en 2010 » : la simulation ouverte depuis le chat reprend
+    ces chiffres (une seule fois : la saisie du visiteur ensuite n'est plus écrasée)."""
+    from streamlit.testing.v1 import AppTest
+    from ia_aissa.orientation_simulations import extraire_valeurs, montants, reponse_orientation
+    q = "je vends à 1 500 000 DH un appartement acheté 800 000 en 2010"
+    pf = "Plus-value immobilière (profit foncier)"
+    assert extraire_valeurs(pf, q) == {"pf_pv": 1_500_000, "pf_pa": 800_000, "pf_aa": 2010}
+    assert extraire_valeurs(pf, "bghit nbi3 dar chritha b 600.000 f 2008 db nbi3ha b 1,2 million") == \
+        {"pf_pa": 600_000, "pf_pv": 1_200_000, "pf_aa": 2008}
+    assert extraire_valeurs(pf, "je vais céder un terrain hérité, combien d'impôt") == {}
+    assert extraire_valeurs("Capacité d'emprunt", "avec mon salaire de 12 000 DH, combien puis-je emprunter sur 25 ans") \
+        == {"ce_r": 12_000, "ce_a": 25}
+    assert extraire_valeurs("Indemnité de licenciement",
+                            "combien vaut l'indemnité de licenciement après 8 ans d'ancienneté") == {"il_a": 8}
+    assert [v for v, *_ in montants("800k, 1.500.000 et 2010")] == [800_000, 1_500_000]       # 2010 : une année
+    assert "préremplie avec tes chiffres (prix de vente 1 500 000 DH" in reponse_orientation(q)[0]
+    monkeypatch.setenv("MEMOIRE_URL", f"sqlite:///{tmp_path / 'm.db'}")
+
+    def page():
+        import streamlit as st
+        from ia_aissa.espace_simulations import afficher, naviguer
+        from ia_aissa.partage import memoire
+        if st.session_state.pop("ouvrir", None):
+            naviguer(st.session_state["nom"], None, st.session_state["valeurs"])
+        afficher(st.session_state["simulation"], memoire())
+
+    at = AppTest.from_function(page, default_timeout=300)
+    at.session_state["nom"], at.session_state["valeurs"], at.session_state["ouvrir"] = pf, extraire_valeurs(pf, q), 1
+    at.session_state["simulation"] = pf
+    at.session_state["pf_pv"] = 999.0                                  # ancienne saisie : remplacée par la question
+    at.run()
+    assert not at.exception
+    assert at.number_input(key="pf_pv").value == 1_500_000 and at.number_input(key="pf_pa").value == 800_000
+    assert at.number_input(key="pf_aa").value == 2010
+    at.number_input(key="pf_pv").set_value(1_600_000).run()            # le visiteur corrige : on ne l'écrase plus
+    assert at.number_input(key="pf_pv").value == 1_600_000 and at.number_input(key="pf_aa").value == 2010

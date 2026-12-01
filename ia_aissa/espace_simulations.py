@@ -64,14 +64,26 @@ def version():
     return st.session_state.get("version_navigation", 0)
 
 
-def naviguer(simulation=None, mode=None):
-    """Change la simulation (None pour aucune) et la page, puis recrée les contrôles."""
+def naviguer(simulation=None, mode=None, valeurs=None):
+    """Change la simulation (None pour aucune) et la page, puis recrée les contrôles. valeurs : {clé du champ:
+    valeur} tirées de la question du chat, reprises comme valeurs de départ (voir prerempli)."""
+    st.session_state["preremplir"] = dict(valeurs or {})
     if simulation:
         st.session_state["simulation"] = simulation
     else:
         st.session_state.pop("simulation", None)
     st.session_state["mode_visiteur"] = mode or (MODES[1] if simulation else MODES[0])
     st.session_state["version_navigation"] = version() + 1
+
+
+def prerempli(cle, defaut):
+    """Valeur de départ du champ `cle` : le chiffre tiré de la question du chat, une seule fois, à l'ouverture de la
+    simulation (l'ancienne saisie de ce champ est oubliée pour ne pas le masquer) ; sinon la valeur par défaut."""
+    valeurs = st.session_state.get("preremplir") or {}
+    if cle not in valeurs:
+        return defaut
+    st.session_state.pop(cle, None)
+    return type(defaut)(valeurs.pop(cle))
 
 
 def barre_laterale():
@@ -660,7 +672,7 @@ def construire(nom, memoire):
     if nom == "Indemnité de licenciement":
         sh = c[0].number_input("Salaire horaire moyen (DH)", 0.0, value=50.0, key="il_s",
                                help="Moyenne des 52 dernières semaines (salaire mensuel ÷ 191 heures environ).")
-        ans = c[1].number_input("Ancienneté (années)", 0.0, 60.0, 12.0, 0.5, key="il_a")
+        ans = c[1].number_input("Ancienneté (années)", 0.0, 60.0, prerempli("il_a", 12.0), 0.5, key="il_a")
         x = S.indemnite_licenciement(sh, ans)
         conseils = ["Respectez la procédure (art. 62 et suivants : convocation, audition, notification) : un vice de "
                     "procédure ouvre droit à des dommages-intérêts en plus de l'indemnité.",
@@ -687,11 +699,11 @@ def construire(nom, memoire):
                        [f"{CODE_TRAVAIL}, art. 231 (durée du congé) et art. 241 (majoration pour ancienneté)"],
                        remarques=["Salariés de moins de 18 ans : 2 jours par mois (art. 231)."], conseils=conseils)
     if nom == "Capacité d'emprunt":
-        revenu = c[0].number_input("Revenu net mensuel (DH)", 0.0, value=15_000.0, step=500.0, key="ce_r")
+        revenu = c[0].number_input("Revenu net mensuel (DH)", 0.0, value=prerempli("ce_r", 15_000.0), step=500.0, key="ce_r")
         charges = c[1].number_input("Crédits en cours (mensualités, DH)", 0.0, value=0.0, key="ce_c")
         taux = c[2].number_input("Taux annuel (%)", 0.0, 20.0, 5.0, 0.1, key="ce_t") / 100
         c2 = st.columns(3)
-        ans = c2[0].number_input("Durée (ans)", 1, 30, 20, key="ce_a")
+        ans = c2[0].number_input("Durée (ans)", 1, 30, prerempli("ce_a", 20), key="ce_a")
         endettement = c2[1].number_input("Taux d'endettement retenu (%)", 10, 60, 40, key="ce_e") / 100
         x = S.capacite_emprunt(revenu, charges, taux, ans * 12, endettement)
         conseils = ["Un apport personnel réduit le capital à emprunter et améliore le taux proposé.",
