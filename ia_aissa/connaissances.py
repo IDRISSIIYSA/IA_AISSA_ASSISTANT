@@ -868,6 +868,19 @@ _enrichir(PCM, {
              "charika", "فاتورة الانترنت ديال الشركة", "règlement de la facture de téléphone de la société"],
     "2340": ["tomobil jdida l charika", "camion l charika", "سيارة جديدة للشركة"],
 })
+# Séance du 01/12/2026 : abonnements (wifi, fibre, ADSL) et ordinateurs portables, confondus ou devinés de justesse
+# (« abonnement wifi du bureau » donnait 6131 Locations) ; aucune reprise du banc d'essai
+_enrichir(PCM, {
+    "6145": ["abonnement wifi du bureau", "abonnement fibre optique de la société", "abonnement adsl mensuel",
+             "forfait internet mobile de l'entreprise", "fatoura dyal lwifi", "abonnement fibra dyal charika",
+             "اشتراك الانترنت ديال المكتب", "box internet du magasin"],
+    # contrepoids : « khlast … dyal lmaktab » ne veut pas dire internet ; le loyer (kra) garde ses formulations
+    "6131": ["khlast lkra dyal lmaktab", "kra dyal lbureau had chhar", "الكرا ديال المكتب", "loyer mensuel du bureau",
+             "khlast mol lmahal", "kra dyal lmostawda3"],
+    "2355": ["achat d'un ordinateur portable", "acquisition d'un laptop pour le comptable",
+             "pc portable acheté pour un salarié", "chrit ordinateur portable l lkhedma", "achat d'un écran et d'un clavier",
+             "شريت لابتوب للشركة", "achat d'une tablette pour le commercial"],
+})
 _enrichir(TVA_OPERATIONS, {
     "Exonéré": ["dwa", "médicaments en pharmacie", "khobz", "lma dyal dar", "الدوا"],
     "10 %": ["nuitée d'hôtel", "makla f restaurant", "frais bancaires"],

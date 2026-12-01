@@ -96,6 +96,15 @@ def test_orientation_automatique_sans_rubrique():
     assert repondre_automatiquement("zzz qwerty xyz")[0]["confiance"] < 0.9
 
 
+
+def test_comptabilite_abonnements_et_ordinateurs_portables():
+    """Opérations courantes longtemps confondues (« abonnement wifi » donnait 6131 Locations) : formulations libres,
+    absentes des exercices et du banc d'essai."""
+    from ia_aissa.ecole import repondre
+    for question, attendu in [("abonnement wifi de l'agence", "6145"), ("paiement de la fibre du bureau", "6145"),
+                              ("ordinateur portable", "2355"), ("chrit laptop l charika", "2355")]:
+        assert repondre("comptabilite", question)[0]["reponse"].startswith(attendu), question
+
 def test_pas_d_apprentissage_adaptatif_et_meilleur_cerveau_garde():
     """Pas de départ selon le nombre de réponses, divisé par deux sur un plateau, meilleur cerveau à l'examen gardé.
     Rien n'est écrit dans ia_aissa/cerveaux (le cerveau entraîné reste en mémoire)."""
