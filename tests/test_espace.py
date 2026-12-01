@@ -1590,3 +1590,26 @@ def test_orientation_preremplit_la_simulation_avec_les_chiffres_de_la_question(t
     assert at.number_input(key="pf_aa").value == 2010
     at.number_input(key="pf_pv").set_value(1_600_000).run()            # le visiteur corrige : on ne l'écrase plus
     assert at.number_input(key="pf_pv").value == 1_600_000 and at.number_input(key="pf_aa").value == 2010
+
+
+def test_orientation_paie_tva_seuil_et_amortissement_en_darija():
+    """Pistes du 01/12/2026 : une question de calcul (français ou darija) mène à la simulation ; une demande
+    d'explication ou le tableau d'amortissement d'un crédit n'est pas détournée."""
+    from ia_aissa.orientation_simulations import extraire_valeurs, orienter
+    attendus = {"bghit ndir lpaie dyal lkhdama": "Bulletin de paie complet",
+                "je dois faire le bulletin de paie de ma secrétaire": "Bulletin de paie complet",
+                "chhal dyal tva khassni nkhelles had chhar": "TVA due ou crédit de TVA",
+                "combien de TVA à payer ce trimestre": "TVA due ou crédit de TVA",
+                "mn chhal ghadi nrbe7 f lmahal": "Seuil de rentabilité",
+                "chhal khassni nbi3 bach nghetti lmasarif": "Seuil de rentabilité",
+                "calculer mon seuil de rentabilité": "Seuil de rentabilité",
+                "kifach namorti tomobil dyal charika": "Amortissement",
+                "comment amortir un camion acheté 400 000 DH sur 5 ans": "Amortissement"}
+    for question, nom in attendus.items():
+        assert (orienter(question) or (None,))[0] == nom, question
+    for question in ["c'est quoi le seuil de rentabilité ?", "parle-moi de l'amortissement", "définition de la TVA",
+                     "tableau d'amortissement de mon crédit immobilier", "qu'est-ce que le point mort",
+                     "tva sur les médicaments"]:
+        assert orienter(question) is None, question
+    assert extraire_valeurs("Amortissement", "comment amortir un camion acheté 400 000 DH sur 5 ans") == \
+        {"am_v": 400_000, "am_n": 5}

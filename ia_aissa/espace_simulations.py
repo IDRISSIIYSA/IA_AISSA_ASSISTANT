@@ -570,8 +570,8 @@ def construire(nom, memoire):
                         "Un solde négatif signale un besoin de financement (découvert, facilité de caisse)."],
                        ["Plan de trésorerie (gestion financière à court terme)"], tableau=x["tableau"], conseils=conseils)
     if nom == "Amortissement":
-        valeur = c[0].number_input("Valeur d'acquisition HT (DH)", 0.0, value=100_000.0, step=5_000.0, key="am_v")
-        ans = c[1].number_input("Durée (ans)", 1, 40, 5, key="am_n")
+        valeur = c[0].number_input("Valeur d'acquisition HT (DH)", 0.0, value=prerempli("am_v", 100_000.0), step=5_000.0, key="am_v")
+        ans = c[1].number_input("Durée (ans)", 1, 40, prerempli("am_n", 5), key="am_n")
         methode = c[2].radio("Méthode", ["lineaire", "degressif"], format_func=str.capitalize, key="am_m")
         c2 = st.columns(3)
         nature = c2[0].selectbox("Nature du bien", ["Matériel, outillage, mobilier, informatique",

@@ -436,7 +436,10 @@ langue.
 Orientation : une situation décrite dans le chat (« bghit nbi3 dar », « SARL ou auto-entrepreneur ? », « combien je
 touche si je démissionne ? ») mène à la bonne simulation, avec un bouton pour l'ouvrir. Les chiffres de la question
 la préremplissent (profit foncier : prix de vente, prix et année d'acquisition ; capacité d'emprunt : revenu et durée ;
-indemnité de licenciement : ancienneté), en français comme en darija (« chritha b 600.000 f 2008 … nbi3ha b 1,2 million »).
+indemnité de licenciement : ancienneté ; amortissement : valeur et durée), en français comme en darija (« chritha b
+600.000 f 2008 … nbi3ha b 1,2 million »). Le bulletin de paie, la TVA due, le seuil de rentabilité et l'amortissement ont
+aussi leurs pistes (« bghit ndir lpaie dyal lkhdama », « chhal dyal tva khassni nkhelles », « mn chhal ghadi nrbe7 »,
+« kifach namorti tomobil ») ; une demande d'explication (« c'est quoi le point mort ? ») reste aux fiches.
 
 ## L'assistante conversationnelle (`ia_aissa/assistant.py`)
 

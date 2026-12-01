@@ -48,6 +48,30 @@ PISTES = [
     (r"leasing ou cr[ée]dit|cr[ée]dit ou leasing",
      "Leasing ou crédit",
      "elle compare le coût total d'un leasing et d'un crédit pour le même bien"),
+    # Séance du 01/12/2026 : paie, TVA, seuil de rentabilité, amortissement (français et darija). Une demande
+    # d'explication (« c'est quoi le seuil de rentabilité ? ») reste aux fiches : il faut un mot de calcul ou un cas.
+    (r"bulletin de (paie|salaire)|fiche de paie|wra9a dyal (lkhlas|lpaie)|ورقة الأداء|"
+     r"(faire|pr[ée]parer|[ée]tablir|ndir|nwejjed|n7seb|nhseb|nkhrrej) (la |le |l)?(paie|lpaie|lkhlas|salaire)"
+     r".{0,20}(de mon |de mes |d.un |dyal |l)(employ|salari|ouvrier|khdam|lkhdam|lkhdama|secr[ée]taire)",
+     "Bulletin de paie complet",
+     "il calcule le brut, la CNSS, l'AMO, les frais professionnels, l'IR et le net à payer, ligne par ligne"),
+    (r"tva (due|[àa] payer|[àa] reverser|[àa] d[ée]clarer|dyal had (chhar|trimestre))|cr[ée]dit de tva|"
+     r"(combien|chhal|ch7al).{0,30}tva.{0,30}(payer|reverser|nkhelles|nkhlles|ndfe3|n3tiha|d[ée]clarer)|"
+     r"tva collect[ée]e.{0,40}tva d[ée]ductible|tva d[ée]ductible.{0,40}tva collect[ée]e",
+     "TVA due ou crédit de TVA",
+     "elle soustrait la TVA déductible de la TVA collectée : TVA à payer, ou crédit de TVA à reporter"),
+    (r"(calcul\w*|combien|chhal|ch7al|n7seb|nhseb|quel est (mon|notre)|mon|notre).{0,25}"
+     r"(seuil de rentabilit|point mort)|(seuil de rentabilit|point mort).{0,40}(combien|chhal|\d)|"
+     r"(mn|men|[àa] partir de) (chhal|ch7al|combien).{0,40}(nrbe7|nerbe7|rentable|b[ée]n[ée]fice)|"
+     r"(chhal|ch7al|combien).{0,30}(khassni|khasni|faut).{0,15}(nbi3|vendre).{0,40}(rbe7|rentab|b[ée]n[ée]fice|"
+     r"nghetti|couvrir)",
+     "Seuil de rentabilité",
+     "il calcule la quantité et le chiffre d'affaires à partir desquels vos ventes couvrent toutes vos charges"),
+    (r"(calcul\w*|dotation\w*|plan) d.amortissement|tableau d.amortissement(?!.{0,20}(cr[ée]dit|pr[êe]t|emprunt|"
+     r"kredi|leasing))|amortir.{0,40}(machine|mat[ée]riel|v[ée]hicule|voiture|camion|tomobil|ordinateur|bien|"
+     r"[ée]quipement|local)|(chhal|ch7al|combien|kifach|comment).{0,30}(n?amorti|amortissement)",
+     "Amortissement",
+     "elle établit le plan d'amortissement linéaire ou dégressif, au prorata de la première année (CGI, art. 10)"),
     (r"(je ne sais rien|d[ée]butant|je d[ée]bute|par o[ùu] commencer|ma 3reft walou).{0,60}(imp[ôo]t|fiscal|"
      r"entreprise|soci[ée]t[ée]|d[ée]clar|charika)",
      "Feuille de route du débutant",
@@ -121,6 +145,13 @@ def extraire_valeurs(nom, texte):
         duree = re.search(r"(?:sur|pendant|f|3la)\s+(\d{1,2})\s*(?:ans|ann[ée]es|3am)", texte, re.I)
         if duree and 1 <= int(duree.group(1)) <= 30:
             valeurs["ce_a"] = int(duree.group(1))
+    elif nom == "Amortissement":
+        prix = [v for v, *_ in montants(texte) if v >= 1_000]
+        if prix:
+            valeurs["am_v"] = max(prix)                  # la valeur du bien (pas la durée ni l'année)
+        duree = re.search(r"(?:sur|pendant|f|3la)\s+(\d{1,2})\s*(?:ans|ann[ée]es|3am)", texte, re.I)
+        if duree and 1 <= int(duree.group(1)) <= 40:
+            valeurs["am_n"] = int(duree.group(1))
     elif nom == "Indemnité de licenciement":
         anciennete = re.search(r"(\d{1,2}(?:[.,]5)?)\s*(?:ans|ann[ée]es|3am)\b(?:.{0,25}anciennet|.{0,25}"
                                r"(?:dans|f|chez|m3a))|anciennet[ée].{0,20}?(\d{1,2}(?:[.,]5)?)\s*(?:ans|ann[ée]es)",
@@ -131,7 +162,8 @@ def extraire_valeurs(nom, texte):
 
 
 LIBELLES_VALEURS = {"pf_pv": "prix de vente", "pf_pa": "prix d'acquisition", "pf_aa": "année d'acquisition",
-                    "ce_r": "revenu net mensuel", "ce_a": "durée", "il_a": "ancienneté"}
+                    "ce_r": "revenu net mensuel", "ce_a": "durée", "il_a": "ancienneté",
+                    "am_v": "valeur d'acquisition", "am_n": "durée"}
 
 
 def resume_valeurs(valeurs):
@@ -139,7 +171,7 @@ def resume_valeurs(valeurs):
     def f(cle, v):
         if cle in ("pf_aa",):
             return str(int(v))
-        if cle == "ce_a":
+        if cle in ("ce_a", "am_n"):
             return f"{int(v)} ans"
         if cle == "il_a":
             return f"{v:g} ans".replace(".", ",")
