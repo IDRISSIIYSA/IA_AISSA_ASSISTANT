@@ -113,3 +113,62 @@ def garder(resultat, memoire=None):
     seances = json.loads(HISTORIQUE.read_text(encoding="utf-8")) if HISTORIQUE.exists() else []
     seances.append(r)
     HISTORIQUE.write_text(json.dumps(seances, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+# ==========================================
+# Plusieurs graines avant d'adopter un nouveau cerveau d'école
+# ==========================================
+GRAINES = (0, 1, 2)          # trois entraînements, graines différentes
+TOLERANCE_EXAMEN = 0.01      # la moyenne à l'examen peut perdre au plus 1 point (bruit) si le banc ne recule pas
+
+
+def questions_de(cle, questions=TOUTES):
+    """Les questions du banc dont la réponse attendue est une réponse de cette matière."""
+    from .ecole import PAR_CLE
+    actions = set(PAR_CLE[cle].actions)
+    return [(q, a) for q, a in questions if a in actions]
+
+
+def score_matiere(cle, cerveau, questions):
+    """Questions du banc réussies par ce cerveau de la matière seule (sans l'aiguilleur)."""
+    from .ecole import repondre
+    return sum(repondre(cle, q, cerveau=cerveau, top=1)[0]["reponse"] == a for q, a in questions)
+
+
+def cerveau_d_origine(cle):
+    """Le cerveau d'école actuel (le fichier versionné, jamais une révision), en pleine précision ; None s'il manque."""
+    import torch
+    from .ecole import DOSSIER_CERVEAUX, PAR_CLE, Cerveau
+    chemin = DOSSIER_CERVEAUX / f"{cle}.pt"
+    if not chemin.exists():
+        return None
+    m = PAR_CLE[cle]
+    cerveau = Cerveau(m.dim, len(m.actions))
+    cerveau.load_state_dict(torch.load(chemin, weights_only=True)["etat"])
+    return cerveau.float().eval()
+
+
+def comparer_graines(matiere, graines=GRAINES, **options):
+    """Entraîne la matière une fois par graine et compare chaque essai au cerveau actuel (examen et questions du banc
+    de cette matière). Un seul entraînement peut être chanceux ou malchanceux : le nouveau cerveau n'est adopté que
+    si la MOYENNE des essais ne recule pas au banc et ne perd pas plus de TOLERANCE_EXAMEN à l'examen ; on garde
+    alors le meilleur essai à l'examen (le banc ne sert qu'à la moyenne : choisir l'essai sur le banc reviendrait à
+    l'apprendre par cœur). Renvoie {"actuel", "essais", "moyenne", "ecart_banc", "adopter", "meilleur", "questions"}."""
+    from . import ecole
+    qs = questions_de(matiere.cle)
+    epreuve = ecole.examen(matiere)
+    actuel = cerveau_d_origine(matiere.cle)
+    ref = ({"examen": ecole.precision(actuel, epreuve), "banc": score_matiere(matiere.cle, actuel, qs)}
+           if actuel is not None else None)
+    essais = []
+    for g in graines:
+        cerveau, historique = ecole.entrainer(matiere, seed=g, **options)
+        essais.append({"graine": g, "cerveau": cerveau, "historique": historique,
+                       "examen": ecole.precision(cerveau, epreuve), "banc": score_matiere(matiere.cle, cerveau, qs)})
+    moyenne = {k: sum(e[k] for e in essais) / len(essais) for k in ("examen", "banc")}
+    adopter = ref is None or (moyenne["banc"] >= ref["banc"]
+                              and moyenne["examen"] >= ref["examen"] - TOLERANCE_EXAMEN)
+    return {"actuel": ref, "essais": essais, "moyenne": moyenne,
+            "ecart_banc": max(e["banc"] for e in essais) - min(e["banc"] for e in essais),
+            "adopter": adopter, "meilleur": max(essais, key=lambda e: (e["examen"], e["banc"])),
+            "questions": len(qs)}

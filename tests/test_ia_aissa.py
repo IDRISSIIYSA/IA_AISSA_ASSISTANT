@@ -132,3 +132,34 @@ def test_pytorch_importe_seulement_au_premier_usage_d_un_cerveau():
             "print('ok')")
     sortie = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=240)
     assert sortie.stdout.strip() == "ok", sortie.stderr[-800:]
+
+
+def test_nouveau_cerveau_adopte_sur_la_moyenne_de_trois_graines(monkeypatch):
+    """Un essai chanceux ne suffit pas : c'est la moyenne des graines qui doit égaler le cerveau actuel ; on garde
+    alors le meilleur essai. Rien n'est écrit dans ia_aissa/cerveaux (comparer_graines ne sauvegarde pas)."""
+    from ia_aissa import banc, ecole
+    m = ecole.PAR_CLE["comptabilite"]
+    qs = banc.questions_de("comptabilite")
+    assert len(qs) >= 10 and all(a[:4].isdigit() for _, a in qs)
+    assert banc.questions_de("orientation") == []
+    actuel = banc.cerveau_d_origine("comptabilite")
+    assert actuel is not None and next(actuel.parameters()).dtype.is_floating_point
+    ref = banc.score_matiere("comptabilite", actuel, qs)
+
+    def faux_entrainer(scores):
+        essais = iter(scores)
+
+        def entrainer(matiere, seed=0, **options):
+            return next(essais), [{"pas": 0, "precision": 0.0}]
+        return entrainer
+
+    neuf = ecole.Cerveau(m.dim, len(m.actions))                      # jamais entraîné : rate presque tout
+    # deux essais ratés et un excellent (le cerveau actuel) : la moyenne recule, rien n'est adopté
+    monkeypatch.setattr(ecole, "entrainer", faux_entrainer([neuf, neuf, actuel]))
+    r = banc.comparer_graines(m)
+    assert r["actuel"]["banc"] == ref and len(r["essais"]) == 3 and r["meilleur"]["graine"] == 2  # meilleur à l'examen
+    assert not r["adopter"] and r["ecart_banc"] > 0
+    # trois essais aussi bons que l'actuel : adopté, le meilleur essai est gardé
+    monkeypatch.setattr(ecole, "entrainer", faux_entrainer([actuel, actuel, actuel]))
+    r = banc.comparer_graines(m)
+    assert r["adopter"] and r["moyenne"]["banc"] == ref and r["ecart_banc"] == 0

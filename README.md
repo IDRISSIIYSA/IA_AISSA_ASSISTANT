@@ -139,6 +139,10 @@ l'assistante, qui comprend toutes les formulations. L'assistante peut aussi util
 
 Les cerveaux entraînés sont fournis dans `ia_aissa/cerveaux/`. Pour les réentraîner :
 `python -m ia_aissa.entrainer` (toutes les matières) ou `python -m ia_aissa.entrainer tva ir`.
+Chaque matière est entraînée avec 3 graines et comparée au cerveau actuel (examen, questions du banc d'essai) :
+le meilleur essai à l'examen n'est écrit que si la moyenne des trois ne recule pas (`--une-graine` : un seul
+entraînement, écrit sans comparaison). Mesuré le 01/12/2026 sur la Comptabilité : 15, 17 et 16/17 au banc selon la
+graine, soit 2 questions d'écart dues au seul hasard.
 Ajouter une matière = ajouter un générateur d'exercices dans `MATIERES`.
 
 **Lecture mots + lettres** : chaque cerveau textuel lit à la fois les mots et les lettres ; il comprend le
