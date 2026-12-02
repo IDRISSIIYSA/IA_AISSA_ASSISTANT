@@ -87,6 +87,23 @@ def test_connaissance_digeree_comble_les_lacunes(labo):
     assert [l["question"] for l in mem.lacunes_ouvertes()] == ["prix du pétrole à Rotterdam"]
 
 
+def test_une_ressemblance_de_mots_ne_ferme_pas_une_lacune_sans_relecture(labo):
+    """« photosynthèse des orchidées carnivores… » ressemble au concept Photosynthèse (proximité > 0,8), mais le livre
+    ne parle ni d'orchidées ni de marais : la relecture ne trouve pas la réponse, la lacune reste ouverte."""
+    from ia_aissa.lecture import relecture_trouve
+    mem = labo
+    q_vide = "photosynthèse des orchidées carnivores dans les marais salants"
+    mem.ajouter_lacune(q_vide, "sciences", 0.1)
+    mem.ajouter_lacune("c'est quoi la photosynthèse des plantes ?", "sciences", 0.1)
+    bilan = B.digerer(mem, {"type": "anthropic", "modele": "x"}, moteur(), "Livre de test", LIVRE, nb_bouchees=1)
+    assert [c["question"] for c in bilan["lacunes_comblees"]] == ["c'est quoi la photosynthèse des plantes ?"]
+    assert [c["question"] for c in bilan["lacunes_non_relues"]] == [q_vide]
+    assert bilan["lacunes_non_relues"][0]["proximite"] >= B.SEUIL_COMBLEMENT
+    assert [l["question"] for l in mem.lacunes_ouvertes()] == [q_vide]
+    assert relecture_trouve("c'est quoi la photosynthèse des plantes ?", None, LIVRE)       # texte lu, rien en base
+    assert not relecture_trouve("c'est quoi la photosynthèse des plantes ?", None, None)
+
+
 def test_hors_programme_part_en_exploration(labo, monkeypatch):
     from ia_aissa import autonomie as A
     mem = labo

@@ -212,7 +212,8 @@ def digerer(memoire, moteur, client, source, texte, utilisateur="IA AISSA", nb_b
         if callback:
             callback(k, len(morceaux), d)
     concepts = [c for d in digestions for c in d["concepts"]]
-    comblees = combler_lacunes(memoire, concepts) if combler else []   # le repas du jour vérifie par la relecture
+    ecartees = []                    # proches d'un concept, mais la relecture n'y trouve pas la réponse : restent ouvertes
+    comblees = combler_lacunes(memoire, concepts, texte, ecartees) if combler else []   # repas du jour : sa relecture
     apprises = 0
     for question, matiere, reponse in (exercices_pour_ecole(moteur, client, concepts) if client else []):
         try:
@@ -221,25 +222,34 @@ def digerer(memoire, moteur, client, source, texte, utilisateur="IA AISSA", nb_b
         except ValueError:
             pass
     return {"source": source, "bouchees": len(morceaux), "concepts": len(concepts), "digestions": digestions,
-            "exercices": apprises, "lacunes_comblees": comblees,
+            "exercices": apprises, "lacunes_comblees": comblees, "lacunes_non_relues": ecartees,
             "revisions": reviser_tout(memoire) if apprises else []}
 
 
 SEUIL_COMBLEMENT = 0.3
 
 
-def combler_lacunes(memoire, concepts):
-    """Ferme les lacunes ouvertes auxquelles un concept digéré répond (proximité des mots et des lettres)."""
+def combler_lacunes(memoire, concepts, texte=None, ecartees=None):
+    """Ferme les lacunes ouvertes auxquelles un concept digéré répond. Deux conditions : la proximité des mots et des
+    lettres avec un concept (SEUIL_COMBLEMENT), ET la relecture qui retrouve la réponse, dans le texte lu ou dans les
+    passages gardés (lecture.relecture_trouve). Une simple ressemblance de mots ne suffit plus ; les lacunes proches
+    mais non relues sont ajoutées à `ecartees` (liste) si elle est donnée, et restent ouvertes."""
     if not concepts:
         return []
+    from .lecture import relecture_trouve
     vecteurs = [vectoriser_mixte(f"{c['nom']} {c.get('explication', '')}") for c in concepts]
     comblees = []
     for lacune in memoire.lacunes_ouvertes(200):
         q = vectoriser_mixte(lacune["question"])
         score, concept = max((float(np.dot(q, v)), c["nom"]) for v, c in zip(vecteurs, concepts))
-        if score >= SEUIL_COMBLEMENT:
+        if score < SEUIL_COMBLEMENT:
+            continue
+        trouve = {"question": lacune["question"], "concept": concept, "proximite": round(score, 3)}
+        if relecture_trouve(lacune["question"], memoire, texte):
             memoire.resoudre_lacune(lacune["id"])
-            comblees.append({"question": lacune["question"], "concept": concept, "proximite": round(score, 3)})
+            comblees.append(trouve)
+        elif ecartees is not None:
+            ecartees.append(trouve)
     return comblees
 
 

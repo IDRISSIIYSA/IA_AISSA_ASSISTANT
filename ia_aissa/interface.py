@@ -971,7 +971,10 @@ def traiter(r, utilisateur, texte, fichiers):
                 bilans.append(f"{source} : {e}")
                 continue
             bilans.append(f"J'ai mangé « {source} » : {b['concepts']} concept(s), {b['exercices']} exercice(s) pour "
-                          f"mon école, {len(b['lacunes_comblees'])} lacune(s) comblée(s).")
+                          f"mon école, {len(b['lacunes_comblees'])} lacune(s) comblée(s)"
+                          + (f" ({len(b['lacunes_non_relues'])} autre(s) seulement proche(s) par les mots : réponse "
+                             "non retrouvée à la relecture, gardée(s) ouverte(s))" if b.get("lacunes_non_relues") else "")
+                          + ".")
             for d in b["digestions"]:
                 elements.append({"type": "liste", "titre": f"🧬 {d['famille']} — digestion {d['confiance']:.0%}",
                                  "lignes": [f"**{c['nom']}** : {c.get('explication', '')}" for c in d["concepts"]]

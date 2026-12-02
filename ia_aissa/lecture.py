@@ -313,15 +313,36 @@ def avertissement_partiel(texte, question):
 SEUIL_LECTURE = 0.45            # part des mots de la question retrouvés dans le meilleur passage
 
 
+def retenus(resultats, strict=False):
+    """Les passages assez proches pour répondre : assez de mots de la question retrouvés, dont au moins deux vrais
+    mots entiers (pas une racine seule)."""
+    seuil = 0.6 if strict else SEUIL_LECTURE
+    return [r for r in resultats if r["mots_trouves"] >= seuil and r["part_entiers"] >= seuil and r["mots_entiers"] >= 2]
+
+
+def relecture_trouve(question, memoire=None, texte=None, utilisateur=None):
+    """Vrai si la relecture trouve la réponse à la question : dans les passages gardés (repondre_par_lecture), ou
+    dans le texte qui vient d'être lu (index temporaire, rien n'est écrit dans la base). Une lacune ne se ferme que
+    si cette relecture réussit, pas sur une simple ressemblance de mots avec un concept."""
+    if texte:
+        lignes = [{"id": i + 1, "utilisateur": utilisateur or "IA AISSA", "source": "lecture en cours", "numero": i,
+                   "texte": p} for i, p in enumerate(decouper(texte))]
+        if lignes and retenus(Index(lignes).chercher(question, n=5)):
+            return True
+    if memoire is None or not (hasattr(memoire, "iter_passages") or hasattr(memoire, "passages")):
+        return False
+    try:
+        return repondre_par_lecture(question, memoire, utilisateur) is not None
+    except Exception:                                   # base injoignable : la lacune reste ouverte
+        return False
+
+
 def repondre_par_lecture(question, memoire, utilisateur=None, n=6, strict=False):
     """Réponse tirée de ses lectures : un extrait par document (comparaison entre éditions), avec la source.
     Renvoie None si rien d'assez proche n'a été lu."""
     if memoire is None:
         return None
-    resultats = index(memoire, utilisateur).chercher(question, n=n * 30)   # assez de lignes d'un même tableau
-    seuil = 0.6 if strict else SEUIL_LECTURE
-    resultats = [r for r in resultats if r["mots_trouves"] >= seuil and r["part_entiers"] >= seuil
-                 and r["mots_entiers"] >= 2]          # au moins deux vrais mots de la question, pas une racine seule
+    resultats = retenus(index(memoire, utilisateur).chercher(question, n=n * 30), strict)  # lignes d'un même tableau
     if not resultats:
         return None
     par_source = {}

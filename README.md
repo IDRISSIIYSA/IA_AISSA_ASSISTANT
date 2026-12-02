@@ -183,7 +183,9 @@ Face à une formulation nouvelle, sa confiance baisse : l'assistante vérifie et
   et *intègre* : les concepts entrent dans sa bibliothèque (consultée par l'assistante, outil
   `consulter_bibliotheque`), deviennent des exercices et des révisions de ses cerveaux, et font monter sa
   courbe de croissance. Seuls les concepts sont gardés, jamais le texte complet ; les adresses internes sont
-  refusées par sécurité.
+  refusées par sécurité. Une lacune n'est fermée que si un concept lu lui ressemble ET si la relecture (le texte
+  qui vient d'être lu, ou ses passages gardés) retrouve vraiment la réponse : une simple ressemblance de mots la
+  laisse ouverte.
 - **Indicateur de méta-conscience** : à côté de l'alien, la confiance estimée de chaque réponse et son
   efficacité (outils utilisés, durée).
 - **Croissance** (`ia_aissa/croissance.py`) : concepts maîtrisés par famille de sciences au fil du temps,
