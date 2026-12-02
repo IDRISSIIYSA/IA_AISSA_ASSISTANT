@@ -323,6 +323,15 @@ def lancer_voix(texte, langue, vitesse=0):
     return jeton
 
 
+def indicateur_voix(ecoule_s):
+    """La petite ligne sous l'alien pendant que la voix se fabrique ; après quelques secondes, elle dit combien de
+    temps encore au plus avant que la voix du navigateur prenne le relais."""
+    ecoule = int(ecoule_s)
+    if ecoule < 4:
+        return "🔊 La voix arrive…"
+    return f"🔊 La voix arrive… ({ecoule} s ; au plus {max(1, ATTENTE_MAX_VOIX_S - ecoule)} s encore)"
+
+
 @st.fragment(run_every=1.0)
 def attendre_la_voix():
     """Relance légère, chaque seconde, jusqu'à ce que la voix soit prête : alors la page se relance pour la lire
@@ -333,6 +342,7 @@ def attendre_la_voix():
         return
     etat = _VOIX_EN_COURS.get(jeton)
     if etat and not etat["fini"] and time.time() - etat["debut"] < ATTENTE_MAX_VOIX_S:
+        st.caption(indicateur_voix(time.time() - etat["debut"]))     # sous l'alien, le temps de la fabrication
         return
     parole.update(audio=(etat or {}).get("audio"), nouveau=True)
     parole.pop("voix_jeton", None)
@@ -1409,6 +1419,6 @@ def espace_visiteur():
                          lecture_auto=parole.get("nouveau", False) and r["vocal"], etat=parole.get("etat", "normal"),
                          indicateur=parole.get("meta"), en_haut=not st.session_state["affichage"],
                          vitesse=vitesse_voix()), height=640)
+        if parole.get("voix_jeton"):
+            attendre_la_voix()          # sous l'alien : « 🔊 La voix arrive… » jusqu'à ce qu'elle soit lue
     parole["nouveau"] = False
-    if parole.get("voix_jeton"):
-        attendre_la_voix()

@@ -457,6 +457,8 @@ aussi leurs pistes (« bghit ndir lpaie dyal lkhdama », « chhal dyal tva khass
   de Wilson, crédit, statistiques, BCG) et consultation des cerveaux d'école d'IA AISSA, qu'elle vérifie avant de répondre.
 - Voix : la parole est transcrite par Whisper sur le serveur ; les réponses sont dites par des voix
   neuronales (dont marocaines `ar-MA`, via edge-tts) ou, à défaut, par les voix du navigateur.
+  La voix se fabrique après l'affichage de la réponse : sous l'alien, « 🔊 La voix arrive… » le dit (avec le temps
+  restant au plus, après 4 s), jusqu'à ce qu'elle soit lue ; au-delà de 12 s, la voix du navigateur prend le relais.
 
 ## Mémoire des conversations (`ia_aissa/memoire.py`)
 

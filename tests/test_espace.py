@@ -1104,12 +1104,16 @@ def test_voix_fabriquee_apres_l_affichage(tmp_path, monkeypatch):
     parole = at.session_state["parole"]
     assert parole.get("voix_jeton") and parole["audio"] is None and parole["nouveau"] is False   # pas encore lue
     jeton = parole["voix_jeton"]
+    assert any(c.value == "🔊 La voix arrive…" for c in at.caption)                # l'indicateur sous l'alien
+    assert I.indicateur_voix(1.5) == "🔊 La voix arrive…"
+    assert I.indicateur_voix(5) == f"🔊 La voix arrive… (5 s ; au plus {I.ATTENTE_MAX_VOIX_S - 5} s encore)"
     while not I._VOIX_EN_COURS[jeton]["fini"] and time.time() - debut < 20:
         time.sleep(0.2)
     assert I._VOIX_EN_COURS[jeton]["audio"] == b"ID3-voix"
     at.run()                                                                       # la relance qui lit la voix
     assert not at.exception
     assert "voix_jeton" not in at.session_state["parole"] and jeton not in I._VOIX_EN_COURS
+    assert not any("La voix arrive" in c.value for c in at.caption)               # lue : l'indicateur disparaît
     I._VOIX_GARDEES.clear()
 
 
