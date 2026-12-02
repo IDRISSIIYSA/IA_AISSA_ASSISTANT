@@ -690,7 +690,9 @@ def test_nourrir_ia_aissa_chaque_jour_avec_une_lacune(tmp_path):
     jour = datetime.date(2026, 10, 31)
     r = nourrir.nourrir_du_jour(mem, {"type": "anthropic", "modele": "claude-opus-5-5"}, FauxClient, b, jour)
     assert r["source"] == "Wikipédia — Japon" and r["resolue"] and r["moteur_utilise"] and FauxClient.appels == 1
-    assert b.demandes == ["Japon"]
+    assert b.demandes == ["Japon"] and r["raison"] is None
+    assert r["chemin"] == ["« Quelle est la capitale du Japon ? » : le grand moteur propose « Japon »",
+                           "article « Japon » : réponse retrouvée ✅"]
     assert [l["question"] for l in mem.lacunes_ouvertes()] == ["Parle-moi de Ibn Khaldoun"]   # lacune résolue
     from ia_aissa.lecture import repondre_par_lecture
     assert "Tokyo" in repondre_par_lecture("Quelle est la capitale du Japon ?", mem)["reponse"]
@@ -698,6 +700,8 @@ def test_nourrir_ia_aissa_chaque_jour_avec_une_lacune(tmp_path):
     assert deja["deja"] and FauxClient.appels == 1                                       # une fois par jour
     lendemain = nourrir.nourrir_du_jour(mem, None, None, b, jour + datetime.timedelta(days=1))
     assert lendemain["source"] is None and "Ibn Khaldoun" in " ".join(lendemain["essais"])   # sans moteur ni article
+    assert "aucun article de Wikipédia trouvé" in lendemain["raison"]
+    assert lendemain["chemin"][0].startswith("article « Ibn Khaldoun » : introuvable")
     assert len(nourrir.historique(mem)) == 2
 
 
@@ -1068,11 +1072,16 @@ def test_repas_du_jour_lendemain_article_lie(tmp_path):
     jour = datetime.date(2026, 11, 11)
     premier = nourrir.nourrir_du_jour(mem, None, None, b, jour)
     assert premier["source"] == "Wikipédia — Richter" and not premier["resolue"]
+    assert premier["raison"] == "pas encore la réponse ; demain, l'article lié « Magnitude d'un séisme »"
+    assert premier["chemin"][-1] == "article « Richter » : lu, la relecture ne retrouve pas la réponse"
     suite = json_suite = __import__("json").loads(mem.reglage(f"{nourrir.PREFIXE_SUITE}{mem.lacunes_ouvertes()[0]['id']}"))
     assert json_suite["liens"][0] == "Magnitude d'un séisme" and suite["depuis"] == "Richter"
     lendemain = nourrir.nourrir_du_jour(mem, None, None, b, jour + datetime.timedelta(days=1))
     assert lendemain["source"] == "Wikipédia — Magnitude d'un séisme" and lendemain["resolue"]
     assert "lié depuis" in lendemain["article_lie"] and not mem.lacunes_ouvertes()
+    assert lendemain["chemin"] == ["article « Richter » (lu, sans la réponse)",
+                                   "article lié « Magnitude d'un séisme » : réponse retrouvée ✅"]
+    assert lendemain["raison"] is None
 
 
 def test_voix_fabriquee_apres_l_affichage(tmp_path, monkeypatch):

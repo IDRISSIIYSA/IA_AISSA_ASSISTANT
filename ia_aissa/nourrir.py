@@ -111,19 +111,27 @@ def nourrir_du_jour(memoire, moteur_config=None, client=None, brouteur=None, auj
         suite["essayes"] = suite.get("essayes", []) + [titre]
         suite["epuise"] = not suite["liens"]
         memoire.definir_reglage(cle, json.dumps(suite, ensure_ascii=False))
+        deja_lus = [f"article « {suite['depuis']} » (lu, sans la réponse)"] + \
+            [f"article lié « {t} » (lu, sans la réponse)" for t in suite["essayes"][:-1]]
         try:
             source, texte = brouteur.wikipedia(titre)
         except (ErreurBroutage, Exception) as e:
             essais.append(f"{titre} (article lié) : {str(e)[:80]}")
             break
         bilan, resolue = manger(lacune, source, texte)
+        chemin = deja_lus + [f"article lié « {titre} » : " + ("réponse retrouvée ✅" if resolue else
+                                                              "lu, la relecture ne retrouve pas la réponse")]
+        raison = None if resolue else (
+            "aucun des articles liés choisis ne contient la réponse : la lacune attend une autre source"
+            if suite["epuise"] else f"pas encore la réponse ; demain, l'article lié « {suite['liens'][0]} »")
         return conclure({"date": jour, "lacune": lacune["question"], "source": source, "concepts": bilan["concepts"],
                          "resolue": resolue, "moteur_utilise": False, "essais": essais[-5:],
-                         "article_lie": f"lié depuis « {suite['depuis']} »"})
+                         "article_lie": f"lié depuis « {suite['depuis']} »", "chemin": chemin, "raison": raison})
 
     # 2. Sinon, une lacune nouvelle (celles dont les articles liés sont épuisés passent après les autres)
     epuisees = {int(k[len(PREFIXE_SUITE):]) for k, v in memoire.reglages(PREFIXE_SUITE).items()
                 if json.loads(v).get("epuise")}
+    chemin = []
     for lacune in sorted(memoire.lacunes_ouvertes(10), key=lambda l: l["id"] in epuisees):
         question = lacune["question"]
         titres = []
@@ -131,8 +139,10 @@ def nourrir_du_jour(memoire, moteur_config=None, client=None, brouteur=None, auj
             moteur_utilise = True
             try:
                 titres.append(titre_par_moteur(moteur_config, client, question))
+                chemin.append(f"« {question[:60]} » : le grand moteur propose « {titres[0]} »")
             except Exception as e:                      # moteur indisponible : les titres tirés de la question
                 essais.append(f"moteur : {type(e).__name__}")
+                chemin.append(f"« {question[:60]} » : grand moteur indisponible ({type(e).__name__})")
         titres += titres_candidats(question)
         for titre in [t for i, t in enumerate(titres) if t and t not in titres[:i]][:5]:
             try:
@@ -142,19 +152,30 @@ def nourrir_du_jour(memoire, moteur_config=None, client=None, brouteur=None, auj
                     (source, texte), liens = brouteur.wikipedia(titre), []
             except (ErreurBroutage, Exception) as e:
                 essais.append(f"{titre} : {str(e)[:80]}")
+                chemin.append(f"article « {titre} » : introuvable ({str(e)[:60]})")
                 continue
             if len(texte.strip()) < 200:
                 essais.append(f"{titre} : article trop court")
+                chemin.append(f"article « {titre} » : trop court")
                 continue
             bilan, resolue = manger(lacune, source, texte)
-            if not resolue and liens:          # demain : un article lié, choisi d'après les mots de la question
+            chemin.append(f"article « {titre} » : " + ("réponse retrouvée ✅" if resolue else
+                                                        "lu, la relecture ne retrouve pas la réponse"))
+            suivants = liens_utiles(question, liens) if not resolue and liens else []
+            if suivants:                       # demain : un article lié, choisi d'après les mots de la question
                 memoire.definir_reglage(f"{PREFIXE_SUITE}{lacune['id']}", json.dumps(
-                    {"depuis": titre, "liens": liens_utiles(question, liens), "essayes": [], "epuise": False},
-                    ensure_ascii=False))
+                    {"depuis": titre, "liens": suivants, "essayes": [], "epuise": False}, ensure_ascii=False))
+            raison = None if resolue else (f"pas encore la réponse ; demain, l'article lié « {suivants[0]} »"
+                                           if suivants else "l'article ne contient pas la réponse et n'a pas de "
+                                           "lien utile : la lacune attend une autre source")
             return conclure({"date": jour, "lacune": question, "source": source, "concepts": bilan["concepts"],
-                             "resolue": resolue, "moteur_utilise": moteur_utilise, "essais": essais[-5:]})
+                             "resolue": resolue, "moteur_utilise": moteur_utilise, "essais": essais[-5:],
+                             "chemin": chemin[-8:], "raison": raison})
+    raison = ("aucune lacune ouverte : rien à nourrir aujourd'hui" if not chemin and not essais else
+              "aucun article de Wikipédia trouvé pour les titres essayés (titres tirés de la question"
+              + (" et du grand moteur" if moteur_utilise else "") + ")")
     resultat = {"date": jour, "lacune": None, "source": None, "concepts": 0, "resolue": False,
-                "moteur_utilise": moteur_utilise, "essais": essais[-5:]}
+                "moteur_utilise": moteur_utilise, "essais": essais[-5:], "chemin": chemin[-8:], "raison": raison}
     memoire.definir_reglage(f"nourri:{jour}", json.dumps(resultat, ensure_ascii=False))
     return resultat
 

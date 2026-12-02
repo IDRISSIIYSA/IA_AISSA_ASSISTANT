@@ -110,7 +110,7 @@ marocains (taux, lois) sur des sources fiables avant de les encoder, et noter le
 - [x] Orientation : préremplir la simulation ouverte avec les chiffres de la question (« je vends à 1 500 000 DH un appartement acheté 800 000 en 2010 ») — fait le 01/12/2026 : profit foncier (prix de vente, prix et année d'acquisition), capacité d'emprunt (revenu, durée), indemnité de licenciement (ancienneté) ; montants « 1 500 000 », « 1.500.000 », « 1,2 million », « 800k »
 - [x] Orientation : couvrir aussi le bulletin de paie, la TVA due, le seuil de rentabilité et l'amortissement par des pistes en darija — fait le 01/12/2026 : 4 pistes (français et darija), explications et tableau d'amortissement d'un crédit non détournés ; amortissement prérempli (valeur, durée)
 - [x] Bibliothèque : le comblement automatique des lacunes (combler_lacunes, seuil 0,3) ferme des lacunes sur une simple ressemblance de mots ; exiger aussi que la relecture trouve la réponse, partout — fait le 02/12/2026 : lecture.relecture_trouve (texte lu en index temporaire, puis passages gardés) exigée par combler_lacunes dans toutes les digestions (broutage, livres, pages web) ; lacunes proches mais non relues gardées ouvertes et comptées (« lacunes_non_relues »)
-- [ ] Repas du jour : afficher dans l'administration le chemin suivi pour une lacune (article, puis articles liés) et la raison de l'échec
+- [x] Repas du jour : afficher dans l'administration le chemin suivi pour une lacune (article, puis articles liés) et la raison de l'échec — fait le 02/12/2026 : « chemin » et « raison » gardés avec chaque repas, colonne Raison et volet « 🧭 Chemin suivi » dans l'administration
 - [ ] Voix : petit indicateur « 🔊 la voix arrive… » sous l'alien pendant la fabrication
 - [ ] Voix : commencer à lire la première phrase dès qu'elle est prête, pendant que la suite se fabrique
 - [ ] Données marocaines : relire une fois les tableaux déjà en mémoire pour leur donner le nouveau format « dernier chiffre publié » (sinon ils attendent leur tour de rotation)
@@ -164,6 +164,8 @@ marocains (taux, lois) sur des sources fiables avant de les encoder, et noter le
 - [ ] Orientation : préremplir aussi le seuil de rentabilité (prix, coût variable, charges fixes) et la TVA due (collectée, déductible) quand la question les donne mais n'est pas calculée directement
 - [ ] Étude autonome (autonomie.py) : les lacunes « hors programme » sont fermées après l'étude même quand rien n'y répond ; les garder ouvertes tant que la relecture ne trouve pas la réponse, sans les renvoyer chaque fois au moteur payant (une étude par lacune et par semaine au plus)
 - [ ] Administration : montrer les lacunes « proches mais non relues » de la dernière lecture, pour voir quelles questions attendent encore un vrai texte
+- [ ] Repas du jour : quand une lacune a épuisé ses articles liés, essayer une autre source ouverte (arXiv pour les sciences, data.gov.ma pour les chiffres marocains) au lieu de l'attendre indéfiniment
+- [ ] Repas du jour : dans l'administration, un bouton « Oublier cette lacune » pour celles qu'aucune source ouverte ne pourra résoudre (questions personnelles, salutations)
 
 ## Fait
 - [x] Registre des taux et seuils (SMIG, CNSS, AMO, frais professionnels, cotisation minimale…) avec texte légal, source, date de vérification ; mises à jour par l'administrateur appliquées aussitôt à toutes les simulations, historique et annulation ; alertes de nouvelle loi de finances ; simulation « Choisir son statut » ; interrupteur « 🔊 Lecture » et voix choisie selon la vraie langue de la réponse

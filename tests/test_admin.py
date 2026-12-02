@@ -49,3 +49,39 @@ def test_cles_de_l_application_et_personnes_autorisees(mem):
     assert admin.verifier_utilisateur(mem, "Karim", "faux") is None
     admin.retirer_utilisateur(mem, "Karim")
     assert admin.utilisateurs(mem) == {}
+
+
+def test_repas_du_jour_montre_le_chemin_et_la_raison(tmp_path, monkeypatch):
+    """Administration : pour le dernier repas, le chemin suivi (titres, article, articles liés) et la raison d'un
+    échec ; les anciens repas, sans chemin noté, s'affichent sans erreur."""
+    import json
+    from streamlit.testing.v1 import AppTest
+    from ia_aissa.memoire import Memoire
+    url = f"sqlite:///{tmp_path / 'm.db'}"
+    mem = Memoire(url)
+    mem.definir_reglage("nourri:2026-12-01", json.dumps({"date": "2026-12-01", "lacune": "ancienne", "source": None,
+                                                          "concepts": 0, "resolue": False, "moteur_utilise": False,
+                                                          "essais": []}))
+    mem.definir_reglage("nourri:2026-12-02", json.dumps(
+        {"date": "2026-12-02", "lacune": "seisme magnitude", "source": "Wikipédia — Richter", "concepts": 3,
+         "resolue": False, "moteur_utilise": False, "essais": [],
+         "chemin": ["article « Séisme » : introuvable (absent)",
+                    "article « Richter » : lu, la relecture ne retrouve pas la réponse"],
+         "raison": "pas encore la réponse ; demain, l'article lié « Magnitude d'un séisme »"}, ensure_ascii=False))
+    monkeypatch.setenv("MEMOIRE_URL", url)
+
+    def page():
+        from ia_aissa.espace_admin import repas_du_jour_admin
+        from ia_aissa.partage import memoire
+        repas_du_jour_admin(memoire())
+
+    from ia_aissa.partage import memoire
+    try:
+        at = AppTest.from_function(page, default_timeout=120).run()
+        assert not at.exception
+        tableau = at.dataframe[0].value
+        assert "Raison" in tableau.columns and tableau["Raison"].iloc[0].startswith("pas encore la réponse")
+        assert any("1. article « Séisme » : introuvable" in m.value for m in at.markdown)
+        assert any("Pourquoi ce n'est pas résolu : pas encore la réponse ; demain" in c.value for c in at.caption)
+    finally:
+        memoire.clear()                     # la mémoire de l'application ne garde pas cette base pour les tests suivants

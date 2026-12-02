@@ -482,6 +482,7 @@ def repas_du_jour_admin(mem):
         else:
             st.info("Aucune lacune à nourrir aujourd'hui." if not b["essais"] else
                     "Aucun article trouvé : " + " ; ".join(b["essais"]))
+        chemin_du_repas(b)
     if st.button("📊 Mettre à jour les données ouvertes (Banque mondiale)"):
         from .donnees_ouvertes import repas_donnees_ouvertes
         with st.spinner("Je lis les derniers indicateurs du Maroc…"):
@@ -520,8 +521,21 @@ def repas_du_jour_admin(mem):
     if repas:
         st.dataframe(pd.DataFrame([{"Jour": r["date"], "Lacune": r["lacune"], "Article lu": r["source"],
                                     "Concepts": r["concepts"], "Résolue": "✅" if r["resolue"] else "—",
+                                    "Raison": r.get("raison") or "",
                                     "Appel au moteur": "oui" if r["moteur_utilise"] else "non"} for r in repas]),
                      hide_index=True, width="stretch")
+        with st.expander(f"🧭 Chemin suivi le {repas[0]['date']}"):
+            chemin_du_repas(repas[0])
+
+
+def chemin_du_repas(r):
+    """Le chemin suivi pour une lacune (titres essayés, article, articles liés) et la raison d'un échec."""
+    if r.get("chemin"):
+        st.markdown("\n".join(f"{i}. {etape}" for i, etape in enumerate(r["chemin"], 1)))
+    if r.get("raison"):
+        st.caption(f"Pourquoi ce n'est pas résolu : {r['raison']}.")
+    elif not r.get("chemin"):
+        st.caption("Chemin non noté pour ce repas (repas antérieur au 02/12/2026).")
 
 
 # ==========================================
