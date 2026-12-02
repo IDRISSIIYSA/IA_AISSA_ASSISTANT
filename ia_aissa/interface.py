@@ -318,8 +318,10 @@ def lancer_voix(texte, langue, vitesse=0):
         try:
             if suite:                   # la première phrase d'abord : lue pendant que la suite se fabrique
                 etat["premiere"] = _dire_mixte(debut, langue, attente=ATTENTE_MAX_VOIX_S, vitesse=vitesse)
-            if etat["premiere"]:
-                etat["audio"] = _dire_mixte(suite, langue, attente=ATTENTE_MAX_VOIX_S, vitesse=vitesse)
+            if etat["premiere"]:        # la suite a aussi tout le temps que dure la première phrase
+                from .parole import duree_mp3
+                etat["audio"] = _dire_mixte(suite, langue, attente=ATTENTE_MAX_VOIX_S + duree_mp3(etat["premiere"]),
+                                            vitesse=vitesse)
             else:                       # une seule phrase, ou la première a échoué : tout d'un bloc
                 etat["audio"] = _dire_mixte(texte, langue, attente=ATTENTE_MAX_VOIX_S, vitesse=vitesse)
         finally:
@@ -359,7 +361,7 @@ def attendre_la_voix():
     if etat and etat.get("premiere_lue"):
         # la suite n'est lancée qu'une fois la première phrase dite (le lecteur de l'alien ne joue qu'un son)
         if maintenant < etat["fin_premiere"] or (not etat["fini"]
-                                                 and maintenant < etat["fin_premiere"] + ATTENTE_MAX_VOIX_S):
+                                                 and maintenant < etat["fin_premiere"] + ATTENTE_MAX_VOIX_S + 1):
             return
         parole.update(audio=etat["audio"], nouveau=bool(etat["audio"]))   # suite manquée : on ne relit pas tout
         parole.pop("voix_jeton", None)

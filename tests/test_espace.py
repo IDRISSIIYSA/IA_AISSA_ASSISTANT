@@ -1679,3 +1679,25 @@ def test_premiere_phrase_lue_pendant_que_la_suite_se_fabrique(tmp_path, monkeypa
     assert b"S" in parole["audio"] and b"P" not in parole["audio"]                   # la suite seule, sans redite
     assert "voix_jeton" not in parole and jeton not in I._VOIX_EN_COURS and len(fabriques) >= 2
     I._VOIX_GARDEES.clear()
+
+
+def test_la_suite_a_le_temps_que_dure_la_premiere_phrase(monkeypatch):
+    """En ligne, une suite longue dépassait les 12 s de fabrication et n'était jamais lue : elle a désormais en plus
+    tout le temps que dure la première phrase."""
+    import time
+    import ia_aissa.interface as I
+    from ia_aissa.parole import duree_mp3
+    monkeypatch.setattr(I, "SYNCHRONE", False)
+    attentes = []
+
+    def dire(texte, langue, attente=0, vitesse=0, **k):
+        attentes.append((texte[:12], attente))
+        return b"P" * 14400 if not attentes[1:] else b"S" * 144            # première phrase : 2,4 s
+    monkeypatch.setattr(I, "_dire_mixte", dire)
+    jeton = I.lancer_voix("Première phrase assez longue. Puis toute la suite de la réponse, bien plus longue.", "Français")
+    debut = time.time()
+    while not I._VOIX_EN_COURS[jeton]["fini"] and time.time() - debut < 5:
+        time.sleep(0.05)
+    assert attentes == [("Première phr", I.ATTENTE_MAX_VOIX_S),
+                        ("Puis toute l", I.ATTENTE_MAX_VOIX_S + duree_mp3(b"P" * 14400))]
+    I._VOIX_EN_COURS.pop(jeton, None)
