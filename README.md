@@ -459,6 +459,8 @@ aussi leurs pistes (« bghit ndir lpaie dyal lkhdama », « chhal dyal tva khass
   neuronales (dont marocaines `ar-MA`, via edge-tts) ou, à défaut, par les voix du navigateur.
   La voix se fabrique après l'affichage de la réponse : sous l'alien, « 🔊 La voix arrive… » le dit (avec le temps
   restant au plus, après 4 s), jusqu'à ce qu'elle soit lue ; au-delà de 12 s, la voix du navigateur prend le relais.
+  Une réponse de plusieurs phrases commence par la première, fabriquée et lue seule pendant que la suite se
+  fabrique ; la suite est lancée quand la première est dite (durée tirée de la taille du MP3).
 
 ## Mémoire des conversations (`ia_aissa/memoire.py`)
 

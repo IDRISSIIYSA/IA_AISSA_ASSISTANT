@@ -112,7 +112,7 @@ marocains (taux, lois) sur des sources fiables avant de les encoder, et noter le
 - [x] Bibliothèque : le comblement automatique des lacunes (combler_lacunes, seuil 0,3) ferme des lacunes sur une simple ressemblance de mots ; exiger aussi que la relecture trouve la réponse, partout — fait le 02/12/2026 : lecture.relecture_trouve (texte lu en index temporaire, puis passages gardés) exigée par combler_lacunes dans toutes les digestions (broutage, livres, pages web) ; lacunes proches mais non relues gardées ouvertes et comptées (« lacunes_non_relues »)
 - [x] Repas du jour : afficher dans l'administration le chemin suivi pour une lacune (article, puis articles liés) et la raison de l'échec — fait le 02/12/2026 : « chemin » et « raison » gardés avec chaque repas, colonne Raison et volet « 🧭 Chemin suivi » dans l'administration
 - [x] Voix : petit indicateur « 🔊 la voix arrive… » sous l'alien pendant la fabrication — fait le 02/12/2026 : ligne sous l'alien, mise à jour chaque seconde par le fragment qui attend la voix, temps restant au plus après 4 s, disparaît quand la voix est lue
-- [ ] Voix : commencer à lire la première phrase dès qu'elle est prête, pendant que la suite se fabrique
+- [x] Voix : commencer à lire la première phrase dès qu'elle est prête, pendant que la suite se fabrique — fait le 02/12/2026 : parole.premiere_phrase et duree_mp3 ; la première phrase est lue dès qu'elle est prête, la suite après sa durée (un seul son à la fois dans l'alien) ; suite manquée : rien n'est relu
 - [ ] Données marocaines : relire une fois les tableaux déjà en mémoire pour leur donner le nouveau format « dernier chiffre publié » (sinon ils attendent leur tour de rotation)
 - [ ] Données marocaines : indiquer l'évolution sur un an (« +0,4 point par rapport à 2024 ») quand la série le permet
 - [ ] Données marocaines : quand une autorisation écrite arrive, ajouter la source autorisée (conditions, date, données) et la lire au rythme convenu
@@ -168,6 +168,8 @@ marocains (taux, lois) sur des sources fiables avant de les encoder, et noter le
 - [ ] Repas du jour : dans l'administration, un bouton « Oublier cette lacune » pour celles qu'aucune source ouverte ne pourra résoudre (questions personnelles, salutations)
 - [ ] Voix : mesurer en ligne combien de temps la voix met à arriver (moyenne et pire cas du jour) et l'afficher dans l'administration, pour régler ATTENTE_MAX_VOIX_S (12 s) d'après les vrais temps
 - [ ] Voix : un bouton « ⏹ Ne pas attendre » à côté de l'indicateur, pour passer tout de suite à la voix du navigateur
+- [ ] Voix : passer la suite à l'alien sans recharger son cadre (composant qui garde une file de sons), pour supprimer le petit blanc entre la première phrase et la suite
+- [ ] Voix : quand la suite n'arrive pas à temps, la faire lire par la voix du navigateur (la suite seulement, pas la première phrase déjà dite)
 
 ## Fait
 - [x] Registre des taux et seuils (SMIG, CNSS, AMO, frais professionnels, cotisation minimale…) avec texte légal, source, date de vérification ; mises à jour par l'administrateur appliquées aussitôt à toutes les simulations, historique et annulation ; alertes de nouvelle loi de finances ; simulation « Choisir son statut » ; interrupteur « 🔊 Lecture » et voix choisie selon la vraie langue de la réponse

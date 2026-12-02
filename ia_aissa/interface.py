@@ -309,14 +309,21 @@ def lancer_voix(texte, langue, vitesse=0):
         return None
     import threading
     import uuid
+    from .parole import premiere_phrase
     jeton = uuid.uuid4().hex
-    _VOIX_EN_COURS[jeton] = {"audio": None, "fini": False, "debut": time.time()}
+    etat = _VOIX_EN_COURS[jeton] = {"audio": None, "fini": False, "debut": time.time(), "premiere": None}
+    debut, suite = premiere_phrase(texte)
 
     def fabriquer():
         try:
-            _VOIX_EN_COURS[jeton]["audio"] = _dire_mixte(texte, langue, attente=ATTENTE_MAX_VOIX_S, vitesse=vitesse)
+            if suite:                   # la première phrase d'abord : lue pendant que la suite se fabrique
+                etat["premiere"] = _dire_mixte(debut, langue, attente=ATTENTE_MAX_VOIX_S, vitesse=vitesse)
+            if etat["premiere"]:
+                etat["audio"] = _dire_mixte(suite, langue, attente=ATTENTE_MAX_VOIX_S, vitesse=vitesse)
+            else:                       # une seule phrase, ou la première a échoué : tout d'un bloc
+                etat["audio"] = _dire_mixte(texte, langue, attente=ATTENTE_MAX_VOIX_S, vitesse=vitesse)
         finally:
-            _VOIX_EN_COURS[jeton]["fini"] = True
+            etat["fini"] = True
     threading.Thread(target=fabriquer, daemon=True, name="ia-aissa-voix").start()
     for ancien in [j for j, v in _VOIX_EN_COURS.items() if time.time() - v["debut"] > 600]:
         _VOIX_EN_COURS.pop(ancien, None)            # jetons oubliés (page fermée) : rien ne s'accumule
@@ -341,8 +348,25 @@ def attendre_la_voix():
     if not jeton:
         return
     etat = _VOIX_EN_COURS.get(jeton)
-    if etat and not etat["fini"] and time.time() - etat["debut"] < ATTENTE_MAX_VOIX_S:
-        st.caption(indicateur_voix(time.time() - etat["debut"]))     # sous l'alien, le temps de la fabrication
+    maintenant = time.time()
+    if etat and etat.get("premiere") and not etat.get("premiere_lue"):
+        # la première phrase est prête : elle est lue tout de suite, la suite continue de se fabriquer
+        from .parole import duree_mp3
+        etat["premiere_lue"] = maintenant
+        etat["fin_premiere"] = maintenant + duree_mp3(etat["premiere"]) + 0.3
+        parole.update(audio=etat["premiere"], nouveau=True)
+        st.rerun()
+    if etat and etat.get("premiere_lue"):
+        # la suite n'est lancée qu'une fois la première phrase dite (le lecteur de l'alien ne joue qu'un son)
+        if maintenant < etat["fin_premiere"] or (not etat["fini"]
+                                                 and maintenant < etat["fin_premiere"] + ATTENTE_MAX_VOIX_S):
+            return
+        parole.update(audio=etat["audio"], nouveau=bool(etat["audio"]))   # suite manquée : on ne relit pas tout
+        parole.pop("voix_jeton", None)
+        _VOIX_EN_COURS.pop(jeton, None)
+        st.rerun()
+    if etat and not etat["fini"] and maintenant - etat["debut"] < ATTENTE_MAX_VOIX_S:
+        st.caption(indicateur_voix(maintenant - etat["debut"]))      # sous l'alien, le temps de la fabrication
         return
     parole.update(audio=(etat or {}).get("audio"), nouveau=True)
     parole.pop("voix_jeton", None)

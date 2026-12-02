@@ -1626,3 +1626,56 @@ def test_orientation_paie_tva_seuil_et_amortissement_en_darija():
         assert orienter(question) is None, question
     assert extraire_valeurs("Amortissement", "comment amortir un camion acheté 400 000 DH sur 5 ans") == \
         {"am_v": 400_000, "am_n": 5}
+
+
+def test_premiere_phrase_lue_pendant_que_la_suite_se_fabrique(tmp_path, monkeypatch):
+    """La première phrase est fabriquée et lue d'abord ; la suite, fabriquée pendant ce temps, n'est lancée qu'une fois
+    la première dite (durée tirée de la taille du MP3 : 144 octets = 24 ms)."""
+    import time
+    from streamlit.testing.v1 import AppTest
+    import ia_aissa.interface as I
+    from ia_aissa.parole import duree_mp3, premiere_phrase
+    assert premiere_phrase("Bonjour Aissa, voici la réponse. La TVA est de 20 % sur ce montant précis.") == \
+        ("Bonjour Aissa, voici la réponse.", "La TVA est de 20 % sur ce montant précis.")
+    assert premiere_phrase("Une seule phrase ici.") == ("Une seule phrase ici.", "")
+    assert premiere_phrase("Ok. Très court.")[1] == ""                              # suite trop courte : d'un bloc
+    assert abs(duree_mp3(b"x" * 1440) - 0.24) < 1e-9
+    monkeypatch.setenv("MEMOIRE_URL", f"sqlite:///{tmp_path / 'm.db'}")
+    monkeypatch.setattr(I, "SYNCHRONE", False)
+    monkeypatch.setattr(I, "_PANNE_VOIX", {"echecs": 0, "jusqu_a": 0.0})
+    I._VOIX_GARDEES.clear()
+    import ia_aissa.parole as P
+    fabriques, coupe = [], {}
+    vraie_coupe = P.premiere_phrase
+
+    def couper(texte):
+        coupe["debut"], suite = vraie_coupe(texte)
+        return coupe["debut"], suite
+    monkeypatch.setattr(P, "premiere_phrase", couper)
+
+    def synthese(texte, langue):
+        fabriques.append(texte)
+        time.sleep(0.5)
+        return b"P" * 1440 if texte in coupe.get("debut", "") else b"S" * 144    # 0,24 s, puis la suite
+    monkeypatch.setattr(I, "synthetiser", synthese)
+    at = AppTest.from_file(str(RACINE / "controle_gestion_ia.py"), default_timeout=300).run()
+    at.chat_input[0].set_value("cotisation minimale 2021 sur 2 000 000 dh").run()
+    jeton = at.session_state["parole"]["voix_jeton"]
+    etat = I._VOIX_EN_COURS[jeton]
+    debut = time.time()
+    while not etat["premiere"] and time.time() - debut < 20:
+        time.sleep(0.1)
+    assert b"P" in etat["premiere"] and b"S" not in etat["premiere"]
+    at.run()                                                         # la première phrase est lue tout de suite
+    assert not at.exception
+    parole = at.session_state["parole"]
+    assert parole["audio"] == etat["premiere"] and parole.get("voix_jeton") == jeton   # la suite est attendue
+    assert not any("La voix arrive" in c.value for c in at.caption)                 # l'alien parle déjà
+    while not etat["fini"] and time.time() - debut < 20:
+        time.sleep(0.1)
+    time.sleep(max(0.0, etat["fin_premiere"] - time.time()) + 0.1)
+    at.run()                                                         # première dite : la suite est lue
+    parole = at.session_state["parole"]
+    assert b"S" in parole["audio"] and b"P" not in parole["audio"]                   # la suite seule, sans redite
+    assert "voix_jeton" not in parole and jeton not in I._VOIX_EN_COURS and len(fabriques) >= 2
+    I._VOIX_GARDEES.clear()

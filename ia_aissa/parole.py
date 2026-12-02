@@ -85,6 +85,23 @@ def extrait_a_lire(texte, limite=700):
 
 
 TRAME_MP3 = 144                  # octets d'une trame MP3 à 48 kbit/s et 24 kHz (24 ms)
+DUREE_TRAME_S = 0.024
+
+
+def duree_mp3(audio):
+    """Durée d'un MP3 des voix (48 kbit/s, débit constant) d'après sa taille : 144 octets = 24 ms."""
+    return len(audio or b"") / TRAME_MP3 * DUREE_TRAME_S
+
+
+def premiere_phrase(texte, minimum=15, reste_minimum=20):
+    """(première phrase, suite) : la première se fabrique et se lit pendant que la suite se fabrique. Une réponse
+    d'une seule phrase (ou une suite trop courte) : (texte, "")."""
+    import re
+    for m in re.finditer(r"[.!?؟…](?=\s)", texte or ""):
+        debut, suite = texte[:m.end()].strip(), texte[m.end():].strip()
+        if len(debut) >= minimum:
+            return (debut, suite) if len(suite) >= reste_minimum else (texte.strip(), "")
+    return (texte or "").strip(), ""
 PAUSES = {"virgule": 10, "défaut": 15, "point": 20}     # en trames : ~0,24 s, ~0,36 s, ~0,48 s
 VITESSES = (-30, 30)             # bornes de la vitesse des voix, en %
 
