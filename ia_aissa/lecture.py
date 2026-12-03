@@ -323,6 +323,39 @@ def nomme_une_partie(question, par_source):
                and not avertissement_partiel(r["texte"], question) for r in par_source.values())
 
 
+def comparaison_regions(resultats, question):
+    """« chômage Casablanca contre Fès en 2025 » : deux lignes du même tableau, chacune pour une région (ou une
+    catégorie) nommée dans la question, comparées la même année (celle demandée, sinon la plus récente des deux).
+    Renvoie une ligne de réponse, ou "" (rien n'est inventé : une année absente d'une des lignes, rien)."""
+    q = set(jetons(question))
+    ordre_q = jetons(question)
+    annees = set(re.findall(r"(?<![\d.,])((?:19|20)\d\d)(?![\d.,])", question))
+    par_source = collections.defaultdict(dict)
+    for r in resultats:
+        etiquettes = re.findall(r" — ([^—:]+) : ", r["texte"])
+        if not etiquettes:
+            continue
+        nommees = [e.strip() for e in etiquettes[-1].split(",") if e.strip().lower() not in ENSEMBLES
+                   and e.strip() not in ("", "-") and set(jetons(e)) and set(jetons(e)) <= q]
+        if len(nommees) == 1:
+            par_source[r["source"]].setdefault(nommees[0], r)
+    for source, lignes in par_source.items():
+        if len(lignes) < 2:
+            continue
+        rang = lambda e: min((ordre_q.index(j) for j in jetons(e) if j in ordre_q), default=99)
+        (a, ra), (b, rb) = sorted(lignes.items(), key=lambda x: rang(x[0]))[:2]
+        va = {p: v for v, p in _VALEUR_DATEE.findall(ra["texte"])}
+        vb = {p: v for v, p in _VALEUR_DATEE.findall(rb["texte"])}
+        communes = [p for p in va if p in vb and (not annees or p[-4:] in annees)]
+        if not communes:
+            continue
+        periode = max(communes, key=lambda p: (p[-4:], p))
+        nombre = lambda brut: float(re.sub(r"[   ]", "", brut).replace(",", "."))
+        return (f"**{source}** : {a} {va[periode].strip()} contre {b} {vb[periode].strip()} ({periode}) → "
+                f"**{a} : {_ecart(nombre(vb[periode]), nombre(va[periode]), ra['texte'])} par rapport à {b}**")
+    return ""
+
+
 def avertissement_partiel(texte, question):
     """Une ligne de tableau sur une seule région ou catégorie que la question ne nomme pas : le dire, pour qu'un
     chiffre de Taza ne passe pas pour le chiffre national."""
@@ -389,7 +422,8 @@ def repondre_par_lecture(question, memoire, utilisateur=None, n=6, strict=False)
     choisis = (sorted(par_source.values(), key=lambda r: (agregation(r["texte"]) == 1 and nomme_une_partie(question, par_source),
                                                     -agregation(r["texte"]), r["source"]))[:n]
                if len(par_source) > 1 else list(par_source.values()))
-    lignes = [f"**{r['source']}** (passage {r['numero'] + 1}) : « {' '.join(phrases_utiles(r['texte'], question))} »"
+    regions = comparaison_regions(resultats, question)
+    lignes = ([regions] if regions else []) + [f"**{r['source']}** (passage {r['numero'] + 1}) : « {' '.join(phrases_utiles(r['texte'], question))} »"
               + (comparaison_annees(r["texte"], question) or evolution_sur_un_an(r["texte"], question))
               + avertissement_partiel(r["texte"], question)
               for r in choisis]

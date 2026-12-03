@@ -1229,6 +1229,24 @@ def test_donnees_maroc_question_nationale_prefere_le_tableau_d_ensemble(tmp_path
     assert fes.index("Fès : dernier chiffre publié : 15") < fes.index("Ensemble, Total")
 
 
+def test_donnees_maroc_comparer_deux_regions_la_meme_annee(tmp_path):
+    """« chômage Casablanca contre Fès en 2025 » : deux lignes du même tableau comparées la même année."""
+    from ia_aissa.lecture import repondre_par_lecture
+    from ia_aissa.memoire import Memoire
+    mem = Memoire(f"sqlite:///{tmp_path / 'm.db'}")
+    mem.garder_passages("IA AISSA", "HCP — Taux de chômage par région", [
+        "HCP — Taux de chômage (%) — National, Casablanca : dernier chiffre publié : 17,7 (2025) ; avant : 18,1 (2024).",
+        "HCP — Taux de chômage (%) — Ensemble, Total : dernier chiffre publié : 12,9 (2025) ; avant : 13,3 (2024).",
+        "HCP — Taux de chômage (%) — National, Fès : dernier chiffre publié : 15 (2025) ; avant : 15,5 (2024)."])
+    r = repondre_par_lecture("chômage Casablanca contre Fès en 2025", mem)["reponse"]
+    assert r.startswith("**HCP — Taux de chômage par région** : Casablanca 17,7 contre Fès 15 (2025) → "
+                        "**Casablanca : +2,7 point(s) par rapport à Fès**")
+    assert "Fès 15,5 contre Casablanca 18,1 (2024)" in repondre_par_lecture("taux de chômage Fès ou Casablanca en 2024",
+                                                                             mem)["reponse"]
+    assert "contre" not in repondre_par_lecture("chômage Casablanca contre Fès en 2019", mem)["reponse"]   # année absente
+    assert "contre" not in repondre_par_lecture("taux de chômage à Casablanca", mem)["reponse"]          # une seule région
+
+
 def test_taches_de_fond_repoussees_apres_le_demarrage(monkeypatch):
     """Au démarrage du serveur, ni travailleur autonome ni repas du jour : la première page passe d'abord."""
     from ia_aissa import chrono, partage
