@@ -113,7 +113,7 @@ marocains (taux, lois) sur des sources fiables avant de les encoder, et noter le
 - [x] Repas du jour : afficher dans l'administration le chemin suivi pour une lacune (article, puis articles liés) et la raison de l'échec — fait le 02/12/2026 : « chemin » et « raison » gardés avec chaque repas, colonne Raison et volet « 🧭 Chemin suivi » dans l'administration
 - [x] Voix : petit indicateur « 🔊 la voix arrive… » sous l'alien pendant la fabrication — fait le 02/12/2026 : ligne sous l'alien, mise à jour chaque seconde par le fragment qui attend la voix, temps restant au plus après 4 s, disparaît quand la voix est lue
 - [x] Voix : commencer à lire la première phrase dès qu'elle est prête, pendant que la suite se fabrique — fait le 02/12/2026 : parole.premiere_phrase et duree_mp3 ; la première phrase est lue dès qu'elle est prête, la suite après sa durée (un seul son à la fois dans l'alien) ; suite manquée : rien n'est relu
-- [ ] Données marocaines : relire une fois les tableaux déjà en mémoire pour leur donner le nouveau format « dernier chiffre publié » (sinon ils attendent leur tour de rotation)
+- [x] Données marocaines : relire une fois les tableaux déjà en mémoire pour leur donner le nouveau format « dernier chiffre publié » (sinon ils attendent leur tour de rotation) — fait le 03/12/2026 : les jeux lus avant le 12/11/2026 sont listés une seule fois (réglage « donnees_maroc:a_reformater ») et relus en plus de la rotation, jusqu'à 8 par semaine, leurs anciens passages remplacés ; suivi dans l'administration
 - [ ] Données marocaines : indiquer l'évolution sur un an (« +0,4 point par rapport à 2024 ») quand la série le permet
 - [ ] Données marocaines : quand une autorisation écrite arrive, ajouter la source autorisée (conditions, date, données) et la lire au rythme convenu
 - [ ] Données marocaines : pour une question nationale, préférer le tableau qui a une ligne d'ensemble (« Taux de chômage selon le sexe », « Ensemble, Total ») à un tableau par province
@@ -186,3 +186,5 @@ marocains (taux, lois) sur des sources fiables avant de les encoder, et noter le
 - [x] Contrôle de gestion à partir de données brutes, agent méta-intelligent (Sutton × Dalio × GEB)
 - [x] École de 64 matières, orientation automatique, apprentissage par les corrections, étude autonome des lacunes
 - [x] Assistante (Claude, GPT-4o, MiniMax), voix, langues, mémoire, visage d'alien, reconnaissance des visages
+- [ ] Données marocaines : dater chaque passage de tableau de sa lecture (« lu le 03/12/2026 ») pour que la réponse dise d'où et de quand vient le chiffre
+- [ ] Données marocaines : signaler dans l'administration les jeux du catalogue sans fichier XLSX (ancien XLS illisible) pour savoir ce qui manque

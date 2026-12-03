@@ -24,7 +24,7 @@ Données officielles marocaines (`ia_aissa/donnees_maroc.py`) : chaque semaine, 
 publique, licence ODbL) lui donne les catalogues du HCP, de Bank Al-Maghrib et de la CNSS, et des tableaux sur le
 chômage, les prix, le PIB, les crédits et les salariés (« taux de chômage à Casablanca : 17,7 % en 2025, HCP »).
 S'y ajoutent l'ACAPS (retraites, AMO), la CMR, la CNRA et la CNOPS. Les tableaux sont lus à tour de rôle (les jamais lus d'abord)
-jusqu'à couvrir tout le catalogue ; sans région nommée dans la question, c'est la ligne d'ensemble (« Ensemble, Total ») qui répond. La DEPF et l'Office des changes ne sont pas lus
+jusqu'à couvrir tout le catalogue ; chaque ligne annonce le dernier chiffre publié, puis les précédents, et les tableaux lus avant ce format (12/11/2026) sont relus une fois, jusqu'à 8 de plus par semaine ; sans région nommée dans la question, c'est la ligne d'ensemble (« Ensemble, Total ») qui répond. La DEPF et l'Office des changes ne sont pas lus
 (pas de licence de réutilisation, robots refusés) : IA AISSA donne leur lien sans recopier leurs publications.
 Les courriels de demande d'autorisation sont prêts dans `docs/demande_autorisation_donnees.md`.
 Pour ne pas prendre l'arabe standard pour de la darija, la voix compare les mots ajoutés à deux références : le CGI 2026

@@ -1701,3 +1701,45 @@ def test_la_suite_a_le_temps_que_dure_la_premiere_phrase(monkeypatch):
     assert attentes == [("Première phr", I.ATTENTE_MAX_VOIX_S),
                         ("Puis toute l", I.ATTENTE_MAX_VOIX_S + duree_mp3(b"P" * 14400))]
     I._VOIX_EN_COURS.pop(jeton, None)
+
+
+def test_donnees_maroc_relit_une_fois_les_tableaux_de_l_ancien_format(tmp_path):
+    """Les tableaux lus avant le format « dernier chiffre publié » sont relus une fois, en plus de la rotation."""
+    import datetime
+    import json
+    import openpyxl
+    from ia_aissa import donnees_maroc as D
+    from ia_aissa.memoire import Memoire
+
+    class FauxBrouteur:
+        lus = []
+
+        def visiter(self, url, params=None):
+            if params["fq"] != "organization:haut-commissariat-au-plan":
+                return json.dumps({"result": {"results": []}})
+            return json.dumps({"result": {"results": [
+                {"name": f"jeu{i}", "title": f"Population {i}", "license_title": "ODbL",
+                 "resources": [{"format": "XLSX", "url": f"https://data.gov.ma/x/jeu{i}.xlsx"}]} for i in range(5)]}})
+
+        def telecharger(self, url, chemin, max_octets=None):
+            self.lus.append(url.rsplit("/", 1)[1])
+            w = openpyxl.Workbook()
+            w.active.append(["Région", "Milieu", 2025, 2024])
+            w.active.append(["Ensemble", "Total", 10, 9])
+            w.save(chemin)
+
+    mem = Memoire(f"sqlite:///{tmp_path / 'm.db'}")
+    ancien = "HCP — Population 1 — Ensemble, Total : 9 (2024) ; 10 (2025)."
+    mem.garder_passages("IA AISSA", f"HCP — Population 1 ({D.LICENCE})", [ancien])
+    mem.definir_reglage("donnees_maroc:lus", json.dumps({"jeu1": "2026-11-01", "jeu2": "2026-11-01",
+                                                         "jeu3": "2026-11-20", "disparu": "2026-11-01"}))
+    b = FauxBrouteur()
+    bilan = D.repas_donnees_maroc(mem, b, datetime.date(2026, 12, 3), max_tableaux=1)
+    assert b.lus == ["jeu0.xlsx", "jeu1.xlsx", "jeu2.xlsx"]          # la rotation (jamais lu), puis les anciens
+    assert bilan["reformates"] == 2 and bilan["a_reformater"] == 0     # jeu3, lu après le changement : pas relu
+    textes = [p["texte"] for p in mem.passages()]
+    assert ancien not in textes and any("Population 1" in t and "dernier chiffre publié : 10 (2025)" in t
+                                        for t in textes)
+    b.lus.clear()
+    D.repas_donnees_maroc(mem, b, datetime.date(2026, 12, 10), max_tableaux=1)
+    assert b.lus == ["jeu4.xlsx"]                                       # une seule fois

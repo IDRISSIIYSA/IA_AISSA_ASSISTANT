@@ -43,6 +43,9 @@ MAX_TABLEAUX = 8
 MAX_LIGNES = 250                # un tableau par province (181 lignes) tient en entier
 MAX_OCTETS = 3_000_000
 FREQUENCE_JOURS = 7
+FORMAT_TABLEAUX = 2             # 2 : « dernier chiffre publié : … ; avant : … » (depuis le 12/11/2026)
+DATE_FORMAT_TABLEAUX = "2026-11-12"
+MAX_REFORMATAGE = 8             # tableaux lus dans l'ancien format, relus en plus chaque semaine jusqu'au dernier
 
 
 def catalogue(brouteur, organisation):
@@ -150,6 +153,17 @@ def ressource_donnees(jeu):
     return None
 
 
+def a_reformater_de(memoire, lus):
+    """Les jeux lus avant le format actuel des phrases, à relire une fois (la liste est établie à la première
+    semaine du nouveau format, puis vidée au fil des relectures)."""
+    if memoire.reglage("donnees_maroc:format") != str(FORMAT_TABLEAUX):
+        anciens = sorted(n for n, quand in lus.items() if quand < DATE_FORMAT_TABLEAUX)
+        memoire.definir_reglage("donnees_maroc:a_reformater", json.dumps(anciens))
+        memoire.definir_reglage("donnees_maroc:format", str(FORMAT_TABLEAUX))
+        return anciens
+    return json.loads(memoire.reglage("donnees_maroc:a_reformater") or "[]")
+
+
 def repas_donnees_maroc(memoire, brouteur=None, aujourdhui=None, forcer=False, max_tableaux=MAX_TABLEAUX):
     """Catalogues et tableaux officiels, rangés dans sa mémoire de lecture (au plus une fois par semaine)."""
     aujourdhui = aujourdhui or datetime.date.today()
@@ -166,6 +180,7 @@ def repas_donnees_maroc(memoire, brouteur=None, aujourdhui=None, forcer=False, m
                              for nom, (lien, raison) in SOURCES_NON_LUES.items()])
     a_lire = []
     lus = json.loads(memoire.reglage("donnees_maroc:lus") or "{}")     # jeu → date de sa dernière lecture
+    a_reformater = a_reformater_de(memoire, lus)
     for organisation, sigle in INSTITUTIONS.items():
         try:
             jeux = catalogue(brouteur, organisation)
@@ -182,7 +197,16 @@ def repas_donnees_maroc(memoire, brouteur=None, aujourdhui=None, forcer=False, m
         for sigle, jeux in a_lire:
             if jeux and len(choisis) < max_tableaux:
                 choisis.append((sigle, jeux.pop(0)))
-    for sigle, jeu in choisis:
+    deja = {jeu["name"] for _, jeu in choisis}
+    reformates = [(sigle, jeu) for sigle, jeux in a_lire for jeu in jeux
+                  if jeu["name"] in a_reformater and jeu["name"] not in deja][:MAX_REFORMATAGE]
+    for sigle, jeu in reformates:                   # relus une fois, en plus de la rotation
+        jeux = next(j for s, j in a_lire if s == sigle)
+        jeux.remove(jeu)
+    presents = {jeu["name"] for _, jeux in a_lire for jeu in jeux} | deja | {jeu["name"] for _, jeu in reformates}
+    a_reformater = [n for n in a_reformater if n in presents and n not in deja
+                    and n not in {jeu["name"] for _, jeu in reformates}]    # disparus du catalogue : oubliés
+    for sigle, jeu in choisis + reformates:
         url = ressource_donnees(jeu)
         lus[jeu["name"]] = bilan["date"]               # lu ou refusé : la rotation passe au suivant
         descripteur, chemin = tempfile.mkstemp(suffix=".xlsx")
@@ -200,6 +224,9 @@ def repas_donnees_maroc(memoire, brouteur=None, aujourdhui=None, forcer=False, m
             memoire.garder_passages("IA AISSA", f"{sigle} — {jeu['title']} ({LICENCE})", phrases)
             bilan["tableaux"].append({"institution": sigle, "titre": jeu["title"], "lignes": len(phrases)})
     memoire.definir_reglage("donnees_maroc:lus", json.dumps(lus))
-    bilan["couverture"] = {"lus": len(lus), "total": sum(len(j) for _, j in a_lire) + len(choisis)}
+    memoire.definir_reglage("donnees_maroc:a_reformater", json.dumps(a_reformater))
+    bilan["reformates"] = len(reformates)
+    bilan["a_reformater"] = len(a_reformater)
+    bilan["couverture"] = {"lus": len(lus), "total": sum(len(j) for _, j in a_lire) + len(choisis) + len(reformates)}
     memoire.definir_reglage("donnees_maroc:derniere", json.dumps(bilan, ensure_ascii=False))
     return bilan
