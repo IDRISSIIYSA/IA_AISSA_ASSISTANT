@@ -316,6 +316,13 @@ def evolution_sur_un_an(texte, question):
     return (f" → **{_ecart(nombre(valeurs[precedente]), nombre(m.group(1)), texte)} par rapport à {precedente}**")
 
 
+def nomme_une_partie(question, par_source):
+    """La question nomme-t-elle une région ou une catégorie d'une des lignes trouvées (« à Fès ») ? Alors cette
+    ligne passe avant la ligne d'ensemble."""
+    return any(agregation(r["texte"]) < 1 and re.findall(r" — ([^—:]+) : ", r["texte"])
+               and not avertissement_partiel(r["texte"], question) for r in par_source.values())
+
+
 def avertissement_partiel(texte, question):
     """Une ligne de tableau sur une seule région ou catégorie que la question ne nomme pas : le dire, pour qu'un
     chiffre de Taza ne passe pas pour le chiffre national."""
@@ -376,7 +383,12 @@ def repondre_par_lecture(question, memoire, utilisateur=None, n=6, strict=False)
     datees = {src: r for src, r in par_source.items() if annees & set(re.findall(r"(?:19|20)\d\d", src))}
     if datees:                                             # « en 2026 », « de 2021 à 2026 » : les éditions de ces années
         par_source = datees
-    choisis = sorted(par_source.values(), key=lambda r: r["source"])[:n] if len(par_source) > 1 else list(par_source.values())
+    if any(agregation(r["texte"]) == 1 for r in par_source.values()):    # question nationale : un tableau d'ensemble
+        par_source = {src: r for src, r in par_source.items()          # répond, pas un tableau par province
+                      if not avertissement_partiel(r["texte"], question)}
+    choisis = (sorted(par_source.values(), key=lambda r: (agregation(r["texte"]) == 1 and nomme_une_partie(question, par_source),
+                                                    -agregation(r["texte"]), r["source"]))[:n]
+               if len(par_source) > 1 else list(par_source.values()))
     lignes = [f"**{r['source']}** (passage {r['numero'] + 1}) : « {' '.join(phrases_utiles(r['texte'], question))} »"
               + (comparaison_annees(r["texte"], question) or evolution_sur_un_an(r["texte"], question))
               + avertissement_partiel(r["texte"], question)

@@ -1211,6 +1211,24 @@ def test_donnees_maroc_evolution_sur_un_an(tmp_path):
     assert "par rapport à" not in repondre_par_lecture("taux de chômage total 2024 contre 2025", mem)["reponse"]
 
 
+def test_donnees_maroc_question_nationale_prefere_le_tableau_d_ensemble(tmp_path):
+    """Sans région nommée : le tableau qui a une ligne « Ensemble, Total » répond, pas le tableau par province ;
+    avec une région nommée, sa ligne passe en tête."""
+    from ia_aissa.lecture import repondre_par_lecture
+    from ia_aissa.memoire import Memoire
+    mem = Memoire(f"sqlite:///{tmp_path / 'm.db'}")
+    mem.garder_passages("IA AISSA", "HCP — Taux de chômage par province", [
+        "HCP — Taux de chômage par province — National, Taza : dernier chiffre publié : 9 (2025).",
+        "HCP — Taux de chômage par province — National, Fès : dernier chiffre publié : 15 (2025)."])
+    mem.garder_passages("IA AISSA", "HCP — Taux de chômage selon le sexe", [
+        "HCP — Taux de chômage selon le sexe — Ensemble, Total : dernier chiffre publié : 12,9 (2025).",
+        "HCP — Taux de chômage selon le sexe — Femmes, Total : dernier chiffre publié : 19,4 (2025)."])
+    national = repondre_par_lecture("taux de chômage", mem)["reponse"]
+    assert "Ensemble, Total : dernier chiffre publié : 12,9" in national and "province" not in national
+    fes = repondre_par_lecture("taux de chômage à Fès", mem)["reponse"]
+    assert fes.index("Fès : dernier chiffre publié : 15") < fes.index("Ensemble, Total")
+
+
 def test_taches_de_fond_repoussees_apres_le_demarrage(monkeypatch):
     """Au démarrage du serveur, ni travailleur autonome ni repas du jour : la première page passe d'abord."""
     from ia_aissa import chrono, partage
