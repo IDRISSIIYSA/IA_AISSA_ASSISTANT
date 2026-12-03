@@ -283,15 +283,37 @@ def comparaison_annees(texte, question):
     if manquantes:
         return f" _(pas de valeur pour {' ni '.join(manquantes)} dans ce tableau : je ne compare pas)_"
     (va, pa), (vb, pb) = valeurs[a], valeurs[b]
+    return f" → **de {pa} à {pb} : {_ecart(va, vb, texte)}**"
+
+
+def _ecart(va, vb, texte):
+    """L'écart de va à vb : en points pour un pourcentage, sinon en valeur et en pourcentage."""
     ecart = vb - va
     nombre = lambda v: f"{v:+,.2f}".replace(",", " ").replace(".", ",").rstrip("0").rstrip(",")
     if abs(ecart) < 1e-9:
-        detail = "stable (même valeur)"
-    elif re.search(r"%|pourcentage|taux", texte, re.I):
-        detail = f"{nombre(ecart)} point(s)"
-    else:
-        detail = nombre(ecart) + (f" ({nombre(100 * ecart / va)} %)" if va else "")
-    return f" → **de {pa} à {pb} : {detail}**"
+        return "stable (même valeur)"
+    if re.search(r"%|pourcentage|taux", texte, re.I):
+        return f"{nombre(ecart)} point(s)"
+    return nombre(ecart) + (f" ({nombre(100 * ecart / va)} %)" if va else "")
+
+
+def evolution_sur_un_an(texte, question):
+    """« dernier chiffre publié : 12,9 (2025) ; avant : 13,3 (2024) » → « -0,4 point(s) par rapport à 2024 » (le même
+    trimestre de l'année d'avant pour une série trimestrielle). Rien si l'année d'avant manque, ou si la question
+    demande une autre année ou compare deux années."""
+    m = re.search(r"dernier chiffre publié : " + _VALEUR_DATEE.pattern, texte)
+    if not m:
+        return ""
+    periode = m.group(2)
+    annees = set(re.findall(r"(?<![\d.,])((?:19|20)\d\d)(?![\d.,])", question))
+    if annees and annees != {periode[-4:]}:
+        return ""
+    precedente = periode[:-4] + str(int(periode[-4:]) - 1)
+    valeurs = {p: v for v, p in _VALEUR_DATEE.findall(texte)}
+    if precedente not in valeurs:
+        return ""
+    nombre = lambda brut: float(re.sub(r"[   ]", "", brut).replace(",", "."))
+    return (f" → **{_ecart(nombre(valeurs[precedente]), nombre(m.group(1)), texte)} par rapport à {precedente}**")
 
 
 def avertissement_partiel(texte, question):
@@ -356,7 +378,8 @@ def repondre_par_lecture(question, memoire, utilisateur=None, n=6, strict=False)
         par_source = datees
     choisis = sorted(par_source.values(), key=lambda r: r["source"])[:n] if len(par_source) > 1 else list(par_source.values())
     lignes = [f"**{r['source']}** (passage {r['numero'] + 1}) : « {' '.join(phrases_utiles(r['texte'], question))} »"
-              + comparaison_annees(r["texte"], question) + avertissement_partiel(r["texte"], question)
+              + (comparaison_annees(r["texte"], question) or evolution_sur_un_an(r["texte"], question))
+              + avertissement_partiel(r["texte"], question)
               for r in choisis]
     confiance = round(min(0.95, max(r["mots_trouves"] for r in choisis)), 3)
     return {"reponse": "\n\n".join(lignes), "sources": [r["source"] for r in choisis], "confiance": confiance}

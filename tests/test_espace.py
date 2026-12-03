@@ -1189,6 +1189,28 @@ def test_donnees_maroc_comparer_deux_annees(tmp_path):
     assert "-0,4 point(s)" in repondre_par_lecture("taux de chômage total 2024 contre 2025", mem)["reponse"]
 
 
+def test_donnees_maroc_evolution_sur_un_an(tmp_path):
+    """Sans année demandée : l'évolution par rapport à l'année d'avant (même trimestre pour une série trimestrielle)."""
+    from ia_aissa.lecture import evolution_sur_un_an, repondre_par_lecture
+    from ia_aissa.memoire import Memoire
+    ligne = ("HCP — Taux de chômage (POURCENTAGE) — Ensemble, Total : dernier chiffre publié : 12,9 (2025) ; "
+             "avant : 13,3 (2024) ; 13 (2023).")
+    assert evolution_sur_un_an(ligne, "taux de chômage") == " → **-0,4 point(s) par rapport à 2024**"
+    assert evolution_sur_un_an(ligne, "taux de chômage en 2025") != ""
+    assert evolution_sur_un_an(ligne, "taux de chômage en 2023") == ""             # une autre année demandée
+    assert evolution_sur_un_an("HCP — Taux de chômage (%) — Total : dernier chiffre publié : 12,9 (T4-2025) ; "
+                               "avant : 13,3 (T1-2025) ; 12,8 (T4-2024).", "chômage") == \
+        " → **+0,1 point(s) par rapport à T4-2024**"
+    assert evolution_sur_un_an("CNSS — Masse salariale — Total : dernier chiffre publié : 1 200 000 (2023) ; "
+                               "avant : 1 000 000 (2022).", "masse salariale") == " → **+200 000 (+20 %) par rapport à 2022**"
+    assert evolution_sur_un_an("HCP — X — Total : dernier chiffre publié : 5 (2023) ; avant : 4 (2021).", "x") == ""
+    mem = Memoire(f"sqlite:///{tmp_path / 'm.db'}")
+    mem.garder_passages("IA AISSA", "HCP — Chômage", [ligne])
+    reponse = repondre_par_lecture("taux de chômage total", mem)["reponse"]
+    assert "-0,4 point(s) par rapport à 2024" in reponse
+    assert "par rapport à" not in repondre_par_lecture("taux de chômage total 2024 contre 2025", mem)["reponse"]
+
+
 def test_taches_de_fond_repoussees_apres_le_demarrage(monkeypatch):
     """Au démarrage du serveur, ni travailleur autonome ni repas du jour : la première page passe d'abord."""
     from ia_aissa import chrono, partage
