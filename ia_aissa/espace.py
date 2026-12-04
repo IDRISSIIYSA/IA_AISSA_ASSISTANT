@@ -206,8 +206,9 @@ def analyser_controle(nom, contenu, n_episodes=None):
         {"type": "liste", "titre": "📜 Principes découverts par IA AISSA", "lignes": principes},
         {"type": "tableau", "titre": "🔮 Prévision du réalisé de la période suivante (intervalle de confiance 95 %)",
          "donnees": previsions},
-        {"type": "tableau", "titre": "📆 Prévision du trimestre (3 périodes, intervalle qui s'élargit à chaque pas ; "
-                                     "méthode choisie d'après l'erreur rejouée sur le passé)", "donnees": trimestre},
+        {"type": "tableau", "titre": "📆 Prévision du trimestre (3 périodes, intervalle qui s'élargit à chaque pas, "
+                                     "et encore s'il s'est montré trop étroit sur le passé ; méthode choisie d'après "
+                                     "l'erreur rejouée sur le passé)", "donnees": trimestre},
         *([{"type": "tableau", "titre": "⚡ Ruptures de niveau (changement brutal et durable, avec sa période)",
             "donnees": sauts}] if len(sauts) else []),
         {"type": "liste", "titre": "🔧 Montage des données brutes", "lignes": rapport},

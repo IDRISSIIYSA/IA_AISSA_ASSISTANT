@@ -201,26 +201,45 @@ def prevoir_trimestre(df, z=1.96, horizon=3):
         meilleure = ("—" if not essais else "tendance récente (12 périodes)" if recente <= globale
                      else "droite sur tout l'historique")
         fenetre = len(y) if meilleure.startswith("droite") else FENETRE_TENDANCE   # la méthode qui a le moins erré
+        marge_avant = 0.0
         for h in range(1, horizon + 1):
             prevision, marge = prevision_un_pas(y, z, fenetre=fenetre, pas=h)
+            couverture, essais_h, rapports = couverture_reelle(y, z, pas=h, fenetre=fenetre)
+            facteur = facteur_elargissement(couverture, essais_h, rapports)   # même règle que pour le mois suivant
+            marge = max(marge * facteur, marge_avant)          # l'incertitude ne rétrécit jamais avec le pas
+            marge_avant = marge
             lignes.append((str(derniere + h) if derniere is not None else f"+{h}", centre, h, round(prevision, 2),
                            round(prevision - marge, 2), round(prevision + marge, 2),
-                           round(recente, 2) if essais else None, round(globale, 2) if essais else None, meilleure))
+                           round(recente, 2) if essais else None, round(globale, 2) if essais else None, meilleure,
+                           (f"{couverture:.0%} sur {essais_h} essai(s)"
+                            + (f" — intervalle élargi ×{facteur:.2f}" if facteur > 1 else ""))
+                           if essais_h else "historique trop court"))
     return pd.DataFrame(lignes, columns=["periode", "centre", "pas", "prevision", "bas_95", "haut_95",
-                                         "erreur_recente", "erreur_historique", "meilleure_methode"])
+                                         "erreur_recente", "erreur_historique", "meilleure_methode",
+                                         "couverture_reelle"])
 
 
-def couverture_reelle(y, z=1.96):
-    """Rejoue le passé : chaque période (après MIN_HISTOIRE_TEST) est prévue avec les seules périodes d'avant.
-    Renvoie (part des réalisés tombés dans l'intervalle, nombre d'essais, rapports |erreur| / marge)."""
+def couverture_reelle(y, z=1.96, pas=1, fenetre=FENETRE_TENDANCE):
+    """Rejoue le passé : chaque période (après MIN_HISTOIRE_TEST) est prévue `pas` périodes à l'avance avec les
+    seules périodes d'avant. Renvoie (part des réalisés tombés dans l'intervalle, nombre d'essais,
+    rapports |erreur| / marge)."""
     y = np.asarray(y, dtype=float)
     rapports = []
-    for k in range(MIN_HISTOIRE_TEST, len(y)):
-        prevision, marge = prevision_un_pas(y[:k], z)
-        rapports.append(abs(y[k] - prevision) / marge if marge > 0 else (0.0 if y[k] == prevision else np.inf))
+    for k in range(MIN_HISTOIRE_TEST, len(y) - pas + 1):
+        prevision, marge = prevision_un_pas(y[:k], z, fenetre=min(fenetre, k), pas=pas)
+        reel = y[k + pas - 1]
+        rapports.append(abs(reel - prevision) / marge if marge > 0 else (0.0 if reel == prevision else np.inf))
     if not rapports:
         return None, 0, []
     return float(np.mean(np.array(rapports) <= 1)), len(rapports), rapports
+
+
+def facteur_elargissement(couverture, essais, rapports):
+    """Intervalle trop étroit sur le passé (moins de 95 % des réalisés dedans, sur au moins 10 essais) : le facteur
+    qui y aurait mis 95 % d'entre eux ; sinon 1."""
+    if essais < 10 or couverture >= 0.95:
+        return 1.0
+    return max(1.0, float(np.quantile([r for r in rapports if np.isfinite(r)] or [1.0], 0.95)))
 
 
 def prevoir(df, z=1.96):
@@ -237,11 +256,10 @@ def prevoir(df, z=1.96):
         prevision, marge = prevision_un_pas(y, z)
         couverture, essais, rapports = couverture_reelle(y, z)
         elargi = ""
-        if essais >= 10 and couverture < 0.95:
-            facteur = float(np.quantile([r for r in rapports if np.isfinite(r)] or [1.0], 0.95))
-            if facteur > 1:
-                marge *= facteur
-                elargi = f" — intervalle élargi ×{facteur:.2f}"
+        facteur = facteur_elargissement(couverture, essais, rapports)
+        if facteur > 1:
+            marge *= facteur
+            elargi = f" — intervalle élargi ×{facteur:.2f}"
         try:
             suivante = str(pd.Period(str(groupe["periode"].iloc[-1]), freq="M") + 1)
         except (ValueError, TypeError):

@@ -156,6 +156,29 @@ def test_prevision_du_trimestre_et_methode_qui_erre_le_moins():
     assert essais == 30 and recente < globale
 
 
+def test_prevision_du_trimestre_elargie_d_apres_la_couverture_reelle():
+    """Une marche aléatoire : l'intervalle à 3 pas, trop étroit sur le passé, est élargi (comme pour le mois
+    suivant) ; assez couvert, ou trop peu d'essais : intervalle gardé."""
+    import numpy as np
+    import pandas as pd
+    import controle_gestion_ia as cg
+    periodes = [str(p) for p in pd.period_range("2023-01", periods=36, freq="M")]
+    marche = 100_000 + np.cumsum(np.random.default_rng(0).normal(0, 2_000, 36))
+    t = cg.prevoir_trimestre(pd.DataFrame({"periode": periodes, "centre": "Marche", "reel": marche}))
+    assert all("élargi" in c for c in t["couverture_reelle"])
+    couverture, essais, _ = cg.couverture_reelle(marche, pas=3)
+    assert essais == 28 and couverture < 0.95
+    _, marge_brute = cg.prevision_un_pas(marche, pas=3)
+    trois = t[t["pas"] == 3].iloc[0]
+    assert trois["haut_95"] - trois["bas_95"] > 2 * marge_brute * 1.5
+    largeurs = (t["haut_95"] - t["bas_95"]).tolist()
+    assert largeurs[0] <= largeurs[1] <= largeurs[2]
+    assert t["couverture_reelle"].iloc[0] == cg.prevoir(
+        pd.DataFrame({"periode": periodes, "centre": "Marche", "reel": marche}))["couverture_reelle"].iloc[0]
+    assert cg.facteur_elargissement(0.97, 30, [3.0]) == 1.0                # assez couvert : intervalle gardé
+    assert cg.facteur_elargissement(0.50, 8, [3.0]) == 1.0                 # trop peu d'essais pour conclure
+
+
 def test_rupture_de_niveau_signalee_avec_sa_periode():
     """Un saut brutal et durable est signalé avec sa période ; une dérive lente, un coude ou du bruit ne le sont pas."""
     import numpy as np

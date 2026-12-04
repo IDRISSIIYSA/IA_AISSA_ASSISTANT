@@ -232,7 +232,8 @@ L'agent de contrôle de gestion ne se contente plus de décider : il sait quand 
   les données d'exemple, 80 à 87 % ; l'intervalle est alors élargi d'après les erreurs constatées, et la colonne
   « couverture_reelle » le dit. Un incident imprévisible reste imprévisible.
 - **Prévision du trimestre** : les 3 périodes suivantes, avec un intervalle qui s'élargit à chaque pas ; pour chaque
-  centre, la méthode (tendance des 12 dernières périodes ou droite sur tout l'historique) qui a le moins erré sur son passé.
+  centre, la méthode (tendance des 12 dernières périodes ou droite sur tout l'historique) qui a le moins erré sur son passé. Comme pour le mois suivant, la couverture
+  de l'intervalle est rejouée à 1, 2 et 3 pas : trop étroit sur le passé, il est élargi (colonne « couverture_reelle »).
 - **Ruptures de niveau** : un changement brutal et durable (pas une dérive lente ni la saisonnalité) est signalé avec
   la période où il a commencé, le niveau avant et après.
 
