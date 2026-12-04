@@ -591,6 +591,8 @@ def test_banc_d_essai_permanent(tmp_path, monkeypatch):
     from ia_aissa import banc
     from ia_aissa.memoire import Memoire
     assert len(banc.TOUTES) >= 35 and len({q for q, _ in banc.TOUTES}) == len(banc.TOUTES)
+    assert banc.apprises_par_coeur() == []                    # aucune question copiée des exemples d'entraînement
+    assert banc.apprises_par_coeur([("facture d'électricité", "6125")]) == ["facture d'électricité"]
     r = banc.evaluer()
     assert r["pensee"] >= 0.95 * r["questions"], r["ratees_pensee"]       # ce que reçoit un visiteur sans clé
     assert r["ecole"] >= 0.45 * r["questions"]                             # les cerveaux d'école seuls ne régressent pas

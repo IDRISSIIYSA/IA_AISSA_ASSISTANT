@@ -23,10 +23,10 @@ QUESTIONS = [
     ("qui a construit la koutoubia ?", "Almohades (1121-1269)"),
     ("le vendeur paie le fret et l'assurance jusqu'au port", "CIF (coût assurance fret)"),
     ("je dois prouver l'origine pour l'union européenne", "Certificat d'origine (EUR.1)"),
-    ("licenciement d'un salarié", "Code du travail (loi 65-99)"),
+    ("l'employeur peut-il renvoyer un employé sans motif", "Code du travail (loi 65-99)"),
     ("mon ami veut faire un prêt immobilier", "Crédit"),
     ("paiement du loyer du dépôt", "6131 Locations et charges locatives"),
-    ("facture d'électricité", "6125 Achats non stockés de matières et fournitures"),
+    ("règlement de la consommation d'électricité du magasin", "6125 Achats non stockés de matières et fournitures"),
     ("la force se mesure en ?", "Newton (N)"),
     ("fatoura dyal dow w lma", "6125 Achats non stockés de matières et fournitures"),
     ("khlast lkra dyal lmahal", "6131 Locations et charges locatives"),
@@ -50,12 +50,12 @@ NOUVELLES_FORMULATIONS = [
     ("khlast l kra dyal lmagasin", "6131 Locations et charges locatives"),
     ("achat d'un ordinateur portable pour la société", "2355 Matériel informatique"),
     ("chrit ordinateur l bureau", "2355 Matériel informatique"),
-    ("mon patron veut me licencier", "Code du travail (loi 65-99)"),
+    ("mon employeur menace de me mettre à la porte", "Code du travail (loi 65-99)"),
     ("wach ymken lpatron ytredni bla sbab", "Code du travail (loi 65-99)"),
     ("tva sur les médicaments", "Exonéré"),
-    ("impôt sur le bénéfice de la société", "IS (impôt sur les sociétés)"),
+    ("combien d'impôt paie une entreprise sur ses profits", "IS (impôt sur les sociétés)"),
     ("chhal dariba 3la arbah charika", "IS (impôt sur les sociétés)"),
-    ("achat d'une voiture pour l'entreprise", "2340 Matériel de transport"),
+    ("acquisition d'un véhicule de service pour la société", "2340 Matériel de transport"),
     ("chrit tomobil l charika", "2340 Matériel de transport"),
 ]
 # Questions de situation (séance du 11/11/2026) : le chat doit orienter vers la bonne simulation
@@ -72,6 +72,19 @@ QUESTIONS_SIMULATIONS = [
     ("avec mon salaire, combien puis-je emprunter pour une maison", "Capacité d'emprunt"),
 ]
 TOUTES = QUESTIONS + NOUVELLES_FORMULATIONS + QUESTIONS_SIMULATIONS
+# Le 04/12/2026, 5 questions qui figuraient mot pour mot dans les exemples d'entraînement (« facture d'électricité »,
+# « mon patron veut me licencier »…) ont été remplacées par d'autres formulations : le banc mesure la compréhension,
+# pas la mémoire. Les scores d'avant cette date ne se comparent donc pas tout à fait à ceux d'après.
+FICHIERS_EXEMPLES = ("connaissances.py", "ecole.py")
+
+
+def apprises_par_coeur(questions=TOUTES):
+    """Les questions du banc qui figurent telles quelles parmi les exemples d'entraînement (elles ne mesurent que la
+    mémoire)."""
+    import re
+    dossier = Path(__file__).resolve().parent
+    exemples = "\n".join((dossier / f).read_text(encoding="utf-8") for f in FICHIERS_EXEMPLES).lower()
+    return [q for q, _ in questions if re.search(r"[\"']" + re.escape(q.lower()) + r"[\"']", exemples)]
 
 
 def evaluer(questions=TOUTES, memoire=None):
