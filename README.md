@@ -383,6 +383,8 @@ aux 5 précédents et courbe de vos scores.
 vous venez d'essayer), et l'affiche aussi en écriture arabe (« شكرا على الخدمة ديالكم »).
 Sous 70/100, l'atelier fait répéter mot par mot : chaque mot raté est relu seul, lentement (0,5 × la vitesse
 choisie), avec un bouton « 🔁 Mot par mot » pour recommencer ; un clic sur un mot souligné le relit.
+Une phrase vraiment française ou anglaise est prononcée par la voix fr-FR ou en-US, pas par la voix marocaine
+(un mot emprunté, comme « la facture » dans une phrase darija, ne change pas la voix).
 
 Sur téléphone : vérifié en 360 px (petits Android) et en paysage, où l'alien entier est réduit au-dessus de la barre de
 saisie ; dès 6 messages, un bouton ⬆️👽 ramène à l'alien.

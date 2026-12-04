@@ -31,7 +31,7 @@ from .ecole import MATIERES, charger, repondre
 from .espace import EXTENSIONS_DONNEES, EXTENSIONS_LECTURE, ROLES, analyser_controle, detecter_role, intention, \
     reponse_locale, urls
 from .invention import annonce_darija, debattre, evoluer
-from .langues import ECRITURE_ARABE, LANGUES, detecter_langue, partie_dans_la_langue, phrase_a_travailler
+from .langues import ECRITURE_ARABE, LANGUES, detecter_langue, partie_dans_la_langue, phrase_a_travailler, voix_de_la_phrase
 from .memoire import historique_api
 from .partage import broutage_autonome, etat_memoire, memoire, memoire_du_serveur, repas_du_jour, resume_du_soir, \
     sauvegarde_auto, secret, ligne_memoire_visiteur, retenter_memoire
@@ -808,7 +808,7 @@ def afficher_element(e, cle):
                   args=(e["nom"], MODES[1], e.get("valeurs")), type="primary")
     elif t == "atelier" and e.get("suivi"):
         utilisateur = st.session_state.get("utilisateur", "Aissa")
-        essai = atelier_suivi(st, e["phrase"], LANGUES[e["langue"]]["voix"], e.get("sens", ""), cle=f"atelier{cle}",
+        essai = atelier_suivi(st, e["phrase"], voix_de_la_phrase(e["phrase"], e["langue"]), e.get("sens", ""), cle=f"atelier{cle}",
                               arabe=e.get("arabe"), vitesse=vitesse_voix())
         if e.get("arabe"):
             st.markdown(f"<div dir='rtl' lang='ar' style='font-size:1.35rem;text-align:right'>✍️ {e['arabe']}</div>",
@@ -831,7 +831,7 @@ def afficher_element(e, cle):
                 st.line_chart(pd.DataFrame({"Score": scores}, index=pd.RangeIndex(1, len(scores) + 1, name="Essai")),
                               y_label="Score / 100")
     elif t == "atelier":
-        st.iframe(atelier_prononciation(e["phrase"], LANGUES[e["langue"]]["voix"]), height=190)
+        st.iframe(atelier_prononciation(e["phrase"], voix_de_la_phrase(e["phrase"], e["langue"])), height=190)
 
 
 def afficher_message(m, i, voir_outils):

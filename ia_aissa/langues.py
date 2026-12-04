@@ -285,6 +285,25 @@ def detecter_langue(texte, defaut="Français"):
     return meilleure if scores[meilleure] > 0 else defaut
 
 
+PART_MIN_VOIX_PHRASE = 0.3     # part des mots caractéristiques pour dire qu'une phrase est en français ou en anglais
+
+
+def voix_de_la_phrase(phrase, langue):
+    """La voix qui doit prononcer une phrase d'atelier : celle de la langue choisie, sauf une phrase en écriture
+    latine vraiment française ou anglaise (au moins 30 % de mots caractéristiques, aucun mot de darija comme
+    « dyal » ou « 3lik ») proposée en arabe ou en darija : elle est lue par la voix fr-FR ou en-US, pas ar-MA.
+    Un mot français dans une phrase darija (« la facture ») ne change pas la voix."""
+    defaut = LANGUES[langue]["voix"]
+    if langue not in ("Darija", "Arabe") or len(ARABE.findall(phrase or "")) >= len(LATIN.findall(phrase or "")):
+        return defaut
+    mots = _re.findall(r"[a-zà-ÿ0-9']+", (phrase or "").lower())
+    if not mots or any(m in MOTS["Darija"] or (_re.search(r"[379]", m) and _re.search(r"[a-z]", m)) for m in mots):
+        return defaut
+    parts = {l: sum(m in MOTS[l] for m in mots) / len(mots) for l in ("Français", "English")}
+    meilleure = max(parts, key=parts.get)
+    return LANGUES[meilleure]["voix"] if parts[meilleure] >= PART_MIN_VOIX_PHRASE else defaut
+
+
 def partie_dans_la_langue(texte, langue):
     """Ce que la voix doit lire : les lignes écrites dans l'écriture de la langue (le salut en darija n'est pas lu
     par la voix française, et inversement)."""

@@ -163,3 +163,17 @@ def test_nouveau_cerveau_adopte_sur_la_moyenne_de_trois_graines(monkeypatch):
     monkeypatch.setattr(ecole, "entrainer", faux_entrainer([actuel, actuel, actuel]))
     r = banc.comparer_graines(m)
     assert r["adopter"] and r["moyenne"]["banc"] == ref and r["ecart_banc"] == 0
+
+
+def test_atelier_voix_de_la_langue_de_la_phrase():
+    """Une phrase française ou anglaise proposée en darija est lue par fr-FR ou en-US ; une phrase darija qui
+    emprunte un mot français (« la facture ») garde la voix marocaine."""
+    from ia_aissa.langues import LANGUES, PHRASES_PRO_DARIJA, voix_de_la_phrase
+    assert voix_de_la_phrase("bonjour comment allez-vous", "Darija") == "fr-FR"
+    assert voix_de_la_phrase("hello how are you today", "Arabe") == "en-US"
+    assert voix_de_la_phrase("daba ghadi nsifet lik la facture", "Darija") == "ar-MA"
+    assert voix_de_la_phrase("khassni nsawb la carte nationale", "Darija") == "ar-MA"
+    assert voix_de_la_phrase("كيداير لاباس عليك", "Darija") == "ar-MA"
+    assert voix_de_la_phrase("hello how are you today", "Français") == "fr-FR"     # la langue choisie d'abord
+    assert all(voix_de_la_phrase(p, "Darija") == "ar-MA" for p, _ in PHRASES_PRO_DARIJA)
+    assert all(voix_de_la_phrase(p, "Darija") == "ar-MA" for p in LANGUES["Darija"]["phrases"])
