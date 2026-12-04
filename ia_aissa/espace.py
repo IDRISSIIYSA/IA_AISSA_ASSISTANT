@@ -204,7 +204,8 @@ def analyser_controle(nom, contenu, n_episodes=None):
         {"type": "graphique", "titre": "Écart budgétaire par centre (%)",
          "donnees": df.pivot_table(index="periode", columns="centre", values="ecart_pct", aggfunc="mean") * 100},
         {"type": "liste", "titre": "📜 Principes découverts par IA AISSA", "lignes": principes},
-        {"type": "tableau", "titre": "🔮 Prévision du réalisé de la période suivante (intervalle de confiance 95 %)",
+        {"type": "tableau", "titre": "🔮 Prévision du réalisé de la période suivante (intervalle de confiance 95 % ; après une rupture, "
+                   "depuis le nouveau niveau)",
          "donnees": previsions},
         {"type": "tableau", "titre": "📆 Prévision du trimestre (3 périodes, intervalle qui s'élargit à chaque pas, "
                                      "et encore s'il s'est montré trop étroit sur le passé ; méthode choisie d'après "

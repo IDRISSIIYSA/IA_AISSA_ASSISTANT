@@ -185,6 +185,18 @@ def ruptures(df):
                                          "nettete"])
 
 
+def depuis_la_rupture(y, periodes=None):
+    """Après une rupture de niveau, les seules périodes du nouveau niveau (celles d'avant faussent la tendance et
+    l'intervalle) : (série à prévoir, mention « prévu depuis la rupture de … » ou "")."""
+    y = np.asarray(y, dtype=float)
+    r = detecter_rupture(y)
+    if not r or len(y) - r[0] < 3:
+        return y, ""
+    k = r[0]
+    quand = str(periodes[k]) if periodes is not None else f"la période {k + 1}"
+    return y[k:], f" ; prévu depuis la rupture de {quand} ({len(y) - k} périodes)"
+
+
 def prevoir_trimestre(df, z=1.96, horizon=3):
     """Les `horizon` périodes suivantes par centre (intervalle qui s'élargit à chaque pas), et la méthode qui a le
     moins erré sur le passé."""
@@ -193,6 +205,7 @@ def prevoir_trimestre(df, z=1.96, horizon=3):
         y = groupe["reel"].to_numpy(dtype=float)
         if len(y) < 3:
             continue
+        y, rupture = depuis_la_rupture(y, groupe["periode"].tolist())
         try:
             derniere = pd.Period(str(groupe["periode"].iloc[-1]), freq="M")
         except (ValueError, TypeError):
@@ -213,7 +226,7 @@ def prevoir_trimestre(df, z=1.96, horizon=3):
                            round(recente, 2) if essais else None, round(globale, 2) if essais else None, meilleure,
                            (f"{couverture:.0%} sur {essais_h} essai(s)"
                             + (f" — intervalle élargi ×{facteur:.2f}" if facteur > 1 else ""))
-                           if essais_h else "historique trop court"))
+                           + rupture if essais_h else "historique trop court" + rupture))
     return pd.DataFrame(lignes, columns=["periode", "centre", "pas", "prevision", "bas_95", "haut_95",
                                          "erreur_recente", "erreur_historique", "meilleure_methode",
                                          "couverture_reelle"])
@@ -246,13 +259,15 @@ def prevoir(df, z=1.96):
     """Prévision du réalisé de la période suivante, par centre : saisonnalité mensuelle (dès 24 périodes), tendance
     sur les 12 dernières périodes (robuste aux dérives), intervalle de confiance à 95 %. La couverture réelle de
     l'intervalle est mesurée en rejouant le passé ; s'il s'est montré trop étroit (moins de 95 % des réalisés
-    dedans, sur au moins 10 essais), il est élargi d'après les erreurs constatées."""
+    dedans, sur au moins 10 essais), il est élargi d'après les erreurs constatées. Après une rupture de niveau,
+    seules les périodes du nouveau niveau servent."""
     lignes = []
     for centre, groupe in df.sort_values("periode").groupby("centre"):
         y = groupe["reel"].to_numpy(dtype=float)
-        n = len(y)
-        if n < 3:
+        if len(y) < 3:
             continue
+        y, rupture = depuis_la_rupture(y, groupe["periode"].tolist())
+        n = len(y)
         prevision, marge = prevision_un_pas(y, z)
         couverture, essais, rapports = couverture_reelle(y, z)
         elargi = ""
@@ -266,7 +281,8 @@ def prevoir(df, z=1.96):
             suivante = "suivante"
         lignes.append((suivante, centre, round(prevision, 2), round(prevision - marge, 2), round(prevision + marge, 2),
                        "oui" if n >= 24 else "non (moins de 24 périodes)",
-                       (f"{couverture:.0%} sur {essais} essai(s){elargi}" if essais else "historique trop court")))
+                       (f"{couverture:.0%} sur {essais} essai(s){elargi}" if essais else "historique trop court")
+                       + rupture))
     return pd.DataFrame(lignes, columns=["periode", "centre", "prevision", "bas_95", "haut_95", "saisonnalite",
                                          "couverture_reelle"])
 

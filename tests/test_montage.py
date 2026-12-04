@@ -179,6 +179,25 @@ def test_prevision_du_trimestre_elargie_d_apres_la_couverture_reelle():
     assert cg.facteur_elargissement(0.50, 8, [3.0]) == 1.0                 # trop peu d'essais pour conclure
 
 
+def test_prevision_apres_une_rupture_part_du_nouveau_niveau():
+    """Un saut récent (8 périodes) : la prévision part du nouveau niveau seulement, et le dit ; sans rupture, rien
+    ne change."""
+    import numpy as np
+    import pandas as pd
+    import controle_gestion_ia as cg
+    periodes = [str(p) for p in pd.period_range("2023-01", periods=36, freq="M")]
+    saut = np.r_[np.full(28, 100.0), np.full(8, 130.0)] + np.random.default_rng(0).normal(0, 2, 36)
+    df = pd.DataFrame({"periode": periodes, "centre": "Saut", "reel": saut})
+    brute, _ = cg.prevision_un_pas(saut)
+    p = cg.prevoir(df).iloc[0]
+    assert abs(p["prevision"] - 130) < 4 < abs(brute - 130)                # la tendance mêlée aux anciens niveaux erre
+    assert "prévu depuis la rupture de 2025-05 (8 périodes)" in p["couverture_reelle"]
+    t = cg.prevoir_trimestre(df)
+    assert all(abs(v - 130) < 6 for v in t["prevision"]) and "depuis la rupture" in t["couverture_reelle"].iloc[2]
+    y, mention = cg.depuis_la_rupture(np.full(36, 100.0) + np.random.default_rng(1).normal(0, 2, 36))
+    assert mention == "" and len(y) == 36
+
+
 def test_rupture_de_niveau_signalee_avec_sa_periode():
     """Un saut brutal et durable est signalé avec sa période ; une dérive lente, un coude ou du bruit ne le sont pas."""
     import numpy as np
