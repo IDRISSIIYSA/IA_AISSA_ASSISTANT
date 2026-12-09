@@ -177,3 +177,22 @@ def test_atelier_voix_de_la_langue_de_la_phrase():
     assert voix_de_la_phrase("hello how are you today", "Français") == "fr-FR"     # la langue choisie d'abord
     assert all(voix_de_la_phrase(p, "Darija") == "ar-MA" for p, _ in PHRASES_PRO_DARIJA)
     assert all(voix_de_la_phrase(p, "Darija") == "ar-MA" for p in LANGUES["Darija"]["phrases"])
+
+
+def test_atelier_theme_choisi_dans_le_chat():
+    """« apprends-moi le darija de la banque » : l'atelier s'ouvre et ne propose que les phrases de la banque."""
+    import random
+    from ia_aissa.espace import intention
+    from ia_aissa.langues import PHRASES_PRO_DARIJA, THEMES_ATELIER, phrase_a_travailler, phrases_du_theme, theme_atelier
+    assert intention("apprends-moi le darija de la banque") == "prononciation"
+    assert intention("darija pour la douane") == "prononciation"
+    assert theme_atelier("apprends-moi le darija de la banque") == "banque"
+    assert theme_atelier("apprends-moi la darija de l'administration") == "administration"
+    assert theme_atelier("apprends-moi à dire bonjour en darija") is None
+    assert sum(fin - debut for debut, fin in THEMES_ATELIER.values()) == len(PHRASES_PRO_DARIJA)   # rien d'oublié
+    assert "lbanka" in phrases_du_theme("banque")[0][0] and "ddiwana" in phrases_du_theme("douane")[-1][0]
+    assert phrases_du_theme(None) == PHRASES_PRO_DARIJA
+    banque = {p for p, _ in phrases_du_theme("banque")}
+    essais = [{"phrase": "salam, bghit nhder m3a lmoudir 3afak", "score": 10}]    # phrase faible d'un autre thème
+    assert all(phrase_a_travailler(essais, phrases_du_theme("banque"), random.Random(i))[0] in banque
+               for i in range(10))

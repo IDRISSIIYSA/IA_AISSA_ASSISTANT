@@ -122,6 +122,31 @@ ECRITURE_ARABE = {
 SCORE_INCONNU = 60      # une phrase jamais essayée : ni facile ni difficile, elle passe avant une phrase bien maîtrisée
 
 
+# Thèmes de l'atelier, choisis dans le chat (« apprends-moi le darija de la banque ») : tranches de PHRASES_PRO_DARIJA
+THEMES_ATELIER = {"bureau": (0, 10), "banque": (10, 17), "administration": (17, 24), "douane": (24, 30)}
+MOTS_THEMES = {
+    "banque": r"banque|bancaire|banka|compte|virement|crédit|kredi|chéquier",
+    "administration": r"administration|administratif|mo9ata3a|moqata3a|arrondissement|commune|papiers|wra9|"
+                      r"carte nationale|attestation",
+    "douane": r"douane|douanier|diwana|ddiwana|commerce extérieur|import\w*|export\w*|transitaire|port\b",
+    "bureau": r"bureau|travail|entreprise|boulot|khedma|khdma|réunion|client",
+}
+
+
+def theme_atelier(texte):
+    """Le thème demandé dans le chat (banque, administration, douane, bureau), ou None (toutes les phrases)."""
+    return next((t for t, motif in MOTS_THEMES.items()
+                 if _re.search(r"\b(?:" + motif + r")", texte or "", _re.I)), None)
+
+
+def phrases_du_theme(theme):
+    """Les phrases d'un thème de l'atelier (toutes si le thème est inconnu ou absent)."""
+    if theme not in THEMES_ATELIER:
+        return list(PHRASES_PRO_DARIJA)
+    debut, fin = THEMES_ATELIER[theme]
+    return PHRASES_PRO_DARIJA[debut:fin]
+
+
 def phrase_a_travailler(essais, phrases=None, rng=None):
     """Répétition espacée : la phrase dont le score récent (moyenne des 2 derniers essais) est le plus faible ; une
     phrase jamais essayée compte pour SCORE_INCONNU ; la phrase qui vient d'être essayée attend son tour.

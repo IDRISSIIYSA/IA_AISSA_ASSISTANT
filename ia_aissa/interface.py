@@ -31,7 +31,8 @@ from .ecole import MATIERES, charger, repondre
 from .espace import EXTENSIONS_DONNEES, EXTENSIONS_LECTURE, ROLES, analyser_controle, detecter_role, intention, \
     reponse_locale, urls
 from .invention import annonce_darija, debattre, evoluer
-from .langues import ECRITURE_ARABE, LANGUES, detecter_langue, partie_dans_la_langue, phrase_a_travailler, voix_de_la_phrase
+from .langues import (ECRITURE_ARABE, LANGUES, detecter_langue, partie_dans_la_langue, phrase_a_travailler,
+                      phrases_du_theme, theme_atelier, voix_de_la_phrase)
 from .memoire import historique_api
 from .partage import broutage_autonome, etat_memoire, memoire, memoire_du_serveur, repas_du_jour, resume_du_soir, \
     sauvegarde_auto, secret, ligne_memoire_visiteur, retenter_memoire
@@ -1048,10 +1049,13 @@ def traiter(r, utilisateur, texte, fichiers):
         langue = next((l for l in LANGUES if l.lower() in texte.lower()), "Darija")
         if langue == "Darija":          # phrases du quotidien professionnel, score suivi dans le temps
             essais = [x for x in suivi_prononciation(mem, utilisateur) if x["langue"] == langue]
-            phrase, sens, score = phrase_a_travailler(essais)     # répétition espacée : la plus difficile d'abord
+            theme = theme_atelier(texte)                          # « le darija de la banque » : ce thème seulement
+            phrase, sens, score = phrase_a_travailler(essais, phrases_du_theme(theme))   # la plus difficile d'abord
             pourquoi = (f" Je te redonne celle où ton score est le plus faible ({score:.0f}/100)." if score is not None
                         else " Une phrase que tu n'as pas encore travaillée." if essais else "")
-            return ("Écoute-moi, puis répète : je te note sur 100 et je suis tes progrès en darija." + pourquoi,
+            sujet = f" (thème : {theme})" if theme else ""
+            return ("Écoute-moi, puis répète : je te note sur 100 et je suis tes progrès en darija" + sujet + "."
+                    + pourquoi,
                     [{"type": "atelier", "langue": langue, "phrase": phrase, "sens": sens, "suivi": True,
                       "arabe": ECRITURE_ARABE.get(phrase)}], [], "savant", "normal")
         phrase = random.choice(LANGUES[langue]["phrases"])
