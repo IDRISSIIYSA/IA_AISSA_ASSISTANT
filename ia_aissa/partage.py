@@ -239,11 +239,16 @@ def sauvegarde_auto():
 
 def memoire_du_serveur():
     """À chaque visite : un point par heure de la courbe de mémoire du processus (tableau de bord). Jamais bloquant."""
-    from .sauvegarde import noter_memoire
+    from .sauvegarde import noter_bibliotheque, noter_memoire
     try:
-        return noter_memoire(memoire())
+        point = noter_memoire(memoire())
     except Exception:
-        return None
+        point = None
+    try:
+        noter_bibliotheque(memoire())          # un point par jour : passages et mémoire de l'index
+    except Exception:
+        pass
+    return point
 
 
 def resume_du_soir():

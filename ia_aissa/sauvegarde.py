@@ -371,3 +371,61 @@ if __name__ == "__main__":
     elif action == "restaurer":
         with open(chemin, "rb") as f:
             print(restaurer(m, f.read()))
+
+
+# ==========================================
+# Croissance de la bibliothèque : un point par jour (passages, mémoire de l'index) et date prévue du seuil
+# ==========================================
+CLE_BIBLIO_JOURS = "bibliotheque:jours"
+GARDER_JOURS = 365
+_DERNIER_JOUR = {"jour": None}
+
+
+def courbe_bibliotheque(memoire):
+    brut = memoire.reglage(CLE_BIBLIO_JOURS) if memoire is not None else None
+    return json.loads(brut) if brut else []
+
+
+def noter_bibliotheque(memoire, aujourdhui=None, index_mo=None):
+    """Un point par jour : passages en mémoire (total, lus seule sur le web) et mémoire de l'index de lecture s'il
+    est déjà bâti (il ne l'est jamais pour cette mesure). Contrôle d'abord en mémoire : la base n'est comptée qu'une
+    fois par jour. Renvoie le point, ou None."""
+    jour = (aujourdhui or date.today()).isoformat()
+    if _DERNIER_JOUR["jour"] == jour:
+        return None
+    points = courbe_bibliotheque(memoire)
+    if points and points[-1]["jour"] == jour:                 # un autre processus vient de noter
+        _DERNIER_JOUR["jour"] = jour
+        return None
+    if index_mo is None:
+        from . import lecture
+        idx = lecture._INDEX.get("index")
+        index_mo = round(idx.memoire_mo(), 1) if idx is not None else None
+    etat = etat_bibliotheque(memoire)
+    point = {"jour": jour, "passages": etat["total"], "web": etat["web"], "index_mo": index_mo}
+    memoire.definir_reglage(CLE_BIBLIO_JOURS, json.dumps((points + [point])[-GARDER_JOURS:]))
+    _DERNIER_JOUR["jour"] = jour
+    return point
+
+
+def prevision_seuil(points, seuil=SEUIL_PASSAGES, fenetre_jours=30):
+    """Date à laquelle le seuil de passages serait atteint au rythme des `fenetre_jours` derniers jours (droite des
+    moindres carrés, au moins 3 jours), ou un message s'il est déjà dépassé ou si la bibliothèque ne grandit pas."""
+    import statistics
+    from datetime import timedelta
+    nombre = lambda v, signe="": f"{v:{signe},.0f}".replace(",", " ")       # 60000 → « 60 000 »
+    if not points:
+        return None
+    if points[-1]["passages"] >= seuil:
+        return f"Seuil de {nombre(seuil)} passages déjà atteint ({nombre(points[-1]['passages'])})."
+    dernier = date.fromisoformat(points[-1]["jour"])
+    recents = [p for p in points if (dernier - date.fromisoformat(p["jour"])).days < fenetre_jours]
+    if len(recents) < 3:
+        return None
+    jours = [(date.fromisoformat(p["jour"]) - dernier).days for p in recents]
+    pente, origine = statistics.linear_regression(jours, [p["passages"] for p in recents])
+    if pente <= 0:
+        return f"La bibliothèque ne grandit pas sur {fenetre_jours} jours : seuil de {nombre(seuil)} passages pas en vue."
+    quand = dernier + timedelta(days=round((seuil - origine) / pente))
+    return (f"Au rythme des {fenetre_jours} derniers jours ({nombre(pente, '+')} passages par jour), le seuil de "
+            f"{nombre(seuil)} passages serait atteint vers le {quand.strftime('%d/%m/%Y')}.")

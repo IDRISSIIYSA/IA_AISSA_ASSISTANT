@@ -94,8 +94,9 @@ def tableau_de_bord(mem):
     from . import chrono
     for alerte in chrono.alertes():                     # 95e centile d'une page > 3 s sur 24 heures
         st.error(alerte)
-    from .sauvegarde import (SEUIL_PASSAGES, alerte_memoire, alerte_passages, alerte_sauvegarde, courbe_memoire,
-                             etat_bibliotheque, lignes_sante, sante)
+    from .sauvegarde import (SEUIL_PASSAGES, alerte_memoire, alerte_passages, alerte_sauvegarde,
+                             courbe_bibliotheque, courbe_memoire, etat_bibliotheque, lignes_sante, prevision_seuil,
+                             sante)
     rappel = alerte_sauvegarde(mem)
     if rappel:
         st.warning(rappel)
@@ -122,6 +123,17 @@ def tableau_de_bord(mem):
                        "(une chute du processus = un redémarrage).")
             st.line_chart(courbe.set_index("heure")[["processus_mo", "libre_mo"]].rename(
                 columns={"processus_mo": "Processus", "libre_mo": "Libre sur le serveur"}))
+        jours = courbe_bibliotheque(mem)
+        if jours:
+            prevision = prevision_seuil(jours)
+            st.caption("Bibliothèque, un point par jour : passages en mémoire (dont lus seule sur le web) et mémoire de "
+                       "l'index de lecture (Mo, quand il est bâti)." + (f" {prevision}" if prevision else ""))
+            if len(jours) > 1:
+                biblio_jours = pd.DataFrame(jours).set_index("jour")
+                st.line_chart(biblio_jours[["passages", "web"]].rename(
+                    columns={"passages": "Passages", "web": "Lus seule sur le web"}))
+                if biblio_jours["index_mo"].notna().any():
+                    st.line_chart(biblio_jours[["index_mo"]].rename(columns={"index_mo": "Index de lecture (Mo)"}))
     dernier = mem.reglage("moteur:dernier_appel")
     if dernier:
         d = json.loads(dernier)

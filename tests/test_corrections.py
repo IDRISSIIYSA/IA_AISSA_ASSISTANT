@@ -983,3 +983,28 @@ def test_moins_de_reveils_de_la_base_neon(labo):
     assert list(lignes) == [A.CLE_CRISES]                                          # une seule ligne de réglage
     import json
     assert len(json.loads(lignes[A.CLE_CRISES])) == A.GARDER_CRISES
+
+
+def test_bibliotheque_un_point_par_jour_et_date_du_seuil(tmp_path):
+    """Un point par jour (passages, lus sur le web, mémoire de l'index) ; date prévue du seuil au rythme récent."""
+    import datetime
+    from ia_aissa import sauvegarde as SV
+    from ia_aissa.memoire import Memoire
+    SV._DERNIER_JOUR["jour"] = None
+    mem = Memoire(f"sqlite:///{tmp_path / 'm.db'}")
+    mem.garder_passages("IA AISSA", "page web", ["un", "deux", "trois"])
+    mem.garder_passages("Aissa", "livre", ["quatre"])
+    jour = datetime.date(2026, 12, 9)
+    point = SV.noter_bibliotheque(mem, jour, index_mo=12.5)
+    assert point == {"jour": "2026-12-09", "passages": 4, "web": 3, "index_mo": 12.5}
+    assert SV.noter_bibliotheque(mem, jour, index_mo=13) is None                 # une fois par jour
+    SV._DERNIER_JOUR["jour"] = None
+    assert SV.noter_bibliotheque(mem, jour, index_mo=13) is None                 # même noté par un autre processus
+    assert len(SV.courbe_bibliotheque(mem)) == 1
+    points = [{"jour": (jour + datetime.timedelta(days=i)).isoformat(), "passages": 50_000 + 1_000 * i, "web": 0,
+               "index_mo": None} for i in range(5)]
+    assert SV.prevision_seuil(points) == ("Au rythme des 30 derniers jours (+1 000 passages par jour), le seuil de "
+                                          "60 000 passages serait atteint vers le 19/12/2026.")   # 54 000 le 13/12
+    assert SV.prevision_seuil(points[:2]) is None                                  # trop peu de jours
+    assert "ne grandit pas" in SV.prevision_seuil([{**p, "passages": 50_000} for p in points])
+    assert "déjà atteint" in SV.prevision_seuil([{**points[-1], "passages": 61_000}])
