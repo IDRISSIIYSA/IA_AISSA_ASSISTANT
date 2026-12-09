@@ -21,7 +21,7 @@ from .acces import verifier_acces
 from .assistant import (MOTEURS, NIVEAUX, ClientParesseux, client_moteur, converser_moteur, meta_conscience,
                         profil_conversation)
 from .autonomie import SEUIL_ETUDE, etudier_seule, noter_si_lacune
-from .avatar import avatar
+from .avatar import avatar, extrait_bulle
 from .reseaux import Paresseux
 from .bibliotheque import ErreurBroutage, brouter_fichier, brouter_lien, chercher, digerer, visible_par
 from .corrections import a_reviser, corriger, reviser_tout
@@ -1444,11 +1444,15 @@ def espace_visiteur():
     image, type_image = mem.media("avatar")
     with zone_alien:
         st.markdown('<div id="alien"></div>', unsafe_allow_html=True)      # cible du bouton « remonter à l'alien »
-        st.iframe(avatar(parole["texte"][:400] + ("…" if len(parole["texte"]) > 400 else ""), parole.get("audio"),
+        bulle, suite = extrait_bulle(parole["texte"])
+        st.iframe(avatar(bulle, parole.get("audio"),
                          parole.get("voix", "fr-FR"), image, type_image or "image/png",
                          lecture_auto=parole.get("nouveau", False) and r["vocal"], etat=parole.get("etat", "normal"),
                          indicateur=parole.get("meta"), en_haut=not st.session_state["affichage"],
                          vitesse=vitesse_voix()), height=640)
+        if suite:                       # réponse longue : la bulle s'arrête à une fin de phrase, la suite se déplie
+            with st.expander("📖 Lire la suite"):
+                st.markdown(suite)
         if parole.get("voix_jeton"):
             attendre_la_voix()          # sous l'alien : « 🔊 La voix arrive… » jusqu'à ce qu'elle soit lue
     parole["nouveau"] = False

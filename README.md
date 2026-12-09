@@ -162,6 +162,8 @@ Face à une formulation nouvelle, sa confiance baisse : l'assistante vérifie et
   panneau « AI COMPANION · ONLINE · SYNC 100% », icônes holographiques, bureau chaleureux. Il respire, cligne
   des yeux, suit la souris du regard et bouge la bouche quand il parle ; en invention, décor cosmique et
   « QUANTUM FUSION ». Sans WebGL, l'alien dessiné en 2D s'affiche ; remplaçable par votre image (page 👋).
+  Sa bulle garde environ 400 caractères, coupés à la fin d'une phrase ; une réponse plus longue se déplie sous
+  l'alien avec « 📖 Lire la suite ».
 - **Reconnaissance** : il reconnaît les personnes autorisées à la caméra (OpenCV YuNet + SFace, sur le serveur ;
   seules les empreintes sont gardées, dans la mémoire) et les salue selon l'heure du Maroc.
 - **Mémoire** : en ouvrant une conversation, il rappelle la précédente et ce qu'il sait de vous.

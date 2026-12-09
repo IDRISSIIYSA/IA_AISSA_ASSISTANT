@@ -1361,6 +1361,23 @@ def test_bulle_de_l_alien_sans_markdown_brut():
     assert "<b>Almohades</b>" in page and "<i>Histoire</i>" in page and "**Almohades**" not in page
 
 
+def test_bulle_coupee_a_la_fin_d_une_phrase_et_suite_proposee():
+    """La bulle de l'alien s'arrête à une fin de phrase (jamais au milieu d'un mot) ; la suite est rendue à part."""
+    from ia_aissa.avatar import LIMITE_BULLE, extrait_bulle
+    assert extrait_bulle("Salam ! Labas ?") == ("Salam ! Labas ?", "")
+    phrases = ["Le taux normal de TVA au Maroc est de 20 %."] * 8 + ["Le taux réduit de 10 % vise la restauration."] * 4
+    texte = " ".join(phrases)
+    debut, suite = extrait_bulle(texte)
+    assert len(debut) <= LIMITE_BULLE and debut.endswith("restauration.") and suite.startswith("Le taux")
+    assert f"{debut} {suite}" == texte                                          # rien de perdu ni de répété
+    debut, _ = extrait_bulle("Une liste :\n" + "\n".join(f"- ligne {i} du calendrier fiscal" for i in range(30)))
+    assert debut.endswith("calendrier fiscal") and "\n- ligne" in debut          # coupée en fin de ligne
+    debut, suite = extrait_bulle("anticonstitutionnellement " * 40)              # aucune phrase : fin d'un mot
+    assert debut.endswith("anticonstitutionnellement …") and suite.startswith("anticonstitutionnellement")
+    debut, suite = extrait_bulle("Voir l'article **99 du CGI**. " * 20)
+    assert debut.endswith("**.") and debut.count("**") % 2 == 0                 # le gras n'est pas coupé en deux
+
+
 def test_cotisation_minimale_exercice_par_exercice_2020_a_2026(tmp_path, monkeypatch):
     """CGI art. 144-I-D : LF 2020 (0,50 % / 0,60 %), LF 2022 (0,40 % si RCHA positif), LF 2023 (0,25 %, 0,15 %, 4 %),
     inchangé jusqu'en 2026 (CGI 2026 lu le 21/11/2026) ; chat et simulation IS prennent le taux de l'exercice."""

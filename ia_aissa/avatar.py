@@ -184,6 +184,29 @@ def markdown_en_html(ligne):
     return t.replace("**", "")                     # gras coupé par le découpage en lignes : étoiles retirées
 
 
+LIMITE_BULLE = 400
+_FIN_PHRASE = re.compile(r"[.!?…؟](?:\*\*|[»)\]\"'])*(?=\s|$)|\n")
+
+
+def extrait_bulle(texte, limite=LIMITE_BULLE):
+    """(début, suite) : la bulle de l'alien garde au plus `limite` caractères, coupés à la fin d'une phrase (ou d'une
+    ligne) quand il y en a une dans la seconde moitié, sinon à la fin d'un mot — jamais au milieu d'un mot. La suite
+    (vide si tout tient) est proposée sous l'alien (« lire la suite »)."""
+    texte = (texte or "").strip()
+    if len(texte) <= limite:
+        return texte, ""
+    fins = [m.end() for m in _FIN_PHRASE.finditer(texte, 0, limite + 1) if m.end() >= limite // 2]
+    if fins:
+        coupe = fins[-1]
+    else:
+        espace = texte.rfind(" ", 0, limite + 1)
+        coupe = espace if espace >= limite // 2 else limite
+    debut, suite = texte[:coupe].rstrip(), texte[coupe:].strip()
+    if not fins:
+        debut = debut.rstrip(" ,;:—-") + " …"
+    return debut, suite
+
+
 def sans_markdown(texte):
     """Le texte à dire à voix haute : sans étoiles, tirets bas, accents graves ni dièses (la voix les lirait)."""
     lignes = []
