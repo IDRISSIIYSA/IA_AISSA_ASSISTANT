@@ -1285,6 +1285,39 @@ def test_index_sans_textes_en_memoire_memes_resultats(tmp_path):
     lecture._INDEX.clear()
 
 
+def test_index_garde_sur_disque_relu_apres_redemarrage(tmp_path, monkeypatch):
+    """Base persistante : l'index est enregistré dans le dossier temporaire, relu après un redémarrage (sans rien
+    recompter), puis rattrapé des passages ajoutés ou supprimés entre-temps ; mêmes résultats qu'un index refait."""
+    import tempfile
+    from ia_aissa import lecture
+    from ia_aissa.memoire import Memoire
+    monkeypatch.setattr(tempfile, "gettempdir", lambda: str(tmp_path))
+    monkeypatch.setattr(lecture, "_sauver_en_fond", lambda idx, chemin, cle: idx.sauver(chemin, cle))
+    mem = Memoire(f"sqlite:///{tmp_path / 'm.db'}")
+    mem.persistante = True
+    for i in range(30):
+        mem.garder_passages("IA AISSA", f"Livre {i}", [f"Chapitre {i} : la ville numéro {i} et son souk."])
+    mem.garder_passages("IA AISSA", "Maroc", ["Le Maroc a pour capitale Rabat, au bord de l'Atlantique."])
+    lecture._INDEX.clear()
+    lecture.index(mem)
+    chemin, cle = lecture.fichier_index(mem, None)
+    assert chemin.startswith(str(tmp_path)) and "sqlite" not in chemin and Path(chemin).exists()
+    lecture._INDEX.clear()                                                     # redémarrage du serveur
+    mem.garder_passages("IA AISSA", "Koutoubia", ["La Koutoubia de Marrakech a été construite par les Almohades."])
+    mem.garder_passages("IA AISSA", "Livre 3", ["Chapitre relu sur les tanneries de Fès."])
+    idx = lecture.index(mem)
+    assert idx.sauve_a == 31 and len(idx) == 32 and len(idx.morts) == 1        # relu (31) puis rattrapé, pas rebâti
+    neuf = lecture.Index(mem.iter_passages(), lecteur=mem.textes_passages)
+    for q in ["capitale du Maroc", "Koutoubia Almohades", "tanneries Fès", "souk numéro 7"]:
+        assert [r["id"] for r in idx.chercher(q, n=5)] == [r["id"] for r in neuf.chercher(q, n=5)]
+    assert lecture.Index.charger(chemin, "autre clé", lecteur=mem.textes_passages) is None
+    Path(chemin).write_bytes(b"abime")
+    assert lecture.Index.charger(chemin, cle, lecteur=mem.textes_passages) is None
+    mem.persistante = False                                                    # base locale : rien sur disque
+    assert lecture.fichier_index(mem, None) == (None, "")
+    lecture._INDEX.clear()
+
+
 def test_index_enrichi_des_nouveaux_passages_sans_tout_relire(tmp_path):
     """L'index est bâti une fois puis enrichi : mêmes résultats qu'un index refait, passages supprimés masqués,
     document relu (même nombre de passages) pris en compte, reconstruction au-delà de 20 % de passages supprimés."""

@@ -143,6 +143,57 @@ class Index:
         passages = len(self.meta) * 90 + sum(len(t) for t in self._textes)
         return (tableaux + mots + passages) / 2**20
 
+    def sauver(self, chemin, cle=""):
+        """Enregistre l'index dans un fichier numpy compressé (écriture dans un fichier voisin puis renommage : un
+        serveur arrêté en pleine écriture ne laisse pas de fichier à moitié écrit). Les textes n'y sont pas."""
+        import numpy as np
+        import os
+        noms = sorted({m[1] for m in self.meta} | {m[2] for m in self.meta})
+        rang = {n: i for i, n in enumerate(noms)}
+        mots = list(self.postings)
+        tailles = np.fromiter((len(self.postings[t][0]) for t in mots), dtype=np.int64, count=len(mots))
+        vide_i, vide_f = np.zeros(0, np.uint32), np.zeros(0, np.uint16)
+        provisoire = f"{chemin}.{os.getpid()}.tmp.npz"
+        np.savez_compressed(
+            provisoire, format=np.array(FORMAT_INDEX_DISQUE), cle=np.array(cle), noms=np.array(json.dumps(noms)),
+            mots=np.array(json.dumps(mots, ensure_ascii=False)), tailles=tailles,
+            ids=np.concatenate([self.postings[t][0] for t in mots]) if mots else vide_i,
+            tfs=np.concatenate([self.postings[t][1] for t in mots]) if mots else vide_f,
+            longueurs=self.longueurs, morts=self._morts, dernier_id=np.array(self.dernier_id),
+            meta_id=np.array([m[0] for m in self.meta], dtype=np.int64),
+            meta_utilisateur=np.array([rang[m[1]] for m in self.meta], dtype=np.int32),
+            meta_source=np.array([rang[m[2]] for m in self.meta], dtype=np.int32),
+            meta_numero=np.array([m[3] for m in self.meta], dtype=np.int64))
+        os.replace(provisoire, chemin)
+
+    @classmethod
+    def charger(cls, chemin, cle="", lecteur=None):
+        """L'index relu depuis le disque, ou None (fichier absent, abîmé, d'un autre format ou d'une autre clé)."""
+        import numpy as np
+        try:
+            with np.load(chemin) as f:
+                if int(f["format"]) != FORMAT_INDEX_DISQUE or str(f["cle"]) != cle:
+                    return None
+                noms, mots = json.loads(str(f["noms"])), json.loads(str(f["mots"]))
+                bornes = np.concatenate([[0], np.cumsum(f["tailles"])])
+                ids, tfs = f["ids"], f["tfs"]
+                idx = cls([], lecteur=lecteur)
+                idx.postings = {t: (ids[bornes[k]:bornes[k + 1]], tfs[bornes[k]:bornes[k + 1]])
+                                for k, t in enumerate(mots)}
+                idx.longueurs = f["longueurs"].astype(np.float32)
+                idx._morts = f["morts"].astype(np.int64)
+                idx.morts = set(int(i) for i in idx._morts)
+                idx.dernier_id = int(f["dernier_id"])
+                idx._noms = {n: n for n in noms}
+                idx.meta = [(int(i), noms[u], noms[s], int(n)) for i, u, s, n in
+                            zip(f["meta_id"], f["meta_utilisateur"], f["meta_source"], f["meta_numero"])]
+        except Exception:                                  # fichier absent ou abîmé : l'index sera rebâti
+            return None
+        if len(idx.meta) != len(idx.longueurs):
+            return None
+        idx._recalculer()
+        return idx
+
     def textes_de(self, indices):
         """Les textes des passages demandés (positions dans l'index), relus dans la base au besoin."""
         if self.lecteur is None:
@@ -187,6 +238,37 @@ class Index:
 _INDEX = {}
 _VERROU_INDEX = threading.Lock()
 PART_MORTS_MAX = 0.2             # au-delà de 20 % de passages supprimés dans l'index, il est rebâti en entier
+FORMAT_INDEX_DISQUE = 1
+NOUVEAUX_AVANT_SAUVEGARDE = 500  # l'index enrichi est réenregistré tous les 500 passages nouveaux
+
+
+def fichier_index(memoire, visibles):
+    """Où garder l'index sur disque, et sa clé : seulement pour la base persistante du serveur (une base locale de
+    test se rebâtit en un instant). Le dossier temporaire du serveur, jamais le dépôt ; l'adresse de la base n'y
+    figure qu'en empreinte (elle contient un mot de passe)."""
+    import hashlib
+    import os
+    import tempfile
+    if not getattr(memoire, "persistante", False) or not getattr(memoire, "url", None):
+        return None, ""
+    cle = hashlib.sha256(json.dumps([memoire.url, sorted(visibles or [])]).encode()).hexdigest()[:24]
+    dossier = os.path.join(tempfile.gettempdir(), "ia_aissa_index")
+    try:
+        os.makedirs(dossier, exist_ok=True)
+    except OSError:
+        return None, ""
+    return os.path.join(dossier, f"index_{cle}.npz"), cle
+
+
+def _sauver_en_fond(idx, chemin, cle):
+    """Enregistre l'index sans faire attendre la réponse ; une erreur d'écriture ne gêne pas la lecture."""
+    def travail():
+        try:
+            idx.sauver(chemin, cle)
+            idx.sauve_a = len(idx.meta)
+        except Exception:
+            pass
+    threading.Thread(target=travail, daemon=True).start()
 
 
 def _signature(memoire, visibles):
@@ -221,14 +303,25 @@ def index(memoire, utilisateur=None):
     with _VERROU_INDEX:                                    # deux visiteurs ne bâtissent pas l'index en même temps
         if _INDEX.get("cle") == cle and _INDEX.get("signature") == signature:
             return _INDEX["index"]
+        lecteur = memoire.textes_passages if hasattr(memoire, "textes_passages") else None
+        chemin, cle_disque = fichier_index(memoire, visibles)
         idx = _INDEX.get("index")
+        if (_INDEX.get("cle") != cle or idx is None) and chemin and lecteur is not None:
+            idx = Index.charger(chemin, cle_disque, lecteur=lecteur)   # après un redémarrage : relu en un instant
+            if idx is not None:
+                idx.sauve_a = len(idx.meta)
+                _INDEX.update(cle=cle, signature=None, index=idx)
         if _INDEX.get("cle") == cle and idx is not None and mettre_a_jour(idx, memoire, visibles):
             _INDEX.update(signature=signature)
+            if chemin and len(idx.meta) - getattr(idx, "sauve_a", 0) >= NOUVEAUX_AVANT_SAUVEGARDE:
+                _sauver_en_fond(idx, chemin, cle_disque)
             return idx
         flux = memoire.iter_passages(visibles) if hasattr(memoire, "iter_passages") else memoire.passages(visibles)
         _INDEX.update(cle=cle, signature=None, index=None)  # l'ancien index est libéré avant d'en bâtir un nouveau
-        lecteur = memoire.textes_passages if hasattr(memoire, "textes_passages") else None
-        _INDEX.update(cle=cle, signature=signature, index=Index(flux, lecteur=lecteur))
+        idx = Index(flux, lecteur=lecteur)
+        _INDEX.update(cle=cle, signature=signature, index=idx)
+        if chemin and lecteur is not None:
+            _sauver_en_fond(idx, chemin, cle_disque)
     return _INDEX["index"]
 
 
