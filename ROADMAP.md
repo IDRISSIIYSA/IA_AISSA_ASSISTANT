@@ -204,3 +204,4 @@ marocains (taux, lois) sur des sources fiables avant de les encoder, et noter le
 - [ ] Accessibilité : mesurer de la même façon (contraste) les légendes, les boutons « pilule » et l'indicateur de méta-conscience sous l'alien, et corriger ceux sous 4,5:1
 - [ ] Fiscalité : compléter cgi_2026.ARTICLES avec les intitulés vérifiés des articles les plus demandés qui manquent (relevés dans les questions « article N du CGI » restées sans intitulé), en datant chaque vérification
 - [ ] Fiscalité : même réponse exacte pour « article N du Code du travail » (intitulé, livre, lien du texte officiel, puis passages lus)
+- [ ] Bibliothèque (à faire par Aissa) : le CGI lu en ligne est la source « cgi2025 » (constaté le 10/12/2026) ; déposer le PDF officiel de l'édition 2026 (finances.gov.ma) pour que l'article cité soit celui de 2026

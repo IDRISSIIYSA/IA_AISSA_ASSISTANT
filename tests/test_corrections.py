@@ -887,12 +887,13 @@ def test_article_du_cgi_intitule_livre_lien_puis_texte_lu(tmp_path):
     mem = Memoire(f"sqlite:///{tmp_path / 'm.db'}")
     mem.garder_passages("IA AISSA", "CGI-2026-FR.pdf", [
         "Code général des impôts 2026. Article 99 bis.- Régime particulier (texte d'essai).",
-        "Code général des impôts 2026. Article 99.- Taux normal. Le taux normal de la taxe sur la valeur ajoutée est "
-        "fixé à 20 %. Sont soumis au taux réduit de 10 % avec droit à déduction les opérations suivantes."])
+        "Code général des impôts 2026. Article 99.- Taux normal. Le taux normal de la taxe634 sur la valeur ajoutée est "
+        "fixé à 20 %636. Sont soumis au taux réduit de 10 % avec droit à déduction les opérations suivantes."])
     mem.garder_passages("IA AISSA", "Règlement du club", ["Article 99 du règlement intérieur : cotisations annuelles."])
     lecture._INDEX.clear()
     r, sources = CGI.reponse_article("que dit l'article 99 du CGI ?", mem, "IA AISSA")
-    assert "> Article 99.- Taux normal. Le taux normal" in r and "99 bis" not in r and "club" not in r
+    assert "> Article 99.- Taux normal. Le taux normal de la taxe sur" in r and "fixé à 20 %." in r
+    assert "99 bis" not in r and "club" not in r and "634" not in r and "édition indiquée par la source" in r
     assert sources == ["CGI-2026-FR.pdf"] and "dépose le PDF" not in r
     reponse, etapes, confiance = penser("Que dit l'article 99 du CGI ?", mem, utilisateur="IA AISSA")
     assert reponse.startswith("**Article 99 du CGI") and confiance >= .9

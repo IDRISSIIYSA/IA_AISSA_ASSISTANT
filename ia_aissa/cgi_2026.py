@@ -74,6 +74,7 @@ MOTIFS_ARTICLE = [
     re.compile(r"\b(?:CGI|code\s+g[ée]n[ée]ral\s+des\s+imp[ôo]ts),?\s*(?:l')?art(?:icle|\.)?\s*" + _NUMERO, re.I),
 ]
 LONGUEUR_EXTRAIT = 600
+NOTE_COLLEE = re.compile(r"(?<=[^\W\d_]|%)\d{3,4}\b")   # appel de note du PDF collé au mot : « taxe634 », « 20 %636 »
 
 
 def numero_dans(texte):
@@ -104,7 +105,7 @@ def passages_de_l_article(numero, memoire, utilisateur=None, n=2):
         m = entete.search(r["texte"])
         if not m:
             continue
-        extrait = " ".join(r["texte"][m.start():].split())
+        extrait = NOTE_COLLEE.sub("", " ".join(r["texte"][m.start():].split()))
         if len(extrait) > LONGUEUR_EXTRAIT:
             fins = [f.end() for f in re.finditer(r"[.;:](?=\s)", extrait[:LONGUEUR_EXTRAIT]) if f.end() > 150]
             extrait = extrait[:fins[-1]] if fins else extrait[:LONGUEUR_EXTRAIT].rsplit(" ", 1)[0] + " …"
@@ -130,7 +131,7 @@ def reponse_article(texte, memoire=None, utilisateur=None):
                   "2026) : ouvre le PDF officiel ci-dessous."]
     lus = passages_de_l_article(numero, memoire, utilisateur)
     if lus:
-        lignes.append("D'après le CGI 2026 que j'ai lu :")
+        lignes.append("D'après le texte du CGI que j'ai lu (édition indiquée par la source) :")
         lignes += [f"> {extrait}\n>\n> — _{source}_" for source, extrait in lus]
     else:
         lignes.append("_Je n'ai pas encore lu le texte de cet article : dépose le PDF du CGI 2026 dans ma bibliothèque "
