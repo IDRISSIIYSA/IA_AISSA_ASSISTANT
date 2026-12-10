@@ -347,7 +347,9 @@ marges) · 🏦 Banque (crédit, capacité d'emprunt, épargne) · 💰 Finance 
 🏠 Immobilier (rentabilité locative) · ☀️ Énergie (photovoltaïque) · 📈 Statistiques (TCAM et projection).
 Bulletin de paie complet : prime d'ancienneté (art. 350), charges de famille (art. 74), toutes les charges patronales
 (CNSS, allocations familiales 6,40 %, AMO 4,11 %, formation professionnelle 1,60 %), contrôle du SMIG 2026.
-IS : secteur et date de début d'activité (exonération de cotisation minimale 36 mois). Chaque rapport propose des
+IS : secteur et date de début d'activité (exonération de cotisation minimale 36 mois), exercices 2022 à 2026 ; pour
+2022, le résultat courant hors amortissement de l'exercice et du précédent fixe la cotisation minimale (0,40 %, 0,50 %
+ou 0,60 %). Chaque rapport propose des
 **pistes d'optimisation** chiffrées (💡).
 Chaque résultat est **justifié** (méthode et calcul pas à pas), **référencé** (loi, article, année de référence et
 taux de cette année, sources et date de vérification), avec les régimes particuliers non couverts, et

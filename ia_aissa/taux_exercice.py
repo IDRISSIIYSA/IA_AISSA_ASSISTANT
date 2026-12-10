@@ -61,6 +61,22 @@ def taux_cm(exercice, cas="normal", rcha_positif=None, rcha_negatif_2_exercices=
     return regime["normal"]
 
 
+def cas_rcha(exercice, rcha=None, rcha_precedent=None):
+    """({rcha_positif, rcha_negatif_2_exercices}, explication) : le cas de cotisation minimale selon le résultat courant
+    hors amortissement (RCHA) de l'exercice et de l'exercice précédent. Il ne compte qu'en 2020-2022 (0,40 % si positif
+    en 2022 ; 0,60 % s'il est négatif deux exercices de suite) ; depuis 2023, le taux ne dépend plus de ce résultat."""
+    regime = CM_PAR_EXERCICE.get(exercice)
+    if regime is None or not (regime["rcha_positif"] or regime["rcha_negatif_2_exercices"]) or rcha is None:
+        return {}, ""
+    if rcha < 0 and rcha_precedent is not None and rcha_precedent < 0 and regime["rcha_negatif_2_exercices"]:
+        return ({"rcha_negatif_2_exercices": True},
+                f"résultat courant hors amortissement négatif deux exercices de suite → "
+                f"{pct(regime['rcha_negatif_2_exercices'])}")
+    if rcha > 0 and regime["rcha_positif"]:
+        return {"rcha_positif": True}, f"résultat courant hors amortissement positif → {pct(regime['rcha_positif'])}"
+    return {}, f"taux normal de l'exercice → {pct(regime['normal'])}"
+
+
 def cotisation_minimale(base, exercice, impot="IS", **cas):
     """{taux, montant, minimum, regle} : le plus élevé du taux × base (produits HT) et du minimum légal."""
     taux = taux_cm(exercice, **cas)
@@ -135,7 +151,7 @@ def taux_is(benefice, exercice, categorie="droit commun"):
     else:
         taux, regle = _PETIT[exercice], "bénéfice ≤ 300 000 DH"
     if exercice == 2022:
-        regle += " (2022 : ancien barème, présenté ici en taux unique)"
+        regle += " (2022 : taux proportionnels de la LF 2022, note circulaire n° 732 — fin du barème progressif)"
     return {"taux": taux, "is": round(b * taux, 2), "regle": regle, "source": SOURCE_IS}
 
 

@@ -1428,6 +1428,19 @@ def test_cotisation_minimale_exercice_par_exercice_2020_a_2026(tmp_path, monkeyp
     assert not at.exception and "10 000 DH" in texte().replace(" ", " ")         # 0,25 % × 4 MDH
     at.checkbox(key="is_base").check().run()
     assert not at.exception and "6 000 DH" in texte().replace(" ", " ")          # 0,15 % × 4 MDH
+    # Exercice 2022 : le résultat courant hors amortissement (RCHA) de l'exercice et du précédent fixe le taux
+    at.checkbox(key="is_base").uncheck().run()
+    assert not any(n.key == "is_rcha" for n in at.number_input)                  # 2026 : sans effet, pas demandé
+    at.selectbox(key="is_ex").select(2022).run()
+    assert not at.exception and "24 000 DH" in texte().replace(" ", " ")         # négatif deux fois : 0,6 % × 4 MDH
+    assert "négatif deux exercices de suite → 0,6 %" in texte()
+    at.number_input(key="is_rcha").set_value(200_000.0).run()
+    assert not at.exception and "16 000 DH" in texte().replace(" ", " ")         # positif : 0,4 % × 4 MDH
+    at.number_input(key="is_rcha").set_value(-10_000.0).run()
+    at.number_input(key="is_rcha_prec").set_value(30_000.0).run()
+    assert not at.exception and "20 000 DH" in texte().replace(" ", " ")         # négatif une fois : 0,5 %
+    from ia_aissa import taux_exercice as TE
+    assert TE.cas_rcha(2023, -1, -1) == ({}, "") and TE.cas_rcha(2021, 5, 5)[1].endswith("0,5 %")
 
 
 def test_accueil_sans_pandas_et_temps_d_import_mesures(tmp_path):

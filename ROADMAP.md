@@ -131,7 +131,7 @@ marocains (taux, lois) sur des sources fiables avant de les encoder, et noter le
 - [x] Mobile : vérifier en mode sombre la couleur de l'invite courte et du texte saisi (contraste ≥ 4,5:1)
 - [x] Fiscalité : répondre dans le chat à « que dit l'article 99 du CGI ? » avec l'intitulé, le livre et le lien du PDF officiel (module cgi_2026), puis les passages lus du CGI 2026 si l'administrateur dépose le PDF dans la bibliothèque
 - [x] Fiscalité : « Quels sont les taux de TVA en 2026 ? » reçoit en ligne (21/11/2026) un passage sans rapport du CGI 2026 lu (remboursement de TVA) au lieu des barèmes datés (20 % et 10 %, art. 99) : faire passer la réponse exacte du barème avant la lecture
-- [ ] Simulation IS : demander le résultat courant hors amortissement (et celui de l'exercice précédent) pour appliquer 0,40 % ou 0,60 % aux exercices 2020-2022, et ouvrir le choix de l'exercice à 2020-2022
+- [x] Simulation IS : demander le résultat courant hors amortissement (et celui de l'exercice précédent) pour appliquer 0,40 % ou 0,60 %, et ouvrir le choix de l'exercice à 2022 (taux proportionnels de la LF 2022, note circulaire n° 732)
 - [ ] Obligations : dans la simulation « Mes impôts et déclarations », une colonne « ✅ Payée » cochable dans le calendrier, synchronisée avec le chat
 - [ ] Obligations : retenue de 5 % sur loyers et honoraires versés à des sociétés par les grandes entreprises (CA ≥ 500 MDH dès le 01/07/2026, 350 MDH en 2027, 200 MDH en 2028 ; CGI, art. 157 et 247-XXXXVI) selon le chiffre d'affaires du profil
 - [ ] Performance : mesurer le démarrage à froid réel sur Streamlit Cloud avant et après le passage paresseux de pandas (chrono.demarrage_a_froid, page d'administration), et pré-charger edge-tts dans un fil au démarrage pour que la première voix d'accueil ne l'attende pas
@@ -206,3 +206,4 @@ marocains (taux, lois) sur des sources fiables avant de les encoder, et noter le
 - [ ] Fiscalité : même réponse exacte pour « article N du Code du travail » (intitulé, livre, lien du texte officiel, puis passages lus)
 - [ ] Bibliothèque (à faire par Aissa) : le CGI lu en ligne est la source « cgi2025 » (constaté le 10/12/2026) ; déposer le PDF officiel de l'édition 2026 (finances.gov.ma) pour que l'article cité soit celui de 2026
 - [ ] Fiscalité : « taux de l'IS en 2024 » (période transitoire 2023-2025) — répondre par le tableau des taux par tranche de bénéfice de l'exercice (taux_exercice) au lieu de laisser la question au moteur
+- [ ] Simulation IS : ouvrir aussi 2020 et 2021 après avoir vérifié dans le texte officiel (CGI de l'année, LF 2020 et 2021) le barème progressif par tranches de l'époque et ses taux particuliers (activité industrielle, établissements de crédit) — calcul tranche par tranche, pas en taux unique
