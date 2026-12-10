@@ -900,6 +900,36 @@ def test_article_du_cgi_intitule_livre_lien_puis_texte_lu(tmp_path):
     lecture._INDEX.clear()
 
 
+def test_taux_de_l_annee_bareme_date_avant_la_lecture(tmp_path):
+    """« Quels sont les taux de TVA en 2026 ? » recevait en ligne (21/11/2026) un passage du CGI sur le remboursement de
+    TVA : le barème vérifié de l'année (20 % et 10 %, art. 99) passe désormais avant la lecture et tout moteur."""
+    from ia_aissa import lecture
+    from ia_aissa.baremes import reponse_taux
+    from ia_aissa.espace import intention
+    from ia_aissa.pensee import penser
+    r, sources = reponse_taux("Quels sont les taux de TVA en 2026 ?")
+    assert r.startswith("Taux de TVA au Maroc en 2026 : **20 %** (taux normal) et **10 %** (taux réduit).")
+    assert "CGI, art. 99" in r and "vérifié le" in r and sources
+    assert "**14 %**, **10 %**, **7 %**" in reponse_taux("taux de TVA 2022")[0]
+    assert "pas de barème vérifié de la TVA pour 2019" in reponse_taux("taux de TVA en 2019")[0]
+    ir = reponse_taux("barème IR 2026")[0]
+    assert "jusqu'à 40 000 DH : **0 %**" in ir and "au-delà de 180 000 DH : **37 %**" in ir
+    assert "0,25 % des produits, au moins 3 000 DH (CGI, art. 144)" in reponse_taux("taux IS 2026")[0]
+    for q in ("TVA électricité 2025", "taux de TVA sur 1000 dh", "taux de l'impôt sur les sociétés en 2024",
+              "quel taux pour un crédit", "quel est le taux de tva sur l'energie electrique en 2026 ?",
+              "taux de TVA des hôtels"):
+        assert reponse_taux(q) is None, q                    # produit, calcul, période transitoire : ailleurs
+    assert intention("Quels sont les taux de TVA en 2026 ?") == "taux_bareme" and intention("this is it") is None
+    mem = Memoire(f"sqlite:///{tmp_path / 'm.db'}")
+    mem.garder_passages("IA AISSA", "cgi2025", [
+        "Article 103.- Remboursement. Le remboursement de la taxe sur la valeur ajoutée est limité aux taux et aux "
+        "opérations d'exportation ; les taux de TVA appliqués en 2026 ouvrent droit au remboursement."])
+    lecture._INDEX.clear()
+    reponse, etapes, confiance = penser("Quels sont les taux de TVA en 2026 ?", mem, utilisateur="IA AISSA")
+    assert reponse.startswith("Taux de TVA au Maroc en 2026") and "Remboursement" not in reponse and confiance >= .9
+    lecture._INDEX.clear()
+
+
 def test_courbe_de_la_memoire_du_serveur_heure_par_heure(tmp_path):
     """Un point par heure (base lue au plus une fois par heure), 14 jours gardés ; l'alerte ne regarde que le processus
     actuel (depuis le dernier redémarrage) et prévient quand la pente mène à 85 % de la mémoire en moins de 48 h."""

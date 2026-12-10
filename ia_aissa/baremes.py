@@ -99,3 +99,86 @@ def ir_annee(revenu_net_imposable, annee, memoire=None):
     ir = max(0.0, r * taux - deduction)
     return {"annee": annee, "revenu": r, "taux_marginal": taux, "somme_a_deduire": deduction, "ir_annuel": round(ir, 2),
             "ir_mensuel": round(ir / 12, 2), "taux_moyen": round(ir / r, 4) if r else 0.0, "periode": p}
+
+
+import re as _re
+
+QUESTION_TAUX = _re.compile(r"\b(taux|barèmes?|baremes?|tranches?)\b.{0,40}?\b(tva|is|ir|impôt sur (?:les sociétés|le "
+                            r"revenu))\b|\b(tva|is|ir)\b.{0,25}?\b(taux|barèmes?|baremes?|tranches?)\b", _re.I)
+NOMS = {"tva": "TVA", "is": "IS", "ir": "IR"}
+DE_L = {"tva": "de la TVA", "is": "de l'IS", "ir": "de l'IR"}
+
+
+GENERIQUES = set("""quels quel quelle quelles sont est les le la des de du en au aux pour maroc marocain marocaine taux
+tva is ir impot impots sur societes revenu bareme baremes tranche tranches actuel actuels actuelle actuelles annee cette
+cet donne moi stp svp applicable applicables applique appliques vigueur normal normaux reduit reduits dis quoi c'est
+c'est-a-dire liste rappelle rappel peux tu me nous connaitre savoir je veux voudrais aujourd'hui maintenant""".split())
+
+
+def _generique(texte):
+    """Vrai si la question ne vise que l'impôt et l'année (pas un produit, un secteur ou une opération précise)."""
+    import unicodedata
+    plat = unicodedata.normalize("NFKD", texte.lower()).encode("ascii", "ignore").decode()
+    mots = _re.findall(r"[a-z']+", plat.replace("’", "'"))
+    mots = [m.split("'")[-1] if "'" in m and m not in GENERIQUES else m for m in mots]   # « l'energie » → « energie »
+    return all(m in GENERIQUES or len(m) <= 2 for m in mots)
+
+
+def _pourcent(t):
+    return f"{t * 100:.2f}".rstrip("0").rstrip(".").replace(".", ",") + " %"
+
+
+def reponse_taux(texte, memoire=None, annee=None):
+    """Réponse exacte et datée à « quels sont les taux de TVA en 2026 ? » (TVA, IS, IR), tirée des barèmes vérifiés,
+    à donner avant toute lecture ou moteur. None si ce n'est pas une question de barème (montant à calculer, produit
+    précis : géré ailleurs). Année non vérifiée : dit honnêtement quelles années le sont."""
+    t = (texte or "").lower()
+    m = QUESTION_TAUX.search(t)
+    if not m:
+        return None
+    sans_annee = _re.sub(r"\b(19|20)\d{2}\b", " ", t)
+    if _re.search(r"\d{3,}|\bdh\b|dirham|calcul|combien", sans_annee):
+        return None                                      # un montant : c'est un calcul
+    from .taux_exercice import produit_dans
+    if produit_dans(t) or not _generique(sans_annee):
+        return None                                      # « TVA sur l'énergie électrique » : produit précis, ailleurs
+    nom = (m.group(2) or m.group(3)).lower()
+    impot = nom if nom in NOMS else "is" if "sociétés" in nom else "ir"
+    annees = [int(a) for a in _re.findall(r"\b((?:19|20)\d{2})\b", t)]
+    if annee is None:
+        from .chrono import heure_du_maroc
+        annee = annees[0] if annees else heure_du_maroc().year
+    p = periode(impot, annee, memoire)
+    if p is None:
+        return (f"Je n'ai pas de barème vérifié {DE_L[impot]} pour {annee} : je ne l'invente pas. Années vérifiées "
+                f": {', '.join(map(str, annees_couvertes(impot, memoire)))}.", [])
+    if impot == "tva":
+        reduits = [r for r in p["taux"]["réduits"] if isinstance(r, float)]
+        corps = (f"Taux de TVA au Maroc en {annee} : **{_pourcent(p['taux']['normal'])}** (taux normal)"
+                 + (" et " + ", ".join(f"**{_pourcent(r)}**" for r in reduits) + " (taux réduit" +
+                    ("s" if len(reduits) > 1 else "") + ")" if reduits else "") + ".")
+        if p.get("remarque"):
+            corps += f" {p['remarque']}"
+        corps += ("\n\nPour un produit précis (électricité, transport, sucre…), demande-moi par exemple « TVA électricité "
+                  f"{annee} » : je donne son taux de l'année.")
+    elif impot == "is":
+        if not all(isinstance(v, float) for v in p["taux"].values()):
+            return None                                  # période transitoire : taux par exercice et bénéfice, ailleurs
+        corps = f"Taux de l'IS au Maroc en {annee} : " + " ; ".join(
+            f"{k} : **{_pourcent(v)}**" for k, v in p["taux"].items()) + "."
+        cm = p.get("cotisation_minimale")
+        if cm:
+            loi = _re.sub(r"\s*;\s*historique\s*:[^)]*", "", cm["loi"])
+            minimum = f"{cm['minimum']:,}".replace(",", " ")
+            corps += f" Cotisation minimale : {_pourcent(cm['taux'])} des produits, au moins {minimum} DH ({loi})."
+    else:
+        lignes, bas = [], 0
+        for plafond, taux, deduction in p["bareme"]:
+            tranche = (f"au-delà de {bas:,.0f} DH" if plafond == float("inf") else
+                       f"jusqu'à {plafond:,.0f} DH" if bas == 0 else f"de {bas:,.0f} à {plafond:,.0f} DH")
+            lignes.append(f"- {tranche} : **{_pourcent(taux)}** (somme à déduire {deduction:,.0f} DH)".replace(",", " "))
+            bas = plafond
+        corps = f"Barème annuel de l'IR au Maroc en {annee} (revenu net imposable) :\n\n" + "\n".join(lignes)
+    sources = [p["loi"], *p.get("sources", [])]
+    corps += f"\n\n_Base légale : {p['loi']}. Sources : {', '.join(p.get('sources', []))} (vérifié le {VERIFIE_LE})._"
+    return corps, sources

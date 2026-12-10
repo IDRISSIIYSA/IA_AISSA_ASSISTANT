@@ -479,6 +479,13 @@ def penser(texte, memoire=None, conclusion=None, precedente=None, utilisateur=No
         return reponse, ["Tu cites un article du CGI : intitulé et livre vérifiés dans l'édition 2026."] + \
             [f"Source : {s}" for s in sources], 0.95
 
+    from .baremes import reponse_taux
+    bareme = reponse_taux(texte, memoire)
+    if bareme:                                         # « taux de TVA en 2026 » : barème daté avant toute lecture
+        reponse, sources = bareme
+        return reponse, ["Tu demandes les taux d'un impôt : je donne le barème vérifié de l'année."] + \
+            [f"Source : {s}" for s in sources], 0.95
+
     from .orientation_simulations import reponse_orientation
     orientation = reponse_orientation(texte)
     if orientation:                                    # une situation que je sais simuler : la bonne simulation

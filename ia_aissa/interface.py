@@ -1056,6 +1056,11 @@ def traiter(r, utilisateur, texte, fichiers):
         exacte = reponse_article(texte, mem, utilisateur)
         if exacte:                      # intitulé et lien vérifiés avant tout moteur, puis le texte lu
             return exacte[0], [], [{"outil": "pensee_propre", "entree": "article du CGI 2026"}], "comptable", "normal"
+    if voulu == "taux_bareme":
+        from .baremes import reponse_taux
+        bareme = reponse_taux(texte, mem)
+        if bareme:                      # barème daté et sourcé avant la lecture et avant tout moteur
+            return bareme[0], [], [{"outil": "pensee_propre", "entree": "barème vérifié"}], "comptable", "normal"
     if voulu == "echeances" and not re.search(r"\d", texte):   # avec un montant, c'est un calcul : pensée propre
         from .obligations import reponse_rappel
         reponse, elements = reponse_rappel(mem, utilisateur)
