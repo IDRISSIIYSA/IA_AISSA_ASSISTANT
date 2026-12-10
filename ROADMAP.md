@@ -128,7 +128,7 @@ marocains (taux, lois) sur des sources fiables avant de les encoder, et noter le
 - [x] Mémoire du serveur : garder chaque jour (réglage) le nombre de passages et la mémoire de l'index, et tracer leur courbe dans l'administration pour prévoir la date où le seuil de 60 000 sera atteint — fait le 09/12/2026 : sauvegarde.noter_bibliotheque (un point par jour à la première visite, réglage « bibliotheque:jours », 365 jours), prevision_seuil (droite sur 30 jours, au moins 3 jours) ; courbes et date prévue dans 🩺 Santé du serveur
 - [x] Lecture : garder l'index sur disque (fichier numpy compressé) pour éviter sa reconstruction après chaque redémarrage du serveur (environ 5 s pour 40 000 passages, plus la lecture de la base)
 - [x] Alien : couper la bulle à la fin d'une phrase (et non à 400 caractères au milieu d'un mot) et proposer « lire la suite » quand la réponse est longue
-- [ ] Mobile : vérifier en mode sombre la couleur de l'invite courte et du texte saisi (contraste ≥ 4,5:1)
+- [x] Mobile : vérifier en mode sombre la couleur de l'invite courte et du texte saisi (contraste ≥ 4,5:1)
 - [ ] Fiscalité : répondre dans le chat à « que dit l'article 99 du CGI ? » avec l'intitulé, le livre et le lien du PDF officiel (module cgi_2026), puis les passages lus du CGI 2026 si l'administrateur dépose le PDF dans la bibliothèque
 - [ ] Fiscalité : « Quels sont les taux de TVA en 2026 ? » reçoit en ligne (21/11/2026) un passage sans rapport du CGI 2026 lu (remboursement de TVA) au lieu des barèmes datés (20 % et 10 %, art. 99) : faire passer la réponse exacte du barème avant la lecture
 - [ ] Simulation IS : demander le résultat courant hors amortissement (et celui de l'exercice précédent) pour appliquer 0,40 % ou 0,60 % aux exercices 2020-2022, et ouvrir le choix de l'exercice à 2020-2022
@@ -201,3 +201,4 @@ marocains (taux, lois) sur des sources fiables avant de les encoder, et noter le
 - [ ] Lecture : afficher dans l'administration (Santé) si l'index du serveur a été relu depuis le disque ou rebâti au dernier démarrage, avec la durée et la taille du fichier
 - [ ] Lecture : effacer les fichiers d'index du dossier temporaire qui ne correspondent plus à la base ni aux visibilités utilisées depuis 7 jours
 - [ ] Alien : lire à voix haute la même partie que la bulle (extrait_bulle) et proposer « 🔊 Écouter la suite » sous « 📖 Lire la suite »
+- [ ] Accessibilité : mesurer de la même façon (contraste) les légendes, les boutons « pilule » et l'indicateur de méta-conscience sous l'alien, et corriger ceux sous 4,5:1

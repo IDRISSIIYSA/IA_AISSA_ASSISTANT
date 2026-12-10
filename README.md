@@ -389,7 +389,8 @@ Une phrase vraiment française ou anglaise est prononcée par la voix fr-FR ou e
 (un mot emprunté, comme « la facture » dans une phrase darija, ne change pas la voix).
 
 Sur téléphone : vérifié en 360 px (petits Android) et en paysage, où l'alien entier est réduit au-dessus de la barre de
-saisie ; dès 6 messages, un bouton ⬆️👽 ramène à l'alien.
+saisie ; dès 6 messages, un bouton ⬆️👽 ramène à l'alien. Texte saisi et invites (« Écris ou parle… ») ont un contraste
+d'au moins 4,5:1, aussi quand le téléphone est en mode sombre (le thème clair est imposé).
 
 Coefficients du profit foncier (`ia_aissa/coefficients_fonciers.py`, CGI art. 65-II) : tableau 2026 vérifié sur le
 Bulletin officiel n° 7488 (arrêté n° 230-26) ; chaque

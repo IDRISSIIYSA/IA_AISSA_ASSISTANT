@@ -1378,6 +1378,21 @@ def test_bulle_coupee_a_la_fin_d_une_phrase_et_suite_proposee():
     assert debut.endswith("**.") and debut.count("**") % 2 == 0                 # le gras n'est pas coupé en deux
 
 
+def test_barre_de_saisie_lisible_contraste_au_moins_4_5():
+    """Texte saisi, invite longue et invite courte du téléphone : contraste ≥ 4,5:1 sur le champ blanc et sur le fond
+    de la page. Le thème clair est imposé (.streamlit/config.toml) et le champ garde ses couleurs (!important) : le
+    mode sombre du téléphone ne les change pas (vérifié dans Chromium, 390 px, le 10/12/2026)."""
+    import re as _re
+    from ia_aissa.interface import STYLE, contraste
+    assert round(contraste("#94a3b8", "#ffffff"), 2) == 2.56 and round(contraste("#000000", "#ffffff")) == 21
+    texte = _re.search(r'stChatInputTextArea"\] \{ color: (#[0-9a-f]{6})', STYLE).group(1)
+    invite = _re.search(r'::placeholder \{ color: (#[0-9a-f]{6})', STYLE).group(1)
+    courte = _re.search(r'content: "Écris ou parle…";[^}]*?color: (#[0-9a-f]{6})', STYLE).group(1)
+    for couleur in (texte, invite, courte):
+        assert min(contraste(couleur, "#ffffff"), contraste(couleur, "#f7f9ff")) >= 4.5, couleur
+    assert 'base = "light"' in (RACINE / ".streamlit" / "config.toml").read_text()
+
+
 def test_cotisation_minimale_exercice_par_exercice_2020_a_2026(tmp_path, monkeypatch):
     """CGI art. 144-I-D : LF 2020 (0,50 % / 0,60 %), LF 2022 (0,40 % si RCHA positif), LF 2023 (0,25 %, 0,15 %, 4 %),
     inchangé jusqu'en 2026 (CGI 2026 lu le 21/11/2026) ; chat et simulation IS prennent le taux de l'exercice."""

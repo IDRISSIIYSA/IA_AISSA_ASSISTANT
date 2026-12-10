@@ -42,6 +42,16 @@ from .visage import SALUTATIONS
 from .autodidacte import apprendre_de_soi
 from .voix import atelier_prononciation, atelier_suivi, noter_prononciation, suivi_prononciation
 
+def contraste(couleur, fond):
+    """Rapport de contraste WCAG 2 entre deux couleurs « #rrggbb » (de 1:1 à 21:1 ; 4,5:1 au moins pour un texte)."""
+    def luminance(c):
+        canaux = [int(c.lstrip("#")[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+        r, v, b = [x / 12.92 if x <= .03928 else ((x + .055) / 1.055) ** 2.4 for x in canaux]
+        return .2126 * r + .7152 * v + .0722 * b
+    clair, sombre = sorted((luminance(couleur), luminance(fond)), reverse=True)
+    return (clair + .05) / (sombre + .05)
+
+
 STYLE = """<style>
   @import url('https://fonts.googleapis.com/css2?family=Exo+2:wght@400;500;600&family=Orbitron:wght@500;700&display=swap');
   .block-container { padding-top: 1rem; max-width: 860px; }
@@ -95,7 +105,7 @@ STYLE = """<style>
   [data-testid="stChatInput"]:focus-within {
     box-shadow: 0 0 0 4px rgba(99,102,241,.16), 0 14px 36px rgba(79,70,229,.24) !important; transform: translateY(-1px); }
   [data-testid="stChatInputTextArea"] { color: #0f172a !important; font-size: 16.5px !important; caret-color: #6366f1; }
-  [data-testid="stChatInputTextArea"]::placeholder { color: #94a3b8 !important; }
+  [data-testid="stChatInputTextArea"]::placeholder { color: #5b6b82 !important; }
   [data-testid="stChatInputMicButton"], [data-testid="stChatInputSubmitButton"],
   [data-testid="stChatInputApproveButton"], [data-testid="stChatInputCancelButton"],
   [data-testid="stChatInputFileUploadButton"] button {
@@ -198,7 +208,7 @@ STYLE = """<style>
     div:has(> [data-testid="stChatInputTextArea"]) { position: relative; }
     div:has(> [data-testid="stChatInputTextArea"]:placeholder-shown)::before {
       content: "Écris ou parle…"; position: absolute; left: 0; top: 50%; transform: translateY(-50%);
-      color: rgb(148, 163, 184); font-size: 14px; white-space: nowrap; pointer-events: none; z-index: 1; } }
+      color: #5b6b82; font-size: 14px; white-space: nowrap; pointer-events: none; z-index: 1; } }
   @media (orientation: landscape) and (max-height: 500px) {
     /* l'alien entier, réduit, au-dessus de la barre de saisie (au lieu d'un alien coupé par la barre) */
     [data-testid="stIFrame"] { height: 640px !important; transform: scale(.33); transform-origin: top center; }
