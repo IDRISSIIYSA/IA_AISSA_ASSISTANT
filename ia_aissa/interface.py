@@ -1051,6 +1051,11 @@ def traiter(r, utilisateur, texte, fichiers):
         from .obligations import annuler_dernier_paiement
         st.session_state.pop("rappel_echeance", None)
         return annuler_dernier_paiement(mem, utilisateur), [], [], "comptable", "normal"
+    if voulu == "article_cgi" and not re.search(r"\d{3,}\s*(dh|dirhams?|mad)\b", texte, re.I):   # sinon un calcul
+        from .cgi_2026 import reponse_article
+        exacte = reponse_article(texte, mem, utilisateur)
+        if exacte:                      # intitulé et lien vérifiés avant tout moteur, puis le texte lu
+            return exacte[0], [], [{"outil": "pensee_propre", "entree": "article du CGI 2026"}], "comptable", "normal"
     if voulu == "echeances" and not re.search(r"\d", texte):   # avec un montant, c'est un calcul : pensée propre
         from .obligations import reponse_rappel
         reponse, elements = reponse_rappel(mem, utilisateur)

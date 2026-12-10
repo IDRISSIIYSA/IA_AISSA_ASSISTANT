@@ -107,6 +107,8 @@ INTENTIONS = {
                                    r"je n'ai pas (encore )?(payé|réglé) (la|le|l')", re.I),
     "paiement_fait": re.compile(r"\b(j'?ai|jai|on a|c'est|déjà|deja) (bien |déjà |deja )?(payé|réglé|versé|"
                                 r"déclaré)\b|\b(khallest|khlest|khellest|khallast|khlast|sallit|salit)\b", re.I),
+    "article_cgi": re.compile(r"\bart(?:icle|\.)?\s*\d{1,3}(?:\s+(?:bis|ter))?\b[^?\n]{0,30}?\b(?:CGI|code\s+g[ée]n[ée]ral"
+                             r"\s+des\s+imp[ôo]ts)\b|\bCGI,?\s*(?:l')?art(?:icle|\.)?\s*\d", re.I),
     "echeances": re.compile(r"((qu'est[- ]ce que|que|quoi) (je dois|dois[- ]je) (payer|déclarer|verser)|"
                             r"(mes|prochaines?|les) (échéances?|obligations? (fiscales?|du mois))|"
                             r"(payer|déclarer) ce mois|ce que je dois (payer|déclarer)|"

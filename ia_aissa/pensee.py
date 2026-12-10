@@ -472,6 +472,13 @@ def penser(texte, memoire=None, conclusion=None, precedente=None, utilisateur=No
         reponse, etapes = calcul
         return reponse, ["Je repère des chiffres et un calcul que je sais faire."] + etapes, 0.9
 
+    from .cgi_2026 import reponse_article
+    exacte = reponse_article(texte, memoire, utilisateur)
+    if exacte:                                         # « que dit l'article 99 du CGI ? » : intitulé vérifié, texte lu
+        reponse, sources = exacte
+        return reponse, ["Tu cites un article du CGI : intitulé et livre vérifiés dans l'édition 2026."] + \
+            [f"Source : {s}" for s in sources], 0.95
+
     from .orientation_simulations import reponse_orientation
     orientation = reponse_orientation(texte)
     if orientation:                                    # une situation que je sais simuler : la bonne simulation

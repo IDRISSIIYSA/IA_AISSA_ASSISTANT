@@ -867,6 +867,38 @@ def test_articles_du_cgi_cites_existent_dans_l_edition_2026():
     assert "ne leur prévoit plus de taux réduit" in str(FICHES)
 
 
+def test_article_du_cgi_intitule_livre_lien_puis_texte_lu(tmp_path):
+    """« Que dit l'article 99 du CGI ? » : intitulé, livre et lien du PDF officiel (vérifiés le 21/11/2026) avant tout
+    moteur, puis l'article lui-même s'il est dans la bibliothèque ; rien d'inventé pour un article non vérifié."""
+    from ia_aissa import cgi_2026 as CGI
+    from ia_aissa import lecture
+    from ia_aissa.espace import intention
+    from ia_aissa.pensee import penser
+    for q, n in [("que dit l'article 99 du CGI ?", "99"), ("CGI, art. 42 bis", "42 bis"), ("art 144 CGI", "144"),
+                 ("article 157-I du code général des impôts", "157"), ("l'article 5 du code du travail", None)]:
+        assert CGI.numero_dans(q) == n and (intention(q) == "article_cgi") == (n is not None), q
+    r, sources = CGI.reponse_article("que dit l'article 99 du CGI ?")
+    assert "Article 99 du CGI (édition 2026, livre premier) : Taux de la TVA" in r and CGI.ADRESSE in r
+    assert "21/11/2026" in r and "dépose le PDF" in r and sources == [CGI.SOURCE]
+    assert "abrogé" in CGI.reponse_article("que dit l'article 98 du CGI ?")[0]
+    inconnu = CGI.reponse_article("que dit l'article 300 du CGI ?")[0]
+    assert "pas encore vérifié" in inconnu and "livre" not in inconnu.split("PDF officiel")[0].replace("ni sa place", "")
+    assert CGI.reponse_article("quel temps fait-il ?") is None
+    mem = Memoire(f"sqlite:///{tmp_path / 'm.db'}")
+    mem.garder_passages("IA AISSA", "CGI-2026-FR.pdf", [
+        "Code général des impôts 2026. Article 99 bis.- Régime particulier (texte d'essai).",
+        "Code général des impôts 2026. Article 99.- Taux normal. Le taux normal de la taxe sur la valeur ajoutée est "
+        "fixé à 20 %. Sont soumis au taux réduit de 10 % avec droit à déduction les opérations suivantes."])
+    mem.garder_passages("IA AISSA", "Règlement du club", ["Article 99 du règlement intérieur : cotisations annuelles."])
+    lecture._INDEX.clear()
+    r, sources = CGI.reponse_article("que dit l'article 99 du CGI ?", mem, "IA AISSA")
+    assert "> Article 99.- Taux normal. Le taux normal" in r and "99 bis" not in r and "club" not in r
+    assert sources == ["CGI-2026-FR.pdf"] and "dépose le PDF" not in r
+    reponse, etapes, confiance = penser("Que dit l'article 99 du CGI ?", mem, utilisateur="IA AISSA")
+    assert reponse.startswith("**Article 99 du CGI") and confiance >= .9
+    lecture._INDEX.clear()
+
+
 def test_courbe_de_la_memoire_du_serveur_heure_par_heure(tmp_path):
     """Un point par heure (base lue au plus une fois par heure), 14 jours gardés ; l'alerte ne regarde que le processus
     actuel (depuis le dernier redémarrage) et prévient quand la pente mène à 85 % de la mémoire en moins de 48 h."""

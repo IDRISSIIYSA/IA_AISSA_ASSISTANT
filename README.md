@@ -405,7 +405,8 @@ Cotisation minimale (CGI, art. 144-I-D) exercice par exercice de 2020 à 2026 (L
 
 Articles du CGI (`ia_aissa/cgi_2026.py`) : intitulé et livre de chaque article cité, vérifiés le 21/11/2026 dans le PDF
 officiel de l'édition 2026 (numérotation inchangée ; l'article 98 est abrogé). Un test refuse toute citation d'un
-article absent ou abrogé.
+article absent ou abrogé. Dans le chat, « que dit l'article 99 du CGI ? » reçoit d'abord l'intitulé, le livre et le
+lien du PDF officiel, puis le début de l'article lu mot pour mot si le PDF du CGI 2026 est dans la bibliothèque.
 
 Rappel des échéances : dans « Mes impôts et déclarations (calendrier) », le bouton « 💾 Retenir mon profil » garde votre
 statut et vos chiffres ; demandez ensuite dans le chat « qu'est-ce que je dois payer ce mois-ci ? » (ou « chno khassni

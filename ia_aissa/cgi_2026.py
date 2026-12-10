@@ -11,6 +11,9 @@ l'article 42 (l'auto-entrepreneur relève des articles 42 bis et 42 ter, pas de 
 Un test vérifie que chaque article cité dans le code d'IA AISSA figure ici et n'est pas abrogé.
 """
 
+import re
+
+ADRESSE = "https://www.finances.gov.ma/Publication/dgi/2025/CGI-2026-FR.pdf"
 SOURCE = "Code général des impôts, édition 2026 (DGI), finances.gov.ma/Publication/dgi/2025/CGI-2026-FR.pdf"
 VERIFIE_LE = "21/11/2026"
 LIVRES = [
@@ -62,3 +65,75 @@ def article(numero):
     if titre is None:
         return None
     return f"Article {numero} du CGI (édition 2026, {livre_de(numero).lower()}) : {titre}."
+
+
+_NUMERO = r"(\d{1,3}(?:\s+(?:bis|ter))?)\b"
+MOTIFS_ARTICLE = [
+    re.compile(r"\bart(?:icle|\.)?\s*" + _NUMERO + r"(?:[-\s][IVXLC]+\b)?[^?\n]{0,20}?\b(?:du\s+|de\s+la\s+)?(?:CGI|code"
+               r"\s+g[ée]n[ée]ral\s+des\s+imp[ôo]ts)\b", re.I),
+    re.compile(r"\b(?:CGI|code\s+g[ée]n[ée]ral\s+des\s+imp[ôo]ts),?\s*(?:l')?art(?:icle|\.)?\s*" + _NUMERO, re.I),
+]
+LONGUEUR_EXTRAIT = 600
+
+
+def numero_dans(texte):
+    """« que dit l'article 99 du CGI ? » → « 99 » ; « CGI, art. 42 bis » → « 42 bis » ; sinon None."""
+    for motif in MOTIFS_ARTICLE:
+        m = motif.search(texte or "")
+        if m:
+            return " ".join(m.group(1).lower().split())
+    return None
+
+
+def passages_de_l_article(numero, memoire, utilisateur=None, n=2):
+    """Les passages lus du CGI (PDF déposé dans la bibliothèque) qui commencent l'article demandé : [(source, extrait)].
+    L'extrait part de « Article 99 » et s'arrête à une fin de phrase, vers 600 caractères."""
+    if memoire is None:
+        return []
+    from .lecture import index
+    suivant = "" if " " in numero else r"(?!\s*(?:bis|ter)\b)"
+    entete = re.compile(r"\bArt(?:icle|\.)\s*" + r"\s+".join(numero.split()) + r"\b" + suivant, re.I)
+    try:
+        resultats = index(memoire, utilisateur).chercher(f"article {numero} {ARTICLES.get(numero, '')}", n=30)
+    except Exception:                                  # bibliothèque indisponible : l'intitulé suffit
+        return []
+    trouves = []
+    for r in resultats:
+        if not re.search(r"\bCGI\b|code g[ée]n[ée]ral des imp[ôo]ts", r["source"] + " " + r["texte"][:300], re.I):
+            continue
+        m = entete.search(r["texte"])
+        if not m:
+            continue
+        extrait = " ".join(r["texte"][m.start():].split())
+        if len(extrait) > LONGUEUR_EXTRAIT:
+            fins = [f.end() for f in re.finditer(r"[.;:](?=\s)", extrait[:LONGUEUR_EXTRAIT]) if f.end() > 150]
+            extrait = extrait[:fins[-1]] if fins else extrait[:LONGUEUR_EXTRAIT].rsplit(" ", 1)[0] + " …"
+        if all(extrait != e for _, e in trouves):
+            trouves.append((r["source"], extrait))
+        if len(trouves) >= n:
+            break
+    return trouves
+
+
+def reponse_article(texte, memoire=None, utilisateur=None):
+    """Réponse exacte à « que dit l'article 99 du CGI ? » : intitulé, livre et lien du PDF officiel (vérifiés), puis
+    les passages lus du CGI 2026 si le PDF est dans la bibliothèque. None si la question ne cite pas d'article."""
+    numero = numero_dans(texte)
+    if numero is None:
+        return None
+    if numero in ABROGES:
+        lignes = [article(numero)]
+    elif numero in ARTICLES:
+        lignes = [f"**{article(numero)}**"]
+    else:                                              # rien d'inventé : ni intitulé, ni livre, ni existence
+        lignes = [f"Je n'ai pas encore vérifié l'intitulé de l'article {numero} du CGI (ni sa place dans l'édition "
+                  "2026) : ouvre le PDF officiel ci-dessous."]
+    lus = passages_de_l_article(numero, memoire, utilisateur)
+    if lus:
+        lignes.append("D'après le CGI 2026 que j'ai lu :")
+        lignes += [f"> {extrait}\n>\n> — _{source}_" for source, extrait in lus]
+    else:
+        lignes.append("_Je n'ai pas encore lu le texte de cet article : dépose le PDF du CGI 2026 dans ma bibliothèque "
+                      "pour que je le cite mot pour mot._")
+    lignes.append(f"Texte officiel : [CGI 2026 (DGI, PDF)]({ADRESSE}) — intitulé vérifié le {VERIFIE_LE}.")
+    return "\n\n".join(lignes), [s for s, _ in lus] or [SOURCE]
