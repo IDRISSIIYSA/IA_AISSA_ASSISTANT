@@ -621,6 +621,33 @@ def test_echeance_payee_cochee_dans_le_chat_et_rappel_discret(tmp_path, monkeypa
     assert len(O.payees_de(mem, visiteur)) == 1 and O.payees_de(mem, "Aissa") != O.payees_de(mem, visiteur)
 
 
+def test_retenue_de_5_pour_cent_sur_loyers_verses_a_des_societes_grandes_entreprises(tmp_path):
+    """LF 2026 (DGI, mesures du 01/07/2026, lu le 11/12/2026) : chiffre d'affaires ≥ 500 MDH → 5 % des loyers versés à
+    des sociétés soumises à l'IS, dès les loyers payés en juillet 2026, versés avant la fin du mois suivant."""
+    import datetime
+    from ia_aissa import obligations as O
+    from ia_aissa.memoire import Memoire
+    debut, j = datetime.date(2010, 1, 1), datetime.date(2026, 12, 11)
+    cal = lambda ca, annee=2026: O.calendrier(O.FORMES[0], annee, debut, ca, 0, 0, 0, 0, j, 0, 0, 200_000)["tableau"]
+    lignes = cal(600_000_000)
+    ras = lignes[lignes["Obligation"].str.contains("5 % sur loyers versés à des sociétés")]
+    assert len(ras) == 6 and ras["Montant estimé"].eq(10_000).all()                     # juillet à décembre 2026
+    assert ras["Date limite"].iloc[0] == "31/08/2026" and "07/2026" in ras["Obligation"].iloc[0]
+    assert "Loi de finances 2026" in ras["Base légale"].iloc[0]
+    assert len(cal(600_000_000, 2027).query("Obligation.str.contains('5 % sur loyers')", engine="python")) == 12
+    assert not cal(499_000_000)["Obligation"].str.contains("5 % sur loyers").any()          # sous le seuil
+    assert not O.calendrier(O.FORMES[2], 2026, debut, 600_000_000, 0, 0, 0, 0, j, 0, 0, 200_000)[
+        "tableau"]["Obligation"].str.contains("5 % sur loyers").any()                       # auto-entrepreneur : non
+    mem = Memoire(f"sqlite:///{tmp_path / 'm.db'}")
+    O.garder_profil(mem, "Aissa", {"forme": O.FORMES[0], "debut": debut, "ca": 600_000_000, "salaries": 0, "masse": 0,
+                                   "is_precedent": 0, "tva_mensuelle": 0, "loyer_societe": 200_000})
+    assert O.profil_de(mem, "Aissa")["loyer_societe"] == 200_000
+    assert "5 % sur loyers versés à des sociétés de 11/2026" in O.reponse_rappel(mem, "Aissa", j)[0]
+    cochees = O.marquer_payee(mem, "Aissa", "j'ai payé la retenue sur loyers", j)[1]
+    assert [e["Obligation"] for e in cochees] == ["Retenue à la source de 5 % sur loyers versés à des sociétés de "
+                                                  "11/2026 : versement"]
+
+
 def test_retenues_a_la_source_sur_loyers_et_honoraires_dans_le_calendrier(tmp_path):
     """CGI 2026 (lu le 21/11/2026) : loyers à un particulier — dispense ≤ 40 000 DH/an, 10 % sous 120 000 DH, 15 % au-delà
     (art. 160 bis, 73-II) ; honoraires à des personnes physiques — 10 % HT (art. 157, 73-II-B-8°) ; versement avant la

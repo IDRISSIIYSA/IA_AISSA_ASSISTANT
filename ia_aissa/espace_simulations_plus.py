@@ -49,15 +49,20 @@ def construire_plus(nom, memoire, c):
         honoraires = c4[1].number_input("Honoraires mensuels HT versés à des personnes physiques (DH)", 0.0, value=0.0,
                                         step=500.0, key="ob_hono", help="Avocat, consultant, architecte… au résultat "
                                         "net réel ou simplifié : retenue à la source de 10 % (CGI, art. 157 et 73-II).")
+        loyer_societe = c4[2].number_input("Loyer mensuel versé à une société (DH)", 0.0, value=0.0, step=1_000.0,
+                                           key="ob_loyer_soc", help="Chiffre d'affaires d'au moins 500 millions de DH : "
+                                           "retenue de 5 % sur les loyers versés à des sociétés soumises à l'IS, dès "
+                                           "les loyers payés en juillet 2026 (loi de finances 2026).")
         cal = O.calendrier(forme, annee, debut, ca, salaries if masse else 0, masse, is_prec, tva, aujourdhui,
-                           loyer, honoraires)
+                           loyer, honoraires, loyer_societe)
         utilisateur = st.session_state.get("utilisateur", "Aissa")
         if c3[0].button("💾 Retenir mon profil", key="ob_garder",
                         help="Pour que je vous rappelle vos échéances dans le chat : « qu'est-ce que je dois payer "
                              "ce mois-ci ? »"):
             O.garder_profil(memoire, utilisateur, {"forme": forme, "debut": debut, "ca": ca, "benefice": benefice,
                                                    "salaries": salaries, "masse": masse, "is_precedent": is_prec,
-                                                   "tva_mensuelle": tva, "loyer": loyer, "honoraires": honoraires})
+                                                   "tva_mensuelle": tva, "loyer": loyer, "honoraires": honoraires,
+                                                   "loyer_societe": loyer_societe})
             st.success("Profil retenu : demandez-moi dans le chat « qu'est-ce que je dois payer ce mois-ci ? ».")
         elif O.profil_de(memoire, utilisateur):
             st.caption("✅ Profil retenu pour vos rappels dans le chat (cliquez de nouveau pour le mettre à jour).")

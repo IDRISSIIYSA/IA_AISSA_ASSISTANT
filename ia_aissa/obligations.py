@@ -25,6 +25,14 @@ SEUIL_TVA_MENSUELLE = 1_000_000          # CGI, art. 108 : déclaration mensuell
 SEUIL_RAS_LOYERS = 40_000                # art. 160 bis : pas de retenue si le loyer brut annuel ≤ 40 000 DH
 SEUIL_TAUX_LOYERS = 120_000              # art. 73-II-B-5° (10 %) et C-4° (15 %) : selon le loyer brut annuel
 TAUX_RAS_HONORAIRES = 0.10               # art. 73-II-B-8° : honoraires HT versés à des personnes au réel ou simplifié
+# Loi de finances 2026 (mesures rappelées par la DGI pour le 1er juillet 2026, lematin.ma du 01/07/2026, lu le
+# 11/12/2026) : les entreprises dont le chiffre d'affaires HT du dernier exercice clos atteint 500 millions de DH
+# retiennent 5 % des produits de location versés à des personnes morales soumises à l'IS (hors exonération permanente),
+# à reverser avant la fin du mois suivant ; imputable sur l'IS du bailleur, avec restitution du reliquat.
+SEUIL_RAS_LOYERS_SOCIETES = 500_000_000
+TAUX_RAS_LOYERS_SOCIETES = 0.05
+DEBUT_RAS_LOYERS_SOCIETES = datetime.date(2026, 7, 1)
+SOURCE_RAS_LOYERS_SOCIETES = "Loi de finances 2026, retenue de 5 % à l'IS sur les loyers (DGI, mesures du 01/07/2026)"
 
 
 def taux_ras_loyer(loyer_annuel_brut):
@@ -43,10 +51,13 @@ def mois_suivant(annee, mois):
 
 
 def calendrier(forme, annee, debut_activite, ca_annuel_ht, salaries, masse_brute_mensuelle, is_exercice_precedent,
-               tva_mensuelle_estimee=0.0, aujourdhui=None, loyer_mensuel=0.0, honoraires_mensuels=0.0):
+               tva_mensuelle_estimee=0.0, aujourdhui=None, loyer_mensuel=0.0, honoraires_mensuels=0.0,
+               loyer_societe_mensuel=0.0):
     """Toutes les échéances de l'année : date limite, obligation, montant estimé, base légale, statut.
     loyer_mensuel : loyer brut versé à un propriétaire personne physique ; honoraires_mensuels : honoraires HT versés à
-    des personnes physiques au résultat net réel ou simplifié (retenues à la source, sauf pour l'auto-entrepreneur)."""
+    des personnes physiques au résultat net réel ou simplifié (retenues à la source, sauf pour l'auto-entrepreneur) ;
+    loyer_societe_mensuel : loyer versé à une société soumise à l'IS (retenue de 5 % dès juillet 2026 si le chiffre
+    d'affaires atteint 500 MDH)."""
     aujourdhui = aujourdhui or datetime.date.today()
     ev = []
 
@@ -98,6 +109,15 @@ def calendrier(forme, annee, debut_activite, ca_annuel_ht, salaries, masse_brute
             ajouter(fin_de_mois(annee, 3) if societe else datetime.date(annee, 4, 30), "Déclaration",
                     f"Déclaration des honoraires versés en {annee - 1} (avec la déclaration "
                     f"{'du résultat fiscal' if societe else 'du revenu global'})", 0.0, "CGI, art. 151")
+    # Retenue de 5 % sur les loyers versés à des sociétés (grandes entreprises, dès les loyers payés en juillet 2026)
+    if not ae and loyer_societe_mensuel and ca_annuel_ht >= SEUIL_RAS_LOYERS_SOCIETES:
+        for m in range(1, 13):
+            if datetime.date(annee, m, 1) < max(DEBUT_RAS_LOYERS_SOCIETES, debut_activite.replace(day=1)):
+                continue
+            a, ms = mois_suivant(annee, m)
+            ajouter(fin_de_mois(a, ms), "Impôt", f"Retenue à la source de 5 % sur loyers versés à des sociétés de "
+                    f"{m:02d}/{annee} : versement", round(loyer_societe_mensuel * TAUX_RAS_LOYERS_SOCIETES, 2),
+                    SOURCE_RAS_LOYERS_SOCIETES)
     # Taxe professionnelle : déclarations des éléments imposables (loi 47-06, art. 13 — version consolidée du 03/07/2025)
     if not ae and annee > debut_activite.year:
         if annee == debut_activite.year + 1:
@@ -226,7 +246,7 @@ import json as _json
 
 CLE_PROFIL = "profil_obligations:{}"
 CHAMPS_PROFIL = ("forme", "debut", "ca", "benefice", "salaries", "masse", "is_precedent", "tva_mensuelle", "loyer",
-                 "honoraires")
+                 "honoraires", "loyer_societe")
 
 
 def garder_profil(memoire, utilisateur, profil):
@@ -252,7 +272,7 @@ PAIEMENTS = [
     (r"acompte|\bis\b|impôt sur les sociétés|liquidation", r"^IS : acompte|^IS \d{4} : liquidation"),
     (r"auto[- ]?entrepreneur", r"^Auto-entrepreneur"),
     (r"9421|déclaration annuelle des (traitements|salaires)", r"^Déclaration annuelle des traitements"),
-    (r"loyers?|foncier", r"^Retenue à la source sur loyers"),
+    (r"loyers?|foncier", r"^Retenue à la source (de 5 % )?sur loyers"),
     (r"honoraires?", r"^Retenue à la source sur honoraires"),
     (r"taxe professionnelle|patente|éléments imposables", r"^Taxe professionnelle"),
 ]
@@ -311,7 +331,7 @@ def rappel(profil, aujourdhui=None, horizon_jours=45, payees=frozenset()):
     for annee in (aujourdhui.year, aujourdhui.year + 1):          # décembre : les échéances de janvier aussi
         cal = calendrier(profil["forme"], annee, debut, float(profil.get("ca") or 0), salaries if masse else 0, masse,
                          float(profil.get("is_precedent") or 0), float(profil.get("tva_mensuelle") or 0), aujourdhui,
-                         float(profil.get("loyer") or 0), float(profil.get("honoraires") or 0))
+                         float(profil.get("loyer") or 0), float(profil.get("honoraires") or 0), float(profil.get("loyer_societe") or 0))
         tables.append(cal["tableau"])
     t = pd.concat(tables, ignore_index=True).drop_duplicates(subset=["Date limite", "Obligation"])
     dates = pd.to_datetime(t["Date limite"], format="%d/%m/%Y").dt.date
@@ -396,7 +416,7 @@ def marquer_payee(memoire, utilisateur, texte, aujourdhui=None):
                          int(profil.get("salaries") or 0), float(profil.get("masse") or 0),
                          float(profil.get("is_precedent") or 0), float(profil.get("tva_mensuelle") or 0),
                          aujourdhui, float(profil.get("loyer") or 0),
-                         float(profil.get("honoraires") or 0))["tableau"] for a in (aujourdhui.year - 1, aujourdhui.year, aujourdhui.year + 1)]
+                         float(profil.get("honoraires") or 0), float(profil.get("loyer_societe") or 0))["tableau"] for a in (aujourdhui.year - 1, aujourdhui.year, aujourdhui.year + 1)]
     t_ = pd.concat(tables, ignore_index=True).drop_duplicates(subset=["Date limite", "Obligation"])
     t_ = t_.assign(_date=pd.to_datetime(t_["Date limite"], format="%d/%m/%Y").dt.date).sort_values("_date")
     fenetre = t_[(t_["_date"] >= aujourdhui - datetime.timedelta(days=60))
