@@ -174,7 +174,15 @@ def afficher(nom, memoire):
     if r is None:
         return
     st.markdown(markdown(r), unsafe_allow_html=True)
-    if r.get("tableau") is not None:
+    coche = r.get("cochable")
+    if r.get("tableau") is not None and coche:          # une colonne à cocher (échéances payées…), gardée en mémoire
+        colonne = coche["colonne"]
+        edite = st.data_editor(r["tableau"], hide_index=True, width="stretch", height=260, key=coche["cle"],
+                               disabled=[c for c in r["tableau"].columns if c != colonne],
+                               column_config={colonne: st.column_config.CheckboxColumn(colonne, help=coche["aide"])})
+        coche["sauver"](edite)
+        r["tableau"] = edite.assign(**{colonne: edite[colonne].map(lambda v: "✅" if v else "")})   # PDF et Excel
+    elif r.get("tableau") is not None:
         st.dataframe(r["tableau"], hide_index=True, width="stretch", height=260)
     c = st.columns(2)
     if c[0].download_button("📄 Rapport PDF", pdf(r), f"{r['numero']}.pdf", "application/pdf", key=f"pdf_{nom}",

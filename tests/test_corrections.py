@@ -531,6 +531,51 @@ def test_rappel_des_echeances_dans_le_chat_depuis_le_profil(tmp_path):
     assert intention("TVA sur 1000 dh") != "echeances"
 
 
+def test_colonne_payee_du_calendrier_synchronisee_avec_le_chat(tmp_path, monkeypatch):
+    """La colonne « ✅ Payée » du calendrier et « j'ai payé la CNSS » du chat partagent la même liste : une coche dite
+    dans le chat apparaît cochée dans le calendrier, une coche du calendrier n'est plus rappelée dans le chat, une
+    décoche la remet à payer ; la simulation s'affiche avec la colonne cochable."""
+    import datetime
+    from ia_aissa import obligations as O
+    from ia_aissa.memoire import Memoire
+    mem = Memoire(f"sqlite:///{tmp_path / 'm.db'}")
+    j = datetime.date(2026, 11, 27)
+    profil = {"forme": O.FORMES[0], "debut": datetime.date(2015, 1, 1), "ca": 3_000_000, "salaries": 3,
+              "masse": 20_000, "is_precedent": 50_000, "tva_mensuelle": 0}
+    O.garder_profil(mem, "Aissa", profil)
+    cal = O.calendrier(O.FORMES[0], 2026, datetime.date(2015, 1, 1), 3_000_000, 3, 20_000, 50_000, 0, j)["tableau"]
+    O.marquer_payee(mem, "Aissa", "j'ai payé la CNSS", j)                              # dans le chat
+    t = O.avec_payees(cal, O.payees_de(mem, "Aissa"))
+    cnss = (t["Date limite"] == "10/11/2026") & t["Obligation"].str.startswith("CNSS")
+    assert t.loc[cnss, O.COLONNE_PAYEE].all() and t[O.COLONNE_PAYEE].sum() == 1        # cochée dans le calendrier
+    assert O.enregistrer_coches(mem, "Aissa", t, j) == (0, 0)                           # rien changé : rien écrit
+    tva = (t["Date limite"] == "30/11/2026") & t["Obligation"].str.startswith("TVA")
+    t.loc[tva, O.COLONNE_PAYEE] = True                                                  # cochée dans le calendrier
+    assert O.enregistrer_coches(mem, "Aissa", t, j) == (1, 0)
+    mois = O.reponse_rappel(mem, "Aissa", j)[0]
+    assert "✅ Déjà payé ce mois-ci : CNSS" in mois and "TVA du mois 10/2026" in mois.split("✅ Déjà payé")[1]
+    assert "TVA du mois 10/2026" in O.annuler_dernier_paiement(mem, "Aissa")          # la dernière cochée, d'où qu'elle vienne
+    t = O.avec_payees(cal, O.payees_de(mem, "Aissa"))
+    t.loc[cnss, O.COLONNE_PAYEE] = False                                                # décochée dans le calendrier
+    assert O.enregistrer_coches(mem, "Aissa", t, j) == (0, 1) and O.payees_de(mem, "Aissa") == set()
+    from streamlit.testing.v1 import AppTest
+    monkeypatch.setenv("MEMOIRE_URL", f"sqlite:///{tmp_path / 'm.db'}")
+    import ia_aissa.parole as P
+    monkeypatch.setattr(P, "synthetiser", lambda t, l: b"ID3")
+    from ia_aissa.partage import memoire
+    try:
+        at = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "controle_gestion_ia.py"),
+                               default_timeout=300).run()
+        liste = at.sidebar.selectbox[0]
+        liste.select(next(o for o in liste.options if o.endswith("Mes impôts et déclarations (calendrier)"))).run()
+        assert not at.exception
+        calendrier = next(e for e in at.dataframe if O.COLONNE_PAYEE in e.value.columns)
+        assert calendrier.proto.editing_mode != calendrier.proto.EditingMode.READ_ONLY   # cochable (data_editor)
+        assert calendrier.value[O.COLONNE_PAYEE].dtype == bool
+    finally:
+        memoire.clear()                     # la mémoire de l'application ne garde pas cette base pour les suivants
+
+
 def test_echeance_payee_cochee_dans_le_chat_et_rappel_discret(tmp_path, monkeypatch):
     """« j'ai payé la CNSS » coche l'échéance courante (plus rappelée) ; « annule mon dernier paiement » la décoche ;
     à l'ouverture, une ligne discrète signale une échéance non payée à moins de 5 jours."""

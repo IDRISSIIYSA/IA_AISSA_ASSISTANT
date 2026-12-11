@@ -79,7 +79,9 @@ def construire_plus(nom, memoire, c):
         if forme.endswith("auto-entrepreneur") and ca > 200_000:
             conseils.append("⚠️ Au-delà de 200 000 DH en services (500 000 DH en commerce) deux années de suite, le "
                             "statut d'auto-entrepreneur est perdu : préparez le passage au réel ou en société.")
-        return rapport(nom, categorie_de(nom), {"Statut": forme, "Début d'activité": debut.strftime("%d/%m/%Y"),
+        payees = O.payees_de(memoire, utilisateur)
+        tableau = O.avec_payees(cal["tableau"], payees)
+        r = rapport(nom, categorie_de(nom), {"Statut": forme, "Début d'activité": debut.strftime("%d/%m/%Y"),
                                                 "Année": annee, "Chiffre d'affaires HT": dh(ca), "Salariés": salaries},
                        {"Échéances dans l'année": cal["nombre"], "Montant total estimé à verser": dh(cal["total_estime"]),
                         "Prochaine échéance": f"{p['Date limite']} — {p['Obligation']}" if p else "aucune cette année"},
@@ -92,9 +94,16 @@ def construire_plus(nom, memoire, c):
                         "(cotisation minimale), 155 (télédéclaration), 156 et 174 (retenue à la source), 170 "
                         "(acomptes et liquidation de l'IS)", CNSS_AMO, "Loi n° 47-06 relative à la fiscalité locale",
                         "Loi n° 9-88 relative aux obligations comptables", f"Vérifié le {B.VERIFIE_LE}"], annee,
-                       tableau=cal["tableau"], remarques=["Non traités : exercice décalé, zones d'accélération "
-                       "industrielle, exportateurs, retenues à la source sur honoraires et loyers, droits de timbre, "
-                       "taxes sectorielles."], conseils=conseils)
+                       tableau=tableau, remarques=["Non traités : exercice décalé, zones d'accélération "
+                       "industrielle, exportateurs, droits de timbre, taxes sectorielles.",
+                       "Colonne « ✅ Payée » : cochez une échéance réglée ; c'est la même liste que « j'ai payé la "
+                       "CNSS » dans le chat (une coche faite d'un côté apparaît de l'autre)."], conseils=conseils)
+        # la clé change avec les coches gardées : un paiement dit dans le chat apparaît coché ici, et inversement
+        r["cochable"] = {"colonne": O.COLONNE_PAYEE, "cle": f"ob_payees_{annee}_{hash(frozenset(payees)) & 0xffffff}",
+                         "aide": "Cochez une échéance réglée : je ne vous la rappellerai plus dans le chat (comme « j'ai "
+                                 "payé la CNSS »).",
+                         "sauver": lambda t: O.enregistrer_coches(memoire, utilisateur, t, aujourdhui)}
+        return r
     if nom == "Feuille de route du débutant":
         st.caption("Vous ne savez rien ? Suivez les étapes une par une. Cochez ce qui est fait : je vous dis ce qui "
                    "reste, et par quoi commencer.")

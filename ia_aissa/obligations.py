@@ -271,6 +271,34 @@ def payees_de(memoire, utilisateur):
     return set(_liste_payees(memoire, utilisateur))
 
 
+COLONNE_PAYEE = "✅ Payée"
+
+
+def avec_payees(tableau, payees):
+    """Le calendrier avec la colonne « ✅ Payée » (cochée pour les échéances déjà marquées, dans le chat ou ici)."""
+    dates = pd.to_datetime(tableau["Date limite"], format="%d/%m/%Y").dt.date
+    return tableau.assign(**{COLONNE_PAYEE: [cle_echeance(d, o) in payees for d, o in zip(dates, tableau["Obligation"])]})
+
+
+def enregistrer_coches(memoire, utilisateur, tableau, aujourdhui=None):
+    """Garde les coches du calendrier (colonne « ✅ Payée ») dans la même liste que « j'ai payé la CNSS » du chat :
+    les nouvelles s'ajoutent à la fin (« annule mon dernier paiement » les retire), les décochées sont retirées.
+    Rien n'est écrit si rien n'a changé. Renvoie (nombre cochées, nombre décochées)."""
+    aujourdhui = aujourdhui or datetime.date.today()
+    liste = _liste_payees(memoire, utilisateur)
+    payees = set(liste)
+    dates = pd.to_datetime(tableau["Date limite"], format="%d/%m/%Y").dt.date
+    cles = [cle_echeance(d, o) for d, o in zip(dates, tableau["Obligation"])]
+    cochees = [c for c, v in zip(cles, tableau[COLONNE_PAYEE]) if bool(v) and c not in payees]
+    decochees = {c for c, v in zip(cles, tableau[COLONNE_PAYEE]) if not bool(v) and c in payees}
+    if not cochees and not decochees:
+        return 0, 0
+    limite = (aujourdhui - datetime.timedelta(days=GARDER_PAYEES_JOURS)).isoformat()
+    liste = [c for c in liste + cochees if c not in decochees and c.split("|")[0] >= limite]
+    memoire.definir_reglage(CLE_PAYEES.format(utilisateur), _json.dumps(liste, ensure_ascii=False))
+    return len(cochees), len(decochees)
+
+
 def rappel(profil, aujourdhui=None, horizon_jours=45, payees=frozenset()):
     """Échéances du mois en cours (et en retard de ce mois), puis celles des `horizon_jours` suivants ; les échéances
     cochées comme payées (`payees` : clés « AAAA-MM-JJ|obligation ») sont retirées.
