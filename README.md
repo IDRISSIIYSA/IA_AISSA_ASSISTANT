@@ -444,6 +444,7 @@ temps d'import de chaque gros module (pandas, numpy,
 PyTorch…) mesuré dans le serveur : l'accueil s'ouvre sans pandas ni PyTorch, chargés à leur premier usage. Au démarrage, un fil charge d'avance la voix
 (edge-tts, quelques secondes à froid), puis les SDK des moteurs ; leurs durées s'affichent sous le démarrage à froid. Les cerveaux d'école sont gardés
 en mémoire en float16 (moitié moins de mémoire, examen identique) ; les fichiers et les révisions restent en float32.
+L'int8 a été mesuré (11/12/2026) et écarté : deux fois plus lent que le float16 sur ces petits réseaux, et moins juste pour 15 cerveaux.
 
 Comparer jusqu'à trois scénarios : sous chaque simulation, « 📌 Garder comme scénario A » (puis B), changez vos
 chiffres, et IA AISSA met les scénarios côte à côte (avec un graphique des résultats en DH) avec les écarts et dit lequel est le plus avantageux selon le critère de la simulation

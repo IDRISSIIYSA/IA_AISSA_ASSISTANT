@@ -44,9 +44,11 @@ def classe_cerveau_ecole():
             def forward(self, x):
                 # cerveau chargé en float16 (moitié moins de mémoire) : l'entrée suit sa précision, la sortie est
                 # toujours en float32 (softmax, comparaisons et pertes inchangées pour l'appelant)
+                # (cerveau quantifié en int8 : weight est une méthode et l'entrée reste en float32)
                 poids = self.reseau[0].weight
-                if x.dtype != poids.dtype:
-                    x = x.to(poids.dtype)
+                precision = torch.float32 if callable(poids) else poids.dtype
+                if x.dtype != precision:
+                    x = x.to(precision)
                 return self.reseau(x).float()
 
         _CLASSES["ecole"] = Cerveau

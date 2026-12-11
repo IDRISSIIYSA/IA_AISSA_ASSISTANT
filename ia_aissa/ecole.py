@@ -799,6 +799,10 @@ def revision_valide(cle):
 
 
 DEMI_PRECISION = True     # cerveaux en mémoire en float16 ; les fichiers et les entraînements restent en float32
+# int8 (quantification dynamique des couches linéaires) mesuré le 11/12/2026 sur les 74 cerveaux, une question à la
+# fois sur le processeur : 7,0 Mo au lieu de 13,4 Mo, mais 88,8 µs par réponse (médiane) contre 41,5 µs en float16
+# et 32,0 µs en float32, et l'examen baisse pour 15 cerveaux (dérivée 99,5 → 91,75 %, crédit 98,75 → 94,75 %, IR
+# 99 → 96,25 %…). Ces petits réseaux (2 × 128 neurones) ne gagnent rien à l'int8 : il n'est pas utilisé.
 
 
 def charger(cle):

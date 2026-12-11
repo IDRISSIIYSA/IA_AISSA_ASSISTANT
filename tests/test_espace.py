@@ -1443,6 +1443,26 @@ def test_cotisation_minimale_exercice_par_exercice_2020_a_2026(tmp_path, monkeyp
     assert TE.cas_rcha(2023, -1, -1) == ({}, "") and TE.cas_rcha(2021, 5, 5)[1].endswith("0,5 %")
 
 
+def test_cerveau_quantifie_en_int8_repond_comme_les_autres():
+    """Un cerveau quantifié en int8 (weight devient une méthode) reçoit son entrée en float32 et rend des scores en
+    float32 : la réponse ne change pas de forme (l'int8 n'est pas utilisé, plus lent ici : voir ecole.DEMI_PRECISION)."""
+    import copy
+    import warnings
+    import torch
+    from ia_aissa import ecole as E
+    m = E.PAR_CLE["ohm"]
+    c32 = E.Cerveau(m.dim, len(m.actions))
+    c32.load_state_dict(torch.load(E.DOSSIER_CERVEAUX / "ohm.pt", weights_only=True)["etat"])
+    c32.eval()
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        q = torch.ao.quantization.quantize_dynamic(copy.deepcopy(c32), {torch.nn.Linear}, dtype=torch.qint8)
+    epreuve = E.examen(m, n=50)
+    with torch.no_grad():
+        assert q(epreuve[0]).dtype == torch.float32
+    assert E.precision(q, epreuve) >= 0.9 and E.precision(copy.deepcopy(c32).half(), epreuve) >= 0.9
+
+
 def test_prechauffage_charge_la_voix_en_premier_et_note_les_durees(monkeypatch):
     """Au démarrage, la voix (edge-tts, plusieurs secondes d'import à froid) est chargée en arrière-plan avant les SDK
     des moteurs : la première voix d'accueil ne l'attend pas. Chaque durée est notée pour l'administration ; un

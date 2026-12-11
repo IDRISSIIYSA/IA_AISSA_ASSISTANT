@@ -136,7 +136,7 @@ marocains (taux, lois) sur des sources fiables avant de les encoder, et noter le
 - [x] Obligations : retenue de 5 % sur les loyers versés à des sociétés par les entreprises d'au moins 500 MDH de chiffre d'affaires, dès les loyers payés en juillet 2026 (LF 2026, mesures rappelées par la DGI, vérifiées le 11/12/2026 dans la presse)
 - [x] Performance : pré-charger edge-tts dans un fil au démarrage (avant les SDK des moteurs) pour que la première voix d'accueil ne l'attende pas ; durées affichées dans l'administration
 - [ ] Performance (à lire par Aissa) : noter le « Démarrage à froid du serveur » et la ligne « Pré-chauffage » affichés dans l'administration (Santé → Temps d'ouverture) après un réveil de l'application, pour comparer avec la mesure suivante
-- [ ] Performance : quantifier en int8 les seuls cerveaux dont l'examen ne baisse pas (la plupart des 74, 10 fois plus rapides), en gardant float16 pour dérivée, crédit, IR…
+- [x] Performance : int8 mesuré sur les 74 cerveaux (11/12/2026) — pas retenu : 2 fois plus lent que float16 (88,8 µs contre 41,5 µs par réponse), examen en baisse pour 15 cerveaux, seulement 6 Mo de mémoire gagnés ; float16 gardé
 - [ ] Heure : vérifier les autres usages de l'heure (salutations, rappels d'échéances, broutage de nuit) avec heure_du_maroc, et dire « il est … heure du Maroc (GMT) » quand on demande l'heure dans le chat
 - [ ] Performance : séparer dans le temps de réponse la part du grand moteur (appel réseau) de celle de la pensée propre, pour savoir qui ralentit quand l'alerte 🐌 s'allume
 - [ ] Modèle local : mesurer aussi le taux de chiffres non sourcés du grand moteur (même jeu de questions) pour situer le modèle local par rapport à lui
@@ -211,3 +211,4 @@ marocains (taux, lois) sur des sources fiables avant de les encoder, et noter le
 - [ ] Obligations : dans la simulation, résumer en tête « X échéances payées sur Y cette année, Z DH déjà versés » d'après la colonne « ✅ Payée »
 - [ ] Obligations : vérifier dans le texte officiel (LF 2026, circulaire DGI) la retenue de 5 % sur les honoraires et prestations versés à des sociétés, et le calendrier de seuils annoncé (350 MDH en 2027, 200 MDH en 2028 — non confirmé par les sources lues le 11/12/2026), puis les ajouter au calendrier
 - [ ] Performance : garder chaque démarrage à froid mesuré (date, secondes, pré-chauffage) dans la base pour tracer leur évolution dans l'administration, au lieu du seul dernier
+- [ ] Performance : répondre à plusieurs matières d'un bloc (orientation puis les 3 cerveaux proposés dans un seul lot) pour réduire le temps de repondre_automatiquement, mesuré avant et après
