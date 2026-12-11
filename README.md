@@ -441,7 +441,8 @@ dans les Secrets de Streamlit Cloud SAUVEGARDE_S3_ENDPOINT, SAUVEGARDE_S3_BUCKET
 Le panneau « ⏱️ Temps d'ouverture des pages » garde chaque soir (après 20 h, heure du Maroc — GMT depuis le
 20/09/2026) le résumé de la journée en base, pour suivre la tendance d'un redémarrage à l'autre ; il donne aussi le
 temps d'import de chaque gros module (pandas, numpy,
-PyTorch…) mesuré dans le serveur : l'accueil s'ouvre sans pandas ni PyTorch, chargés à leur premier usage. Les cerveaux d'école sont gardés
+PyTorch…) mesuré dans le serveur : l'accueil s'ouvre sans pandas ni PyTorch, chargés à leur premier usage. Au démarrage, un fil charge d'avance la voix
+(edge-tts, quelques secondes à froid), puis les SDK des moteurs ; leurs durées s'affichent sous le démarrage à froid. Les cerveaux d'école sont gardés
 en mémoire en float16 (moitié moins de mémoire, examen identique) ; les fichiers et les révisions restent en float32.
 
 Comparer jusqu'à trois scénarios : sous chaque simulation, « 📌 Garder comme scénario A » (puis B), changez vos

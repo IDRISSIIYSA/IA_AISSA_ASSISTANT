@@ -1443,6 +1443,24 @@ def test_cotisation_minimale_exercice_par_exercice_2020_a_2026(tmp_path, monkeyp
     assert TE.cas_rcha(2023, -1, -1) == ({}, "") and TE.cas_rcha(2021, 5, 5)[1].endswith("0,5 %")
 
 
+def test_prechauffage_charge_la_voix_en_premier_et_note_les_durees(monkeypatch):
+    """Au démarrage, la voix (edge-tts, plusieurs secondes d'import à froid) est chargée en arrière-plan avant les SDK
+    des moteurs : la première voix d'accueil ne l'attend pas. Chaque durée est notée pour l'administration ; un
+    module absent est noté « échec » sans rien bloquer."""
+    import sys
+    import time
+    from ia_aissa import assistant as A
+    assert A.MODULES_PRECHAUFFES[0] == "edge_tts"
+    monkeypatch.setattr(A, "MODULES_PRECHAUFFES", ("edge_tts", "module_qui_n_existe_pas"))
+    monkeypatch.setattr(A, "PRECHAUFFAGE", {})
+    A.prechauffer()
+    debut = time.time()
+    while len(A.PRECHAUFFAGE) < 2 and time.time() - debut < 60:
+        time.sleep(0.05)
+    assert list(A.PRECHAUFFAGE) == ["edge_tts", "module_qui_n_existe_pas"] and "edge_tts" in sys.modules
+    assert A.PRECHAUFFAGE["edge_tts"] >= 0 and A.PRECHAUFFAGE["module_qui_n_existe_pas"] is None
+
+
 def test_accueil_sans_pandas_et_temps_d_import_mesures(tmp_path):
     """L'accueil s'ouvre sans importer pandas ni pyarrow (0,3 s à chaud, plusieurs secondes à froid sur le serveur) :
     ils arrivent au premier tableau. Le temps d'import des gros modules est mesuré pour l'administration."""

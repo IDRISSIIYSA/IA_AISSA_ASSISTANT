@@ -156,6 +156,11 @@ def temps_d_ouverture():
             st.caption(f"Démarrage à froid du serveur (imports et premier affichage) : {froid:.1f} s — payé une seule "
                        "fois, quand Streamlit Cloud réveille l'application. Les cerveaux sont chargés à la demande, "
                        "au premier usage de chaque matière.")
+        from .assistant import PRECHAUFFAGE
+        if PRECHAUFFAGE:
+            st.caption("Pré-chauffage en arrière-plan au démarrage (le visiteur ne l'attend pas) : " + " · ".join(
+                f"{m.replace('edge_tts', 'voix edge-tts')} {'échec' if s is None else f'{s:.1f} s'}"
+                for m, s in PRECHAUFFAGE.items()) + ".")
         if len(t):
             st.dataframe(t, hide_index=True, width="stretch")
         else:

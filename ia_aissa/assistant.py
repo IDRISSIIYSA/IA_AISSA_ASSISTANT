@@ -6,6 +6,7 @@ exacts et sur les cerveaux qu'IA AISSA a formés elle-même à l'école.
 
 import json
 import os
+import time
 
 from . import connaissances as K
 from .ecole import MATIERES, repondre, repondre_automatiquement
@@ -291,17 +292,23 @@ class ClientParesseux:
         return getattr(self._client, nom)
 
 
+PRECHAUFFAGE = {}                 # module → secondes d'import dans le fil de pré-chauffage (administration)
+MODULES_PRECHAUFFES = ("edge_tts", "openai", "anthropic")   # la voix d'abord : l'accueil parle dès la 1re visite
+
+
 def prechauffer():
-    """Au démarrage du serveur, en arrière-plan : les SDK des moteurs et l'aiguilleur sont chargés d'avance, pour
-    que le premier visiteur n'attende pas."""
+    """Au démarrage du serveur, en arrière-plan : la voix (edge-tts, environ 4 s d'import), les SDK des moteurs et
+    l'aiguilleur sont chargés d'avance, pour que le premier visiteur n'attende pas."""
     import threading
 
     def chauffer():
-        for module in ("openai", "anthropic"):
+        for module in MODULES_PRECHAUFFES:
+            debut = time.perf_counter()
             try:
                 __import__(module)
+                PRECHAUFFAGE[module] = round(time.perf_counter() - debut, 2)
             except Exception:
-                pass
+                PRECHAUFFAGE[module] = None
         try:
             from .ecole import charger
             charger("orientation")
