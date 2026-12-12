@@ -9,6 +9,7 @@ import os
 import time
 
 from . import connaissances as K
+from .chrono import appel_moteur
 from .ecole import MATIERES, repondre, repondre_automatiquement
 
 MATIERES_TEXTE = [m for m in MATIERES if m.texte and m.cle != "orientation"]
@@ -156,18 +157,19 @@ def converser(client, messages, max_tours=8, journal=None, profil=None, memorise
     outils = OUTILS + ([OUTIL_EXECUTION] if execution_code else [])
     textes = []
     for _ in range(max_tours):
-        reponse = client.beta.messages.create(
-            model=MODELE,
-            max_tokens=16000,
-            betas=["server-side-fallback-2026-07-01"],
-            fallbacks="default",
-            thinking={"type": "adaptive"},
-            output_config={"effort": "medium"},
-            system=[{"type": "text", "text": SYSTEME, "cache_control": {"type": "ephemeral"}}]
-                   + ([{"type": "text", "text": profil}] if profil else []),
-            tools=outils,
-            messages=messages,
-        )
+        with appel_moteur():            # le temps réseau du grand moteur, compté à part dans la réponse
+            reponse = client.beta.messages.create(
+                model=MODELE,
+                max_tokens=16000,
+                betas=["server-side-fallback-2026-07-01"],
+                fallbacks="default",
+                thinking={"type": "adaptive"},
+                output_config={"effort": "medium"},
+                system=[{"type": "text", "text": SYSTEME, "cache_control": {"type": "ephemeral"}}]
+                       + ([{"type": "text", "text": profil}] if profil else []),
+                tools=outils,
+                messages=messages,
+            )
         messages.append({"role": "assistant", "content": reponse.content})
         for bloc in reponse.content:
             if bloc.type == "server_tool_use" or bloc.type.endswith("code_execution_tool_result"):
@@ -352,8 +354,9 @@ def converser_openai(client, moteur, messages, max_tours=8, journal=None, profil
     config = MOTEURS[moteur]
     systeme = [{"role": "system", "content": SYSTEME + ("\n\n" + profil if profil else "")}]
     for tour in range(max_tours):
-        reponse = client.chat.completions.create(model=config["modele"], messages=systeme + messages,
-                                                 tools=OUTILS_OPENAI, extra_body=config.get("extra_body"))
+        with appel_moteur():
+            reponse = client.chat.completions.create(model=config["modele"], messages=systeme + messages,
+                                                     tools=OUTILS_OPENAI, extra_body=config.get("extra_body"))
         choix = reponse.choices[0]
         message = choix.message
         en_texte = None if message.tool_calls else appel_outil_en_texte(message.content)
@@ -464,8 +467,9 @@ def repondre_local(client, moteur, messages, sources=None, journal=None):
     systeme = CONSIGNE_REFORMULATION + (f"\n\nSOURCES (lectures d'IA AISSA) :\n{sources}" if sources else
                                         "\n\nSOURCES : aucune lecture sur ce sujet.")
     historique = [m for m in messages if m["role"] in ("user", "assistant") and isinstance(m.get("content"), str)][-6:]
-    r = client.chat.completions.create(model=MOTEURS[moteur]["modele"], temperature=0.2, max_tokens=500,
-                                       messages=[{"role": "system", "content": systeme}, *historique])
+    with appel_moteur():
+        r = client.chat.completions.create(model=MOTEURS[moteur]["modele"], temperature=0.2, max_tokens=500,
+                                           messages=[{"role": "system", "content": systeme}, *historique])
     texte = re.sub(r"<think>.*?</think>", "", r.choices[0].message.content or "", flags=re.S).strip()
     douteux = nombres_non_sources(texte, f"{sources or ''} {question}")
     if journal is not None:

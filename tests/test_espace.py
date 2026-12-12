@@ -1940,3 +1940,34 @@ def test_heure_du_maroc_dans_le_chat_et_date_du_jour_marocaine():
     assert chrono.reponse_heure("bonjour", hiver) is None
     assert intention("quelle heure est-il ?") == "heure"
     assert "heure du Maroc" in penser("quelle heure est-il ?")[0]
+
+
+def test_temps_de_reponse_separe_le_grand_moteur_de_la_pensee_propre():
+    """Dans une réponse, l'attente du grand moteur est comptée à part : l'alerte 🐌 dit qui ralentit."""
+    import time
+    from ia_aissa import chrono
+    chrono.reinitialiser()
+    try:
+        with chrono.Chrono("Chat") as c:
+            chrono.marquer_reponse()
+            with chrono.appel_moteur():
+                time.sleep(0.05)
+        assert c.moteur >= 0.04
+        p = chrono.parts("Chat" + chrono.SUFFIXE_REPONSE)
+        assert p["n"] == 1 and p["moteur_p95"] >= 0.04 and p["part_moteur"] > 0.5
+        with chrono.appel_moteur():                           # hors d'une réponse : rien à compter, pas d'erreur
+            pass
+        chrono.reinitialiser()
+        maintenant = 1_800_000_000.0
+        for i in range(10):                                   # 20 s dont 18 s de grand moteur
+            chrono.enregistrer("Lent" + chrono.SUFFIXE_REPONSE, 20.0, maintenant - i)
+            chrono._PARTS.setdefault("Lent" + chrono.SUFFIXE_REPONSE, __import__("collections").deque()).append(
+                (maintenant - i, 20.0, 18.0))
+        alerte = next(a for a in chrono.alertes(maintenant) if a.startswith("🐌"))
+        assert "Grand moteur : 18.0 s, pensée propre : 2.0 s" in alerte and "90 %" in alerte
+        assert "c'est le grand moteur (appel réseau) qui ralentit" in alerte
+        assert chrono.coupable({"part_moteur": 0.2}).startswith("la pensée propre")
+        t = chrono.tableau().set_index("Page")
+        assert t.loc["Lent" + chrono.SUFFIXE_REPONSE, "Part du grand moteur"] == "90 %"
+    finally:
+        chrono.reinitialiser()

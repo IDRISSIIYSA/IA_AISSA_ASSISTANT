@@ -163,6 +163,10 @@ def temps_d_ouverture():
                 for m, s in PRECHAUFFAGE.items()) + ".")
         if len(t):
             st.dataframe(t, hide_index=True, width="stretch")
+            if "Part du grand moteur" in t:
+                st.caption("Réponses : « Grand moteur » = attente des appels réseau (Claude, autre moteur, modèle "
+                           "local) ; « Pensée propre » = le reste (cerveaux, lecture, calculs, affichage). Au-delà de "
+                           "50 % pour le moteur, c'est lui qui ralentit.")
         else:
             st.caption("Pas encore de mesure depuis le démarrage du serveur.")
         tendance = chrono.tendance(memoire())

@@ -36,6 +36,7 @@ MIN_MESURES_ALERTE = 5          # pas d'alerte sur une seule ouverture lente
 SUFFIXE_REPONSE = " — réponse"
 _MESURES = {}
 _DEMARRAGE = {}
+_PARTS = {}                     # page — réponse → (quand, durée totale, part du grand moteur) par réponse
 _COURANT = threading.local()    # le chronomètre de l'affichage en cours (un fil par session Streamlit)
 
 
@@ -67,12 +68,17 @@ class Chrono:
     def __enter__(self):
         self.debut = time.perf_counter()
         self.reponse = False
+        self.moteur = 0.0               # secondes passées à attendre le grand moteur (appels réseau)
         _COURANT.chrono = self
         return self
 
     def __exit__(self, *exc):
         _COURANT.chrono = None
-        enregistrer(self.page + (SUFFIXE_REPONSE if self.reponse else ""), time.perf_counter() - self.debut)
+        duree = time.perf_counter() - self.debut
+        enregistrer(self.page + (SUFFIXE_REPONSE if self.reponse else ""), duree)
+        if self.reponse:
+            _PARTS.setdefault(self.page + SUFFIXE_REPONSE, deque(maxlen=GARDER)).append(
+                (time.time(), duree, min(self.moteur, duree)))
         return False
 
 
@@ -81,6 +87,39 @@ def marquer_reponse():
     chrono = getattr(_COURANT, "chrono", None)
     if chrono is not None:
         chrono.reponse = True
+
+
+class appel_moteur:
+    """with appel_moteur(): client.….create(…) — le temps d'attente du grand moteur s'ajoute à la réponse en cours,
+    pour séparer ce qui vient du réseau de ce qui vient de la pensée propre (cerveaux, lecture, calculs)."""
+
+    def __enter__(self):
+        self.debut = time.perf_counter()
+        return self
+
+    def __exit__(self, *exc):
+        chrono = getattr(_COURANT, "chrono", None)
+        if chrono is not None:
+            chrono.moteur += time.perf_counter() - self.debut
+        return False
+
+
+def parts(page, maintenant=None, fenetre_s=FENETRE_ALERTE_S):
+    """Réponses de la page sur la fenêtre : 95e centile du grand moteur et de la pensée propre, et part du moteur
+    dans le temps total. None sans réponse mesurée."""
+    maintenant = maintenant or time.time()
+    d = [(t, m) for quand, t, m in _PARTS.get(page, ()) if maintenant - quand <= fenetre_s]
+    if not d:
+        return None
+    total = sum(t for t, _ in d)
+    return {"n": len(d), "moteur_p95": round(centile_95([m for _, m in d]), 2),
+            "propre_p95": round(centile_95([t - m for t, m in d]), 2),
+            "part_moteur": round(sum(m for _, m in d) / total, 3) if total else 0.0}
+
+
+def coupable(p):
+    """Qui ralentit : le grand moteur s'il prend plus de la moitié du temps des réponses, sinon la pensée propre."""
+    return "le grand moteur (appel réseau)" if p["part_moteur"] > 0.5 else "la pensée propre (cerveaux, lecture, calculs)"
 
 
 def centile_95(valeurs):
@@ -100,7 +139,10 @@ def tableau():
         p95 = centile_95(v)
         lignes.append({"Page": page, "Affichages mesurés": len(v), "Médiane (s)": round(statistics.median(v), 2),
                        "95e centile (s)": round(p95, 2), "Maximum (s)": round(v[-1], 2),
-                       "Objectif": f"{'✅' if p95 < objectif(page) else '⚠️'} < {objectif(page):.0f} s"})
+                       "Objectif": f"{'✅' if p95 < objectif(page) else '⚠️'} < {objectif(page):.0f} s",
+                       **({"Grand moteur p95 (s)": p["moteur_p95"], "Pensée propre p95 (s)": p["propre_p95"],
+                           "Part du grand moteur": f"{p['part_moteur'] * 100:.0f} %"}
+                          if (p := parts(page, fenetre_s=float("inf"))) else {})})
     import pandas as pd                               # au premier tableau seulement : pas au démarrage
     return pd.DataFrame(lignes)
 
@@ -283,8 +325,12 @@ def alertes(maintenant=None):
         if len(jour) < MIN_MESURES_ALERTE or (p95 := centile_95(jour)) <= objectif(page):
             continue
         if page.endswith(SUFFIXE_REPONSE):
+            p = parts(page, maintenant)
+            detail = (f" Grand moteur : {p['moteur_p95']:.1f} s, pensée propre : {p['propre_p95']:.1f} s (95e "
+                      f"centiles) ; le grand moteur prend {p['part_moteur'] * 100:.0f} % du temps : c'est {coupable(p)} qui "
+                      "ralentit." if p else "")
             messages.append(f"🐌 Réponses de « {page[:-len(SUFFIXE_REPONSE)]} » : 95e centile de {p95:.1f} s sur les "
-                            f"dernières 24 heures ({len(jour)} réponses, objectif < {OBJECTIF_REPONSE_S:.0f} s). "
+                            f"dernières 24 heures ({len(jour)} réponses, objectif < {OBJECTIF_REPONSE_S:.0f} s).{detail} "
                             "Pistes : grand moteur lent ou en panne (dernier appel ci-dessous), cerveaux chargés au "
                             "premier usage, index de lecture reconstruit, analyse d'un gros fichier.")
         else:
@@ -297,3 +343,4 @@ def alertes(maintenant=None):
 def reinitialiser():
     _MESURES.clear()
     _DEMARRAGE.clear()
+    _PARTS.clear()
