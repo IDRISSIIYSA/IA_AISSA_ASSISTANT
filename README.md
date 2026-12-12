@@ -165,7 +165,8 @@ Face à une formulation nouvelle, sa confiance baisse : l'assistante vérifie et
   Sa bulle garde environ 400 caractères, coupés à la fin d'une phrase ; une réponse plus longue se déplie sous
   l'alien avec « 📖 Lire la suite ».
 - **Reconnaissance** : il reconnaît les personnes autorisées à la caméra (OpenCV YuNet + SFace, sur le serveur ;
-  seules les empreintes sont gardées, dans la mémoire) et les salue selon l'heure du Maroc.
+  seules les empreintes sont gardées, dans la mémoire) et les salue selon l'heure du Maroc. À « quelle heure est-il ? », il répond par l'heure légale du Maroc (GMT
+  depuis le 20/09/2026) et la date du jour ; échéances, quotas et sauvegardes suivent aussi la date marocaine.
 - **Mémoire** : en ouvrant une conversation, il rappelle la précédente et ce qu'il sait de vous.
 - **Étude autonome** (`ia_aissa/autonomie.py`) : chaque question à laquelle il ne sait pas répondre avec
   assurance devient une lacune ; dès trois lacunes, il les étudie seul avec son moteur de conversation,

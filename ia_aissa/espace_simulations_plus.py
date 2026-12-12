@@ -7,6 +7,7 @@ import datetime
 
 import streamlit as st
 
+from .chrono import aujourdhui_au_maroc
 from . import baremes as B
 from . import connaissances as K
 from . import decortiqueur as D
@@ -25,7 +26,7 @@ def liste(texte):
 
 
 def construire_plus(nom, memoire, c):
-    aujourdhui = datetime.date.today()
+    aujourdhui = aujourdhui_au_maroc()
     # ------------------------------------------------------------------ Mes obligations
     if nom == "Mes impôts et déclarations (calendrier)":
         st.caption("Dites-moi qui vous êtes : je vous dis ce que vous payez, ce que vous déclarez, quand, et je vous "

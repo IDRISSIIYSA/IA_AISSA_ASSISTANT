@@ -17,6 +17,7 @@ import os
 import re
 import tempfile
 
+from .chrono import aujourdhui_au_maroc
 from .bibliotheque import ErreurBroutage
 
 PORTAIL = "https://data.gov.ma"
@@ -166,7 +167,7 @@ def a_reformater_de(memoire, lus):
 
 def repas_donnees_maroc(memoire, brouteur=None, aujourdhui=None, forcer=False, max_tableaux=MAX_TABLEAUX):
     """Catalogues et tableaux officiels, rangés dans sa mémoire de lecture (au plus une fois par semaine)."""
-    aujourdhui = aujourdhui or datetime.date.today()
+    aujourdhui = aujourdhui or aujourdhui_au_maroc()
     derniere = memoire.reglage("donnees_maroc:derniere")
     if derniere and not forcer:
         if (aujourdhui - datetime.date.fromisoformat(json.loads(derniere)["date"])).days < FREQUENCE_JOURS:

@@ -25,6 +25,7 @@ from datetime import date, datetime, timezone
 
 from sqlalchemy import func, insert, select
 
+from .chrono import aujourdhui_au_maroc
 from .memoire import meta
 
 FORMAT = 1
@@ -95,7 +96,7 @@ def alerte_sauvegarde(memoire, aujourdhui=None):
     """Message si aucune sauvegarde n'a été téléchargée depuis ALERTE_JOURS jours (base persistante seulement)."""
     if not getattr(memoire, "persistante", False):
         return None
-    aujourdhui = aujourdhui or date.today()
+    aujourdhui = aujourdhui or aujourdhui_au_maroc()
     d = derniere_sauvegarde(memoire)
     if d is None:
         return "💾 Aucune sauvegarde de la mémoire n'a encore été téléchargée : faites-en une (onglet 🕹️ Commandes)."
@@ -390,7 +391,7 @@ def noter_bibliotheque(memoire, aujourdhui=None, index_mo=None):
     """Un point par jour : passages en mémoire (total, lus seule sur le web) et mémoire de l'index de lecture s'il
     est déjà bâti (il ne l'est jamais pour cette mesure). Contrôle d'abord en mémoire : la base n'est comptée qu'une
     fois par jour. Renvoie le point, ou None."""
-    jour = (aujourdhui or date.today()).isoformat()
+    jour = (aujourdhui or aujourdhui_au_maroc()).isoformat()
     if _DERNIER_JOUR["jour"] == jour:
         return None
     points = courbe_bibliotheque(memoire)

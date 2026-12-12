@@ -11,6 +11,7 @@ import calendar
 import datetime
 
 
+from .chrono import aujourdhui_au_maroc
 from . import connaissances as K
 from .reseaux import Paresseux
 
@@ -58,7 +59,7 @@ def calendrier(forme, annee, debut_activite, ca_annuel_ht, salaries, masse_brute
     des personnes physiques au résultat net réel ou simplifié (retenues à la source, sauf pour l'auto-entrepreneur) ;
     loyer_societe_mensuel : loyer versé à une société soumise à l'IS (retenue de 5 % dès juillet 2026 si le chiffre
     d'affaires atteint 500 MDH)."""
-    aujourdhui = aujourdhui or datetime.date.today()
+    aujourdhui = aujourdhui or aujourdhui_au_maroc()
     ev = []
 
     def ajouter(date, type_, obligation, montant, base):
@@ -304,7 +305,7 @@ def enregistrer_coches(memoire, utilisateur, tableau, aujourdhui=None):
     """Garde les coches du calendrier (colonne « ✅ Payée ») dans la même liste que « j'ai payé la CNSS » du chat :
     les nouvelles s'ajoutent à la fin (« annule mon dernier paiement » les retire), les décochées sont retirées.
     Rien n'est écrit si rien n'a changé. Renvoie (nombre cochées, nombre décochées)."""
-    aujourdhui = aujourdhui or datetime.date.today()
+    aujourdhui = aujourdhui or aujourdhui_au_maroc()
     liste = _liste_payees(memoire, utilisateur)
     payees = set(liste)
     dates = pd.to_datetime(tableau["Date limite"], format="%d/%m/%Y").dt.date
@@ -323,7 +324,7 @@ def rappel(profil, aujourdhui=None, horizon_jours=45, payees=frozenset()):
     """Échéances du mois en cours (et en retard de ce mois), puis celles des `horizon_jours` suivants ; les échéances
     cochées comme payées (`payees` : clés « AAAA-MM-JJ|obligation ») sont retirées.
     Renvoie {"ce_mois", "a_venir", "prochaine", "total_ce_mois", "payees": DataFrame des échéances du mois cochées}."""
-    aujourdhui = aujourdhui or datetime.date.today()
+    aujourdhui = aujourdhui or aujourdhui_au_maroc()
     debut = datetime.date.fromisoformat(profil["debut"])
     salaries = int(profil.get("salaries") or 0)
     masse = float(profil.get("masse") or 0)
@@ -362,7 +363,7 @@ def reponse_rappel(memoire, utilisateur, aujourdhui=None):
                 "d'affaires, salariés…). Ouvre **Simulations → Mes impôts et déclarations (calendrier)**, remplis-le et "
                 "clique sur « 💾 Retenir mon profil » : ensuite, demande-moi simplement « qu'est-ce que je dois payer ce "
                 "mois-ci ? ».", [])
-    aujourdhui = aujourdhui or datetime.date.today()
+    aujourdhui = aujourdhui or aujourdhui_au_maroc()
     r = rappel(profil, aujourdhui, payees=payees_de(memoire, utilisateur))
     dh = lambda v: f"{v:,.0f}".replace(",", " ") + " DH"
     mois = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre",
@@ -404,7 +405,7 @@ def marquer_payee(memoire, utilisateur, texte, aujourdhui=None):
     if not profil:
         return reponse_rappel(memoire, utilisateur, aujourdhui)[0], []
     import re
-    aujourdhui = aujourdhui or datetime.date.today()
+    aujourdhui = aujourdhui or aujourdhui_au_maroc()
     t = texte.lower()
     motifs = [o for q, o in PAIEMENTS if re.search(q, t)]
     if not motifs:
@@ -461,7 +462,7 @@ def rappel_discret(memoire, utilisateur, aujourdhui=None):
     profil = profil_de(memoire, utilisateur)
     if not profil:
         return None
-    aujourdhui = aujourdhui or datetime.date.today()
+    aujourdhui = aujourdhui or aujourdhui_au_maroc()
     r = rappel(profil, aujourdhui, horizon_jours=JOURS_RAPPEL_DISCRET, payees=payees_de(memoire, utilisateur))
     proches = [e for _, e in r["ce_mois"].iterrows() if (e["_date"] - aujourdhui).days < JOURS_RAPPEL_DISCRET]
     proches += [e for _, e in r["a_venir"].assign(

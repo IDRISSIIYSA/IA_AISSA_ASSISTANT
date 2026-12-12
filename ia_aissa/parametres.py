@@ -11,6 +11,7 @@ import datetime
 import json
 
 
+from .chrono import aujourdhui_au_maroc
 from . import baremes as B
 from . import connaissances as K
 from . import obligations as O
@@ -112,7 +113,7 @@ def afficher_valeur(valeur, unite):
 
 def registre(memoire=None, aujourdhui=None):
     """Le tableau de tous les taux en vigueur, avec leur origine et leur statut de vérification."""
-    aujourdhui = aujourdhui or datetime.date.today()
+    aujourdhui = aujourdhui or aujourdhui_au_maroc()
     verifie = datetime.datetime.strptime(VERIFIE_LE, "%d/%m/%Y").date()
     lignes = []
     for cle, module, attribut, libelle, unite, depuis, texte, source in PARAMETRES:
@@ -133,7 +134,7 @@ def registre(memoire=None, aujourdhui=None):
 
 def alertes(memoire=None, aujourdhui=None):
     """Ce qui doit être mis à jour : loi de finances de l'année non intégrée, taux à revérifier."""
-    aujourdhui = aujourdhui or datetime.date.today()
+    aujourdhui = aujourdhui or aujourdhui_au_maroc()
     messages = []
     annees_ir = B.annees_couvertes("ir", memoire)
     if aujourdhui.year > max(annees_ir):

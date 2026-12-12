@@ -17,6 +17,7 @@ affichage.
 import importlib.abc
 import importlib.machinery
 import os
+import re
 import statistics
 import sys
 import threading
@@ -189,6 +190,34 @@ def heure_du_maroc(maintenant=None):
     elif local is None:
         local = datetime.datetime.fromtimestamp(instant, datetime.timezone(datetime.timedelta(hours=1)))
     return local
+
+
+def aujourdhui_au_maroc(maintenant=None):
+    """La date du jour au Maroc (le serveur tourne en UTC : vers minuit, date.today() peut se tromper d'un jour)."""
+    return heure_du_maroc(maintenant).date()
+
+
+def nom_du_fuseau(local):
+    """« GMT » ou « GMT+1 » selon le décalage réellement appliqué."""
+    heures = int(local.utcoffset().total_seconds() // 3600)
+    return "GMT" if heures == 0 else f"GMT{heures:+d}"
+
+
+JOURS = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
+MOIS = ("janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre",
+        "décembre")
+QUESTION_HEURE = re.compile(r"(quelle heure|l'heure (qu'il est|actuelle|au maroc|exacte)|il est quelle heure|"
+                            r"\bheure est[- ]il\b|ch(h|ch)?al (f|fi) ssa3a|chhal ssa3a|ach (hiya|hia) ssa3a|"
+                            r"(quel jour|quelle date) (sommes[- ]nous|on est|est[- ]on|aujourd'hui))", re.I)
+
+
+def reponse_heure(texte, maintenant=None):
+    """« Quelle heure est-il ? » : l'heure légale du Maroc, avec son fuseau. None si ce n'est pas la question."""
+    if not QUESTION_HEURE.search(texte or "") or re.search(r"\d|\bà quelle heure\b", texte, re.I):   # « à quelle heure ferme… » : autre chose
+        return None
+    local = heure_du_maroc(maintenant)
+    date = f"{JOURS[local.weekday()]} {local.day}{'er' if local.day == 1 else ''} {MOIS[local.month - 1]} {local.year}"
+    return f"Il est **{local:%H:%M}**, heure du Maroc ({nom_du_fuseau(local)}) — nous sommes le {date}."
 
 
 def resume(maintenant=None, fenetre_s=FENETRE_ALERTE_S):

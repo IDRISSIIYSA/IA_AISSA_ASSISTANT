@@ -466,6 +466,11 @@ def penser(texte, memoire=None, conclusion=None, precedente=None, utilisateur=No
         if motif.search(texte) and len(texte.split()) <= 6:
             return reponse, ["Petite conversation reconnue."], 0.95
 
+    from .chrono import reponse_heure
+    heure = reponse_heure(texte)
+    if heure:                                          # l'horloge du serveur est en UTC : l'heure légale du Maroc
+        return heure, ["Tu demandes l'heure : je donne l'heure légale du Maroc, pas celle du serveur."], 0.99
+
     sujet_evolution = evolution(texte)
     calcul = None if sujet_evolution else calculer(texte)
     if calcul:

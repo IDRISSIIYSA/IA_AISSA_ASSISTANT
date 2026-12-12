@@ -16,6 +16,7 @@ from urllib.parse import urlparse
 
 import streamlit as st
 
+from .chrono import aujourdhui_au_maroc
 from . import coffre
 from .acces import verifier_acces
 from .assistant import (MOTEURS, NIVEAUX, ClientParesseux, client_moteur, converser_moteur, meta_conscience,
@@ -577,7 +578,6 @@ QUOTA_VISITEUR = 30                 # messages par visiteur et par jour avec le 
 def moteur_pour_visiteur(utilisateur):
     """Visiteurs : le grand moteur de l'application (clé de l'admin) dans la limite du quota quotidien, sinon
     la pensée propre d'IA AISSA. Renvoie (moteur, config, clé API ou None, messages restants)."""
-    from datetime import date
     from . import admin
     mem = memoire()
     if (admin.valeur_app(mem, "VISITEURS_MOTEUR") or "oui") == "non":
@@ -586,7 +586,7 @@ def moteur_pour_visiteur(utilisateur):
     if local:                           # son propre modèle : gratuit, donc sans quota
         return local, MOTEURS[local], secret(MOTEURS[local]["secret"]), 999
     quota = int(admin.valeur_app(mem, "QUOTA_VISITEUR") or QUOTA_VISITEUR)
-    utilises = int(mem.reglage(f"quota:{date.today().isoformat()}:{utilisateur}") or 0)
+    utilises = int(mem.reglage(f"quota:{aujourdhui_au_maroc().isoformat()}:{utilisateur}") or 0)
     for moteur, config in MOTEURS.items():
         if secret(config["secret"]):
             return moteur, config, (secret(config["secret"]) if utilises < quota else None), max(0, quota - utilises)
@@ -594,9 +594,8 @@ def moteur_pour_visiteur(utilisateur):
 
 
 def compter_message_visiteur(utilisateur):
-    from datetime import date
     mem = memoire()
-    cle = f"quota:{date.today().isoformat()}:{utilisateur}"
+    cle = f"quota:{aujourdhui_au_maroc().isoformat()}:{utilisateur}"
     mem.definir_reglage(cle, str(int(mem.reglage(cle) or 0) + 1))
 
 
@@ -1056,6 +1055,11 @@ def traiter(r, utilisateur, texte, fichiers):
         exacte = reponse_article(texte, mem, utilisateur)
         if exacte:                      # intitulé et lien vérifiés avant tout moteur, puis le texte lu
             return exacte[0], [], [{"outil": "pensee_propre", "entree": "article du CGI 2026"}], "comptable", "normal"
+    if voulu == "heure":
+        from .chrono import reponse_heure
+        heure = reponse_heure(texte)
+        if heure:                       # l'heure légale du Maroc, jamais celle du serveur (UTC)
+            return heure, [], [{"outil": "pensee_propre", "entree": "heure du Maroc"}], "compagnon", "normal"
     if voulu == "taux_bareme":
         from .baremes import reponse_taux
         bareme = reponse_taux(texte, mem)

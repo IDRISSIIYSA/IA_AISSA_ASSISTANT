@@ -13,6 +13,7 @@ Maroc en 2025 » en citant la source et l'année. Mise à jour au plus une fois 
 import datetime
 import json
 
+from .chrono import aujourdhui_au_maroc
 from .bibliotheque import ErreurBroutage
 
 SOURCE = "Banque mondiale — Indicateurs du développement (Maroc)"
@@ -70,7 +71,7 @@ def lire_banque_mondiale(brouteur, annees=6):
 
 def repas_donnees_ouvertes(memoire, brouteur=None, aujourdhui=None, forcer=False):
     """Met à jour sa mémoire de lecture avec les dernières données ouvertes (au plus une fois par semaine)."""
-    aujourdhui = aujourdhui or datetime.date.today()
+    aujourdhui = aujourdhui or aujourdhui_au_maroc()
     derniere = memoire.reglage("donnees_ouvertes:derniere")
     if derniere and not forcer:
         avant = datetime.date.fromisoformat(json.loads(derniere)["date"])

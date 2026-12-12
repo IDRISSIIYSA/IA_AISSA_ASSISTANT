@@ -641,9 +641,9 @@ def test_pensee_propre_sure_repond_sans_api_et_source_affichee(tmp_path, monkeyp
     appels = []
     monkeypatch.setattr(I, "converser_moteur", lambda *a, **k: appels.append(1) or "La capitale du Japon est Tokyo.")
     at = AppTest.from_file(str(RACINE / "controle_gestion_ia.py"), default_timeout=300).run()
-    from datetime import date
+    from ia_aissa.chrono import aujourdhui_au_maroc
     from ia_aissa.partage import memoire
-    quota = f"quota:{date.today().isoformat()}:{at.session_state['utilisateur']}"
+    quota = f"quota:{aujourdhui_au_maroc().isoformat()}:{at.session_state['utilisateur']}"
     avant = memoire().reglage(quota)
     at.chat_input[0].set_value("Calcule mon IR pour un revenu net imposable de 120000 DH").run()
     assert not appels and "18 800" in at.chat_message[-1].markdown[1].value          # sa pensée propre, sans API
@@ -1919,3 +1919,24 @@ def test_donnees_maroc_relit_une_fois_les_tableaux_de_l_ancien_format(tmp_path):
     b.lus.clear()
     D.repas_donnees_maroc(mem, b, datetime.date(2026, 12, 10), max_tableaux=1)
     assert b.lus == ["jeu4.xlsx"]                                       # une seule fois
+
+
+def test_heure_du_maroc_dans_le_chat_et_date_du_jour_marocaine():
+    """« Quelle heure est-il ? » : l'heure légale du Maroc avec son fuseau, jamais l'horloge UTC du serveur."""
+    import datetime
+    from ia_aissa import chrono
+    from ia_aissa.espace import intention
+    from ia_aissa.pensee import penser
+    utc = datetime.timezone.utc
+    ete = datetime.datetime(2026, 6, 1, 23, 30, tzinfo=utc).timestamp()      # GMT+1 : déjà le 2 juin au Maroc
+    hiver = datetime.datetime(2026, 12, 1, 9, 5, tzinfo=utc).timestamp()
+    assert chrono.aujourdhui_au_maroc(ete) == datetime.date(2026, 6, 2)
+    assert chrono.reponse_heure("quelle heure est-il ?", ete) == \
+        "Il est **00:30**, heure du Maroc (GMT+1) — nous sommes le mardi 2 juin 2026."
+    assert chrono.reponse_heure("Il est quelle heure ?", hiver) == \
+        "Il est **09:05**, heure du Maroc (GMT) — nous sommes le mardi 1er décembre 2026."
+    assert chrono.reponse_heure("à quelle heure ferme la CNSS ?", hiver) is None
+    assert chrono.reponse_heure("quelle heure pour 3 rendez-vous ?", hiver) is None
+    assert chrono.reponse_heure("bonjour", hiver) is None
+    assert intention("quelle heure est-il ?") == "heure"
+    assert "heure du Maroc" in penser("quelle heure est-il ?")[0]

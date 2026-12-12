@@ -13,6 +13,7 @@ import json
 import re
 import threading
 
+from .chrono import aujourdhui_au_maroc
 from .bibliotheque import ErreurBroutage, digerer
 
 MOTS_VIDES = set("""quel quelle quels quelles qui que quoi qu est ce c comment combien pourquoi où ou quand le la les l un
@@ -78,7 +79,7 @@ def liens_utiles(question, liens, n=LIENS_GARDES):
 
 def nourrir_du_jour(memoire, moteur_config=None, client=None, brouteur=None, aujourdhui=None, forcer=False):
     """Un repas par jour, tiré de ses lacunes. Renvoie le bilan (déjà fait aujourd'hui : le bilan du jour)."""
-    jour = (aujourdhui or datetime.date.today()).isoformat()
+    jour = (aujourdhui or aujourdhui_au_maroc()).isoformat()
     deja = memoire.reglage(f"nourri:{jour}")
     if deja and not forcer:
         return {**json.loads(deja), "deja": True}
@@ -182,7 +183,7 @@ def nourrir_du_jour(memoire, moteur_config=None, client=None, brouteur=None, auj
 
 def nourrir_en_arriere_plan(memoire, moteur_config=None, fabrique_client=lambda: None):
     """À chaque visite : lance le repas du jour en arrière-plan s'il n'a pas eu lieu (la page n'attend pas)."""
-    if memoire.reglage(f"nourri:{datetime.date.today().isoformat()}") or not _EN_COURS.acquire(blocking=False):
+    if memoire.reglage(f"nourri:{aujourdhui_au_maroc().isoformat()}") or not _EN_COURS.acquire(blocking=False):
         return False
 
     def repas():

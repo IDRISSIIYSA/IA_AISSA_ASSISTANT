@@ -7,6 +7,7 @@ import datetime
 
 import streamlit as st
 
+from .chrono import aujourdhui_au_maroc
 from . import baremes as B
 from . import connaissances as K
 from . import simulations as S
@@ -456,7 +457,7 @@ def construire(nom, memoire):
         taux = c[1].number_input("Taux annuel (%)", 0.0, 30.0, 5.0, 0.1, key="cr_taux") / 100
         ans = c[2].number_input("Durée (ans)", 1, 30, 10, key="cr_ans")
         c2 = st.columns(4)
-        deblocage = c2[0].date_input("Date de déblocage", value=datetime.date.today(), key="cr_date", format="DD/MM/YYYY")
+        deblocage = c2[0].date_input("Date de déblocage", value=aujourdhui_au_maroc(), key="cr_date", format="DD/MM/YYYY")
         differe = c2[1].number_input("Différé (mois, intérêts seuls)", 0, 36, 0, key="cr_diff")
         assurance = c2[2].number_input("Assurance (DH/mois)", 0.0, value=0.0, step=10.0, key="cr_ass")
         frais = c2[3].number_input("Frais de dossier (DH)", 0.0, value=0.0, step=100.0, key="cr_frais")
@@ -503,7 +504,7 @@ def construire(nom, memoire):
         versement = c[0].number_input("Versement mensuel (DH)", 0.0, value=500.0, step=100.0, key="ep_ver")
         taux = c[1].number_input("Rendement annuel (%)", 0.0, 20.0, 4.0, 0.1, key="ep_taux") / 100
         ans = c[2].number_input("Durée (ans)", 1, 50, 10, key="ep_ans")
-        debut_ep = st.number_input("Année du premier versement", 2000, 2100, datetime.date.today().year, key="ep_deb")
+        debut_ep = st.number_input("Année du premier versement", 2000, 2100, aujourdhui_au_maroc().year, key="ep_deb")
         x = S.epargne(versement, taux, ans, annee_debut=debut_ep)
         conseils = [f"Commencer tôt compte plus que le montant : sur {ans} ans, les intérêts représentent "
                     f"{x['interets'] / max(x['capital_final'], 1):.0%} du capital final.",
@@ -578,7 +579,7 @@ def construire(nom, memoire):
                                                    "80000; 85000; 80000", key="tr_d")
         try:
             lire = lambda t: [float(v.replace(" ", "").replace(",", ".")) for v in t.split(";") if v.strip()]
-            depart = st.date_input("Premier mois du plan", value=datetime.date.today().replace(day=1), key="tr_m",
+            depart = st.date_input("Premier mois du plan", value=aujourdhui_au_maroc().replace(day=1), key="tr_m",
                                    format="DD/MM/YYYY")
             x = S.tresorerie(solde, lire(enc), lire(dec), depart)
         except ValueError:
