@@ -15,9 +15,11 @@ En ligne de commande :
     python -m ia_aissa.affinage mesurer --modele qwen2.5:3b       # avec Ollama (OLLAMA_URL, sinon localhost:11434)
     python -m ia_aissa.affinage mesurer --modele qwen2.5:3b --garder avant      # gardée en base pour l'administration
     python -m ia_aissa.affinage mesurer --modele ia-aissa-local --garder apres
+    python -m ia_aissa.affinage mesurer --grand-moteur --garder reference    # même jeu, grand moteur (clé API)
 
 L'administration (onglet 📈 Apprentissage) montre le nombre de corrections utilisables (affinage conseillé à partir de
-SEUIL_AFFINAGE), télécharge le jeu JSONL et compare les mesures gardées AVANT et APRÈS.
+SEUIL_AFFINAGE), télécharge le jeu JSONL et compare les mesures gardées AVANT et APRÈS, puis les situe par rapport
+au grand moteur mesuré sur le même jeu, avec les mêmes sources et la même consigne (« référence »).
 """
 
 import json
@@ -27,6 +29,7 @@ from .assistant import CONSIGNE_REFORMULATION, nombres_non_sources
 
 SEUIL_AFFINAGE = 20              # corrections validées utilisables avant de lancer l'affinage (sinon trop peu d'exemples)
 CLE_MESURES = "affinage:mesures"
+MOMENTS = ("avant", "après", "référence")      # référence : le grand moteur, sur le même jeu
 
 REFUS = ("Je n'ai pas de source sûre pour répondre à cela. Je préfère ne rien inventer : vérifiez dans le texte "
          "officiel, ou utilisez les simulations et guides d'IA AISSA.")
@@ -112,14 +115,30 @@ def mesures(memoire):
 
 def garder_mesure(memoire, modele, bilan, moment):
     """Garde une mesure (moment : « avant » ou « après » l'affinage) pour le tableau de bord ; les 50 dernières."""
-    moment = {"apres": "après"}.get(moment, moment)
-    if moment not in ("avant", "après"):
-        raise ValueError("moment : « avant » ou « après »")
+    moment = {"apres": "après", "reference": "référence"}.get(moment, moment)
+    if moment not in MOMENTS:
+        raise ValueError("moment : « avant », « après » ou « référence » (grand moteur)")
     liste = mesures(memoire) + [{"date": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M"), "modele": modele,
                                  "moment": moment, "questions": bilan["questions"],
                                  "avec_chiffre_non_source": bilan["avec_chiffre_non_source"], "taux": bilan["taux"]}]
     memoire.definir_reglage(CLE_MESURES, json.dumps(liste[-50:], ensure_ascii=False))
     return liste[-1]
+
+
+def reference(liste):
+    """La dernière mesure du grand moteur sur le même jeu (ou None) : le repère du modèle local."""
+    return next((m for m in reversed(liste) if m["moment"] == "référence"), None)
+
+
+def situer(local, ref):
+    """Écart en points du modèle local (après, sinon avant) par rapport au grand moteur, et une phrase."""
+    if not local or not ref:
+        return None, None
+    ecart = round((local["taux"] - ref["taux"]) * 100, 1)
+    phrase = ("aussi honnête que le grand moteur" if ecart == 0 else
+              f"{abs(ecart):.1f} points {'au-dessus' if ecart > 0 else 'au-dessous'} du grand moteur "
+              f"({'plus' if ecart > 0 else 'moins'} de chiffres non sourcés)")
+    return ecart, phrase
 
 
 def comparaison(liste):
@@ -142,6 +161,36 @@ def mesurer(repondre, questions=QUESTIONS_MESURE):
             "taux": round(fautives / len(details), 3) if details else 0.0, "details": details}
 
 
+def consigne(sources):
+    """La consigne du modèle local, avec ses SOURCES : la même pour tous les modèles mesurés."""
+    return CONSIGNE_REFORMULATION + (f"\n\nSOURCES (lectures d'IA AISSA) :\n{sources}" if sources else
+                                     "\n\nSOURCES : aucune lecture sur ce sujet.")
+
+
+def repondre_avec_grand_moteur(moteur, cle_api, memoire=None, client=None):
+    """Fonction de réponse pour `mesurer` : le grand moteur reçoit exactement ce que reçoit le modèle local (consigne,
+    sources, question ; ni outils ni réflexion longue), pour que les deux taux se comparent. 400 jetons au plus."""
+    from .assistant import MOTEURS, client_moteur, preparer_local
+    from .chrono import appel_moteur
+    config = MOTEURS[moteur]
+    client = client or client_moteur(moteur, cle_api)
+
+    def repondre(question):
+        _, sources = preparer_local(question, memoire)
+        with appel_moteur():
+            if config["type"] == "anthropic":
+                r = client.messages.create(model=config["modele"], max_tokens=400, system=consigne(sources),
+                                           messages=[{"role": "user", "content": question}])
+                texte = "".join(getattr(b, "text", "") for b in r.content)
+            else:
+                r = client.chat.completions.create(model=config["modele"], temperature=0.2, max_tokens=400,
+                                                   messages=[{"role": "system", "content": consigne(sources)},
+                                                             {"role": "user", "content": question}])
+                texte = r.choices[0].message.content or ""
+        return texte, sources
+    return repondre
+
+
 def repondre_avec_ollama(modele, adresse=None, memoire=None):
     """Fonction de réponse pour `mesurer` : sources d'IA AISSA (lectures) + modèle local, comme en production."""
     import os
@@ -154,10 +203,8 @@ def repondre_avec_ollama(modele, adresse=None, memoire=None):
 
     def repondre(question):
         _, sources = preparer_local(question, memoire)       # mesure du modèle seul : on ignore la réponse sûre
-        systeme = CONSIGNE_REFORMULATION + (f"\n\nSOURCES (lectures d'IA AISSA) :\n{sources}" if sources else
-                                            "\n\nSOURCES : aucune lecture sur ce sujet.")
         r = client.chat.completions.create(model=modele, temperature=0.2, max_tokens=400,
-                                           messages=[{"role": "system", "content": systeme},
+                                           messages=[{"role": "system", "content": consigne(sources)},
                                                      {"role": "user", "content": question}])
         return r.choices[0].message.content or "", sources
     return repondre
@@ -175,14 +222,26 @@ if __name__ == "__main__":
     mz = sous.add_parser("mesurer")
     mz.add_argument("--modele", default="qwen2.5:3b")
     mz.add_argument("--adresse", default=None)
-    mz.add_argument("--garder", choices=["avant", "apres"], default=None,
+    mz.add_argument("--grand-moteur", action="store_true",
+                    help="mesure le premier grand moteur dont la clé est donnée (ANTHROPIC_API_KEY…) au lieu d'Ollama")
+    mz.add_argument("--garder", choices=["avant", "apres", "reference"], default=None,
                     help="garde la mesure en base, pour la comparaison AVANT / APRÈS de l'administration")
     args = parser.parse_args()
     mem = Memoire(adresse_memoire())
     if args.action == "exporter":
         print(json.dumps(exporter(mem, args.fichier), ensure_ascii=False))
     else:
-        bilan = mesurer(repondre_avec_ollama(args.modele, args.adresse, mem))
+        if args.grand_moteur:
+            import os
+
+            from .assistant import MOTEURS
+            args.modele = next((m for m, c in MOTEURS.items() if not c.get("local") and os.environ.get(c["secret"])),
+                               None)
+            if not args.modele:
+                parser.error("aucune clé de grand moteur dans l'environnement (ANTHROPIC_API_KEY, OPENAI_API_KEY…)")
+            bilan = mesurer(repondre_avec_grand_moteur(args.modele, os.environ[MOTEURS[args.modele]["secret"]], mem))
+        else:
+            bilan = mesurer(repondre_avec_ollama(args.modele, args.adresse, mem))
         print(f"{args.modele} : {bilan['avec_chiffre_non_source']}/{bilan['questions']} réponses avec un chiffre non "
               f"sourcé (taux {bilan['taux']:.0%})")
         if args.garder:

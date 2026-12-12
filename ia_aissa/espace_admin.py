@@ -313,14 +313,34 @@ def affinage_du_modele_local(mem):
                            mime="application/jsonl", key="affinage_jsonl",
                            help="Corrections validées + exemples de refus, au format du modèle local.")
         avant, apres, ecart = A.comparaison(e["mesures"])
-        if avant or apres:
+        ref = A.reference(e["mesures"])
+        if avant or apres or ref:
             c = st.columns(3)
             c[0].metric("Chiffres non sourcés — avant", f"{avant['taux']:.0%}" if avant else "—",
                         help=avant and f"{avant['modele']}, le {avant['date']}")
             c[1].metric("Après l'affinage", f"{apres['taux']:.0%}" if apres else "—",
                         delta=f"{ecart:+.1f} points" if ecart is not None else None, delta_color="inverse",
                         help=apres and f"{apres['modele']}, le {apres['date']}")
+            c[2].metric("Grand moteur (référence)", f"{ref['taux']:.0%}" if ref else "—",
+                        help=ref and f"{ref['modele']}, le {ref['date']} — mêmes questions, sources et consigne")
+            ecart_ref, phrase = A.situer(apres or avant, ref)
+            if phrase:
+                st.caption(f"Le modèle local ({(apres or avant)['modele']}) est {phrase}.")
             st.dataframe(e["mesures"][::-1], hide_index=True, width="stretch")
+        from .assistant import MOTEURS
+        from .partage import secret
+        grand = next((m for m, cfg in MOTEURS.items() if not cfg.get("local") and secret(cfg["secret"])), None)
+        if grand and st.button(f"📏 Mesurer le grand moteur sur le même jeu ({len(A.QUESTIONS_MESURE)} questions, "
+                               "400 jetons au plus chacune)", key="affinage_reference"):
+            with st.spinner(f"{grand} répond aux {len(A.QUESTIONS_MESURE)} questions de mesure…"):
+                try:
+                    bilan = A.mesurer(A.repondre_avec_grand_moteur(grand, secret(MOTEURS[grand]["secret"]), mem))
+                except Exception as erreur:            # clé refusée, réseau : on le dit, rien n'est gardé
+                    st.error(f"Mesure impossible : {type(erreur).__name__}")
+                else:
+                    A.garder_mesure(mem, grand, bilan, "référence")
+                    st.success(f"{grand} : {bilan['avec_chiffre_non_source']}/{bilan['questions']} réponses avec un "
+                               f"chiffre non sourcé ({bilan['taux']:.0%}). Mesure gardée comme référence.")
         st.caption("Sur le serveur avec carte graphique (deploy/README.md) : python -m ia_aissa.affinage mesurer "
                    "--modele qwen2.5:3b --garder avant ; python deploy/affiner_lora.py affinage.jsonl ; puis "
                    "--modele ia-aissa-local --garder apres. Les mesures apparaissent ici.")

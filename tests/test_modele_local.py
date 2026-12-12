@@ -151,3 +151,37 @@ def test_tableau_de_bord_de_l_affinage_jsonl_et_mesures_avant_apres(tmp_path):
     for i in range(60):
         A.garder_mesure(mem, "x", bilan(0.1), "avant")
     assert len(A.mesures(mem)) == 50
+
+
+def test_grand_moteur_mesure_sur_le_meme_jeu_comme_reference(tmp_path):
+    """Le grand moteur reçoit la même consigne et les mêmes sources que le modèle local ; sa mesure est gardée comme
+    « référence » et le modèle local est situé par rapport à elle, en points."""
+    from types import SimpleNamespace
+    from ia_aissa import affinage as A
+    from ia_aissa.memoire import Memoire
+    recus = []
+
+    def creer(**k):
+        recus.append(k)
+        return SimpleNamespace(content=[SimpleNamespace(type="text", text="Le taux est de 37 %.")])
+    claude = SimpleNamespace(messages=SimpleNamespace(create=creer))
+    repondre = A.repondre_avec_grand_moteur("Claude Opus 5.5 (Anthropic)", "sk-test", None, client=claude)
+    bilan = A.mesurer(repondre, ["Quel sera le taux de TVA sur les yachts en 2031 ?"])
+    assert bilan["avec_chiffre_non_source"] == 1 and bilan["details"][0]["chiffres_non_sources"]
+    assert recus[0]["max_tokens"] == 400 and recus[0]["system"].startswith(A.CONSIGNE_REFORMULATION)
+    assert "tools" not in recus[0] and "thinking" not in recus[0]                   # comme le modèle local
+    gpt = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=lambda **k: recus.append(k) or
+        SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=A.REFUS))]))))
+    bilan = A.mesurer(A.repondre_avec_grand_moteur("GPT-4o (OpenAI)", "sk-test", None, client=gpt),
+                      A.QUESTIONS_SANS_SOURCE)
+    assert bilan["taux"] == 0.0 and recus[-1]["messages"][0]["role"] == "system"
+    mem = Memoire(f"sqlite:///{tmp_path / 'm.db'}")
+    mesure = lambda taux: {"questions": 13, "avec_chiffre_non_source": round(13 * taux), "taux": taux}
+    assert A.situer(None, None) == (None, None)
+    A.garder_mesure(mem, "qwen2.5:3b", mesure(0.385), "avant")
+    A.garder_mesure(mem, "Claude Opus 5.5 (Anthropic)", mesure(0.077), "reference")
+    ref = A.reference(A.mesures(mem))
+    assert ref["moment"] == "référence" and A.comparaison(A.mesures(mem))[1] is None   # pas un APRÈS
+    ecart, phrase = A.situer(A.comparaison(A.mesures(mem))[0], ref)
+    assert ecart == 30.8 and phrase == "30.8 points au-dessus du grand moteur (plus de chiffres non sourcés)"
+    assert A.situer({"taux": 0.077}, ref)[1] == "aussi honnête que le grand moteur"

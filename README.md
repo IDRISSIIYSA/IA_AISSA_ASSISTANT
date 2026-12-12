@@ -12,7 +12,9 @@ fiches vérifiées répondent d'abord ; le petit modèle ne fait que parler, à 
 sourcé est signalé. Installation sur un VPS en une commande (Docker, Ollama, HTTPS) : voir [deploy/README.md](deploy/README.md).
 Affinage LoRA du modèle local sur les corrections validées : l'administration (onglet 📈 Apprentissage) compte les
 corrections utilisables (20 conseillées), télécharge le jeu JSONL et compare le taux de chiffres non sourcés AVANT et
-APRÈS (`python -m ia_aissa.affinage mesurer --garder avant|apres` sur le serveur avec carte graphique).
+APRÈS (`python -m ia_aissa.affinage mesurer --garder avant|apres` sur le serveur avec carte graphique), puis les situe
+par rapport au grand moteur mesuré sur le même jeu (bouton « 📏 Mesurer le grand moteur », ou `mesurer --grand-moteur
+--garder reference`) : même consigne, mêmes sources, sans outils.
 
 ## Données ouvertes (`ia_aissa/donnees_ouvertes.py`)
 
