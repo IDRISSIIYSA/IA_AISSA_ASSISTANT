@@ -43,6 +43,13 @@ def taux_ras_loyer(loyer_annuel_brut):
     return 0.10 if loyer_annuel_brut < SEUIL_TAUX_LOYERS else 0.15
 
 
+DELAI_INSCRIPTION_TP_JOURS = 30
+SOURCE_INSCRIPTION_TP = ("Loi 47-06, art. 12 (dans les 30 jours suivant le début de l'activité ; délai repris par les "
+                         "guides de la taxe professionnelle 2026, vérifié le 12/12/2026)")
+SOURCE_CHOMAGE = ("Loi 47-06, art. 15 (au plus tard le 31 janvier de l'année suivante ; rappel de la DGI du 21/01/2026 "
+                  "relayé par EcoActu et Médias24, vérifié le 12/12/2026)")
+
+
 def fin_de_mois(annee, mois):
     return datetime.date(annee, mois, calendar.monthrange(annee, mois)[1])
 
@@ -129,6 +136,17 @@ def calendrier(forme, annee, debut_activite, ca_annuel_ht, salaries, masse_brute
             ajouter(datetime.date(annee, 1, 31), "Déclaration", f"Taxe professionnelle : déclaration des modifications "
                     f"des éléments imposables faites en {annee - 1} (seulement si locaux, matériel ou outillage ont "
                     "changé)", 0.0, "Loi 47-06, art. 13 (au plus tard le 31 janvier de l'année qui suit la modification)")
+    # Taxe professionnelle : inscription dans les 30 jours du début d'activité (loi 47-06, art. 12)
+    if not ae and premiere_annee:
+        ajouter(debut_activite + datetime.timedelta(days=DELAI_INSCRIPTION_TP_JOURS), "Déclaration",
+                "Taxe professionnelle : déclaration d'inscription au service local des impôts (obligatoire même pendant "
+                "les 5 ans d'exonération)", 0.0, SOURCE_INSCRIPTION_TP)
+    # Taxe professionnelle et taxe de services communaux : chômage d'établissement (loi 47-06, art. 15)
+    if not ae and annee > debut_activite.year:
+        ajouter(datetime.date(annee, 1, 31), "Déclaration", "Taxe professionnelle et taxe de services communaux : "
+                f"déclaration de chômage d'établissement (modèle ADC180) — seulement si un établissement a été en "
+                f"chômage partiel ou total en {annee - 1} ; sans elle, pas de décharge ni de dégrèvement", 0.0,
+                SOURCE_CHOMAGE)
     # TVA
     if not ae:
         mensuelle = ca_annuel_ht >= SEUIL_TVA_MENSUELLE and not premiere_annee

@@ -691,7 +691,8 @@ def test_taxe_professionnelle_declarations_du_31_janvier_et_exoneration_de_5_ans
     from ia_aissa.memoire import Memoire
     j = datetime.date(2026, 11, 25)
     tp = lambda forme, debut, annee: [r for _, r in O.calendrier(forme, annee, debut, 1e6, 0, 0, 0, 0, j)["tableau"]
-                                      .iterrows() if r["Obligation"].startswith("Taxe professionnelle")]
+                                      .iterrows() if r["Obligation"].startswith("Taxe professionnelle")
+                                      and "éléments imposables" in r["Obligation"]]     # art. 13 seulement
     premiere = tp(O.FORMES[0], datetime.date(2025, 6, 1), 2026)
     assert len(premiere) == 1 and premiere[0]["Date limite"] == "31/01/2026" and "récapitulative" in premiere[0][
         "Obligation"] and "art. 13" in premiere[0]["Base légale"]

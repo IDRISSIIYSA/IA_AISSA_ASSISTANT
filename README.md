@@ -426,7 +426,9 @@ physiques : les retenues à la source (10 % ou 15 %, CGI art. 157 et 160 bis) et
 Avec un chiffre d'affaires d'au moins 500 MDH, le loyer versé à une société entraîne la retenue de 5 % de la loi de
 finances 2026, dès les loyers payés en juillet 2026 (versement avant la fin du mois suivant).
 La taxe professionnelle y figure aussi : déclaration des éléments imposables chaque 31 janvier (loi 47-06, art. 13),
-exonération de 5 ans à compter de l'année du début d'activité (art. 6).
+exonération de 5 ans à compter de l'année du début d'activité (art. 6), inscription dans les 30 jours du début
+d'activité (art. 12) et, chaque 31 janvier, déclaration de chômage d'établissement pour la taxe professionnelle et la
+taxe de services communaux (art. 15, modèle ADC180), à faire seulement en cas de chômage.
 
 Démarrage rapide : PyTorch n'est importé qu'au premier cerveau utilisé (`ia_aissa/reseaux.py`) ; la page s'affiche
 sans l'attendre.

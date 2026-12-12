@@ -1971,3 +1971,27 @@ def test_temps_de_reponse_separe_le_grand_moteur_de_la_pensee_propre():
         assert t.loc["Lent" + chrono.SUFFIXE_REPONSE, "Part du grand moteur"] == "90 %"
     finally:
         chrono.reinitialiser()
+
+
+def test_calendrier_inscription_taxe_professionnelle_et_chomage_d_etablissement():
+    """Loi 47-06 : inscription à la taxe professionnelle dans les 30 jours (art. 12) la première année, puis chaque
+    31 janvier la déclaration de chômage d'établissement (art. 15, TP et TSC), seulement en cas de chômage."""
+    import datetime
+    from ia_aissa.obligations import calendrier
+    debut = datetime.date(2026, 3, 15)
+    t = calendrier("Société (SARL)", 2026, debut, 1_000_000, 0, 0, 0,
+                   aujourdhui=datetime.date(2026, 3, 16))["tableau"]
+    inscription = t[t["Obligation"].str.contains("déclaration d'inscription")]
+    assert list(inscription["Date limite"]) == ["14/04/2026"]
+    assert "art. 12" in inscription.iloc[0]["Base légale"]
+    assert not t["Obligation"].str.contains("chômage").any()            # pas d'année précédente à déclarer
+    t = calendrier("Société (SARL)", 2027, debut, 1_000_000, 0, 0, 0,
+                   aujourdhui=datetime.date(2027, 1, 2))["tableau"]
+    chomage = t[t["Obligation"].str.contains("chômage d'établissement")]
+    assert list(chomage["Date limite"]) == ["31/01/2027"]
+    assert "ADC180" in chomage.iloc[0]["Obligation"] and "en 2026" in chomage.iloc[0]["Obligation"]
+    assert "art. 15" in chomage.iloc[0]["Base légale"]
+    assert not t["Obligation"].str.contains("déclaration d'inscription").any()
+    ae = calendrier("Personne physique — auto-entrepreneur", 2027, debut, 100_000, 0, 0, 0,
+                    aujourdhui=datetime.date(2027, 1, 2))["tableau"]
+    assert not ae["Obligation"].str.contains("chômage|inscription").any()
