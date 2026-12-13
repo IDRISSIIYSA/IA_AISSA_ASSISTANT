@@ -237,6 +237,15 @@ class Index:
 
 _INDEX = {}
 _VERROU_INDEX = threading.Lock()
+
+
+def liberer_index():
+    """Oublie l'index de lecture en mémoire vive (il est rechargé depuis son fichier, ou rebâti, au prochain usage).
+    Renvoie vrai s'il y en avait un."""
+    with _VERROU_INDEX:
+        present = _INDEX.get("index") is not None
+        _INDEX.clear()
+    return present
 PART_MORTS_MAX = 0.2             # au-delà de 20 % de passages supprimés dans l'index, il est rebâti en entier
 FORMAT_INDEX_DISQUE = 1
 NOUVEAUX_AVANT_SAUVEGARDE = 500  # l'index enrichi est réenregistré tous les 500 passages nouveaux

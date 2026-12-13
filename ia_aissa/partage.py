@@ -246,6 +246,12 @@ def memoire_du_serveur():
         point = noter_memoire(memoire())
     except Exception:
         point = None
+    if point:                                  # une fois par heure : la mémoire monte-t-elle ? libérer d'abord le cache
+        try:
+            from .sauvegarde import liberer_si_alerte
+            liberer_si_alerte(memoire())
+        except Exception:
+            pass
     try:
         noter_bibliotheque(memoire())          # un point par jour : passages et mémoire de l'index
     except Exception:

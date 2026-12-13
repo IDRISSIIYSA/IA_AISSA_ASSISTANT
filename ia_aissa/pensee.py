@@ -648,6 +648,34 @@ def memoire_vive_mo():
         return None
 
 
+def liberer_par_etapes(mesure=None, cible_mo=None):
+    """Quand la mémoire monte (alerte 📈) : libère d'abord ce qui se reconstruit seul, du moins coûteux au plus
+    coûteux à reconstruire, et s'arrête dès que la cible est atteinte — avant d'en venir au redémarrage.
+    1. les cerveaux chargés les moins utilisés ; 2. l'index de lecture (rechargé de son fichier) ; 3. les autres caches.
+    Renvoie la liste des étapes faites : {"etape", "avant", "apres"} (Mo)."""
+    import gc
+    from . import autodidacte, ecole, lecture
+    mesure = mesure or memoire_vive_mo
+    cible_mo = PLAFOND_RAM_MO if cible_mo is None else cible_mo
+
+    def autres_caches():
+        n = len(_CACHE) + len(autodidacte._VOCABULAIRE)
+        _CACHE.clear()
+        autodidacte._VOCABULAIRE.clear()
+        return n
+    etapes = []
+    for nom, liberer in (("cerveaux les moins utilisés", ecole.liberer_cerveaux),
+                         ("index de lecture", lecture.liberer_index),
+                         ("mémoire associative et vocabulaire", autres_caches)):
+        avant = mesure()
+        if avant is not None and avant < cible_mo:
+            break
+        if liberer():
+            gc.collect()
+            etapes.append({"etape": nom, "avant": avant, "apres": mesure()})
+    return etapes
+
+
 def alleger(plafond=PLAFOND_RAM_MO):
     """Au-dessus du plafond : vide les caches qui se reconstruisent seuls (cerveaux chargés, mémoire associative,
     vocabulaire). Le savoir lui-même ne vit pas en mémoire vive : il est dans la base (SQLite ou PostgreSQL)."""

@@ -7,6 +7,7 @@ elle les découvre en se trompant puis en se corrigeant.
 """
 
 import io
+import itertools
 import random
 import re
 import unicodedata
@@ -805,7 +806,23 @@ DEMI_PRECISION = True     # cerveaux en mémoire en float16 ; les fichiers et le
 # 99 → 96,25 %…). Ces petits réseaux (2 × 128 neurones) ne gagnent rien à l'int8 : il n'est pas utilisé.
 
 
+_USAGE = {}                             # cerveau → numéro de son dernier usage (le plus grand = le plus récent)
+_COMPTEUR = itertools.count()
+GARDER_CERVEAUX = 8                     # quand la mémoire monte : on garde les 8 cerveaux les plus récemment utilisés
+
+
+def liberer_cerveaux(garder=GARDER_CERVEAUX):
+    """Oublie les cerveaux chargés les moins récemment utilisés (rechargés depuis le disque au prochain usage).
+    Renvoie le nombre de cerveaux libérés."""
+    vieux = sorted(_CACHE, key=lambda c: _USAGE.get(c, -1))[:max(0, len(_CACHE) - garder)]
+    for cle in vieux:
+        _CACHE.pop(cle, None)
+        _USAGE.pop(cle, None)
+    return len(vieux)
+
+
 def charger(cle):
+    _USAGE[cle] = next(_COMPTEUR)
     if cle in _CACHE:
         return _CACHE[cle]
     chemin = DOSSIER_CERVEAUX / f"{cle}.pt"

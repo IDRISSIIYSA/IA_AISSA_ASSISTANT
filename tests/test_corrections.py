@@ -1185,3 +1185,35 @@ def test_stockage_garde_8_sauvegardes_et_relecture_mensuelle(tmp_path):
     refus = lambda m, u, h: (403, b"")                                                     # suppression refusée : gardée
     mem.definir_reglage(SV.CLE_FICHIERS, '["a", "b", "c"]')
     assert SV.elaguer_stockage(mem, config, refus, garder=1) == [] and SV.fichiers_envoyes(mem) == ["a", "b", "c"]
+
+
+def test_alerte_memoire_libere_d_abord_ce_qui_se_reconstruit(tmp_path, monkeypatch):
+    """Alerte 📈 : les cerveaux les moins utilisés partent d'abord, puis l'index de lecture, puis les autres caches ;
+    on s'arrête dès que la mémoire est sous la cible, et le compte rendu est gardé pour l'administration."""
+    from ia_aissa import ecole, lecture, pensee
+    from ia_aissa import sauvegarde as SV
+    from ia_aissa.memoire import Memoire
+    monkeypatch.setattr(ecole, "_CACHE", {f"c{i}": (None, []) for i in range(12)})
+    monkeypatch.setattr(ecole, "_USAGE", {f"c{i}": i for i in range(12)})
+    ecole._USAGE["c0"] = 99                                          # c0 vient de servir : gardé
+    assert ecole.liberer_cerveaux(garder=8) == 4
+    assert set(ecole._CACHE) == {"c0", *(f"c{i}" for i in range(5, 12))}
+    monkeypatch.setattr(lecture, "_INDEX", {"cle": 1, "index": object()})
+    assert lecture.liberer_index() and not lecture.liberer_index()
+    monkeypatch.setattr(lecture, "_INDEX", {"cle": 1, "index": object()})
+    ecole._CACHE.update({f"n{i}": (None, []) for i in range(4)})     # 12 cerveaux chargés de nouveau
+    lectures = iter([500, 450, 450, 380, 380])                       # cerveaux, index, puis sous la cible : arrêt
+    etapes = pensee.liberer_par_etapes(mesure=lambda: next(lectures), cible_mo=400)
+    assert [e["etape"] for e in etapes] == ["cerveaux les moins utilisés", "index de lecture"]
+    assert etapes[1] == {"etape": "index de lecture", "avant": 450, "apres": 380} and len(ecole._CACHE) == 8
+    mem = Memoire(f"sqlite:///{tmp_path / 'm.db'}")
+    assert SV.liberer_si_alerte(mem, liberer=lambda: 1 / 0) is None   # pas d'alerte : rien n'est touché
+    points = [{"t": 1_800_000_000 + h * 3600, "processus_mo": 300 + 20 * h, "pic_mo": 0, "libre_mo": 100,
+               "total_mo": 1000, "age_h": h} for h in range(8)]
+    mem.definir_reglage(SV.CLE_COURBE, __import__("json").dumps(points))
+    assert SV.alerte_memoire(points).startswith("📈")
+    c = SV.liberer_si_alerte(mem, 1_800_030_000, liberer=lambda: [{"etape": "index de lecture", "avant": 440,
+                                                                     "apres": 360}])
+    assert c["gagne_mo"] == 80 and SV.derniere_liberation(mem) == c
+    assert "index de lecture (440 → 360 Mo)" in SV.phrase_liberation(c) and "80 Mo rendus" in SV.phrase_liberation(c)
+    assert "redémarrage conseillé" in SV.phrase_liberation({"t": 1_800_030_000, "etapes": [], "gagne_mo": 0})

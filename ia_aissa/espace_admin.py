@@ -114,6 +114,10 @@ def tableau_de_bord(mem):
     tendance_memoire = alerte_memoire(points)
     if tendance_memoire:
         st.warning(tendance_memoire)
+    from .sauvegarde import derniere_liberation, phrase_liberation
+    liberation = phrase_liberation(derniere_liberation(mem))
+    if liberation:
+        st.caption(liberation)
     with st.expander("🩺 Santé du serveur", expanded=etat_serveur[0].startswith("⚠️") or bool(tendance_memoire)):
         st.markdown("\n".join(f"- {l}" for l in etat_serveur))
         if len(points) > 1:

@@ -414,7 +414,46 @@ def alerte_memoire(points, horizon_h=48):
         return None
     return (f"📈 La mémoire du processus monte de {pente:.0f} Mo par heure depuis le redémarrage "
             f"({suite[-1]['processus_mo']} Mo) : {SEUIL_SATURATION:.0%} de la mémoire du serveur serait atteint dans "
-            f"environ {heures:.0f} h (risque d'erreur 502). Pistes : index de lecture, cerveaux en cache, redémarrage.")
+            f"environ {heures:.0f} h (risque d'erreur 502). Les cerveaux en cache et l'index de lecture sont libérés "
+            "d'abord (automatiquement, une fois par heure) ; redémarrer seulement si la courbe remonte encore.")
+
+
+CLE_LIBERATION = "sante:liberation"
+
+
+def liberer_si_alerte(memoire, maintenant=None, liberer=None):
+    """Si l'alerte 📈 (ou ⚠️) est allumée : libère par étapes ce qui se reconstruit seul (cerveaux, index de
+    lecture, caches) et garde le compte rendu pour l'administration. Renvoie le compte rendu, ou None sans alerte."""
+    import time
+    alerte = alerte_memoire(courbe_memoire(memoire))
+    if not alerte:
+        return None
+    if liberer is None:
+        from .pensee import liberer_par_etapes
+        liberer = lambda: liberer_par_etapes(cible_mo=0)          # alerte : on libère tout ce qui se reconstruit
+    etapes = liberer()
+    compte = {"t": round(maintenant or time.time()), "etapes": etapes,
+              "gagne_mo": round(sum((e["avant"] or 0) - (e["apres"] or 0) for e in etapes), 1)}
+    memoire.definir_reglage(CLE_LIBERATION, json.dumps(compte, ensure_ascii=False))
+    return compte
+
+
+def derniere_liberation(memoire):
+    brut = memoire.reglage(CLE_LIBERATION)
+    return json.loads(brut) if brut else None
+
+
+def phrase_liberation(compte):
+    """La dernière libération automatique, en une phrase pour l'administration."""
+    if not compte:
+        return None
+    from datetime import datetime as _dt, timezone as _tz
+    quand = _dt.fromtimestamp(compte["t"], _tz.utc).strftime("%d/%m/%Y %H:%M")
+    if not compte["etapes"]:
+        return f"🪶 Alerte mémoire du {quand} UTC : rien à libérer (caches déjà vides) — redémarrage conseillé."
+    faites = " ; ".join(f"{e['etape']} ({e['avant']} → {e['apres']} Mo)" for e in compte["etapes"])
+    return (f"🪶 Alerte mémoire du {quand} UTC : libéré d'abord ce qui se reconstruit seul — {faites} ; "
+            f"{compte['gagne_mo']} Mo rendus. Si la courbe remonte encore, redémarrer.")
 
 
 def lignes_sante(s):

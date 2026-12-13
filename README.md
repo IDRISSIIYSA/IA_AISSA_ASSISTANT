@@ -435,7 +435,8 @@ sans l'attendre.
 
 Sauvegarde et santé (`ia_aissa/sauvegarde.py`) : dans l'administration, « 💾 Sauvegarde de la mémoire » télécharge
 toutes les tables (JSON compressé ; restauration dans une base vide en ligne de commande) et « 🩺 Santé du serveur »
-montre (avec la courbe heure par heure de la mémoire sur 14 jours et une alerte quand elle monte vers la saturation)
+montre (avec la courbe heure par heure de la mémoire sur 14 jours et une alerte quand elle monte vers la saturation ;
+l'alerte allumée, IA AISSA libère d'abord seule les cerveaux les moins utilisés, puis l'index de lecture, avant tout redémarrage)
 mémoire, disque, modules chargés, index de lecture (passages et mémoire estimée) et passages gardés (lus
 sur le web ou donnés) ; au-delà de 60 000 passages, un avertissement apparaît (rien n'est oublié sans décision). Un point par jour (passages,
 mémoire de l'index) trace la croissance de la bibliothèque et la date prévue du seuil, au rythme des 30 derniers jours. Sur un serveur dédié, deploy/sauvegarde.sh fait chaque
