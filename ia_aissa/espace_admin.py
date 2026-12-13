@@ -452,6 +452,13 @@ def sauvegarde_de_la_memoire(mem):
             f"{'réussie' if auto['restauration_verifiee'] else 'en échec'}) → {auto['fichier']}")
     else:
         st.caption("☁️ Sauvegarde automatique configurée : la première sera faite à la prochaine visite (en arrière-plan).")
+    if config_s3(secret) is not None:
+        from .sauvegarde import GARDER_S3, PERIODE_TEST_JOURS, dernier_test_stockage, fichiers_envoyes
+        test = dernier_test_stockage(mem)
+        st.caption(f"☁️ {len(fichiers_envoyes(mem))} sauvegarde(s) dans le stockage ({GARDER_S3} gardées, les plus "
+                   f"anciennes supprimées). Relecture depuis le stockage tous les {PERIODE_TEST_JOURS} jours : "
+                   + (f"{test['date'][:10]} — {'✅' if test['reussi'] else '⚠️'} {test['statut']}." if test
+                      else "pas encore faite."))
     if st.session_state.get("sauvegarde_octets"):
         st.download_button("⬇️ Télécharger la sauvegarde", st.session_state["sauvegarde_octets"],
                            file_name=f"ia_aissa_{datetime.now(timezone.utc):%Y-%m-%d}.json.gz",

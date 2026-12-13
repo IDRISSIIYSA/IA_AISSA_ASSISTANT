@@ -132,6 +132,11 @@ def alerte_passages(etat, seuil=SEUIL_PASSAGES):
 SECRETS_S3 = ("SAUVEGARDE_S3_ENDPOINT", "SAUVEGARDE_S3_BUCKET", "SAUVEGARDE_S3_CLE", "SAUVEGARDE_S3_SECRET")
 CLE_AUTO = "sauvegarde:auto"
 PERIODE_AUTO_JOURS = 7
+CLE_FICHIERS = "sauvegarde:fichiers"     # les sauvegardes déposées dans le stockage, de la plus ancienne à la plus récente
+GARDER_S3 = 8                            # deux mois de sauvegardes hebdomadaires ; les plus anciennes sont supprimées
+CLE_TEST_STOCKAGE = "sauvegarde:test_stockage"
+PERIODE_TEST_JOURS = 30                  # une fois par mois : relire la dernière sauvegarde dans le stockage lui-même
+VIDE_SHA256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 
 
 def config_s3(secret):
@@ -182,6 +187,76 @@ def envoyer_s3(octets, nom, config, envoyer=None):
     return envoyer(url, en_tetes, octets)
 
 
+def requete_s3(methode, nom, config, transport=None):
+    """GET ou DELETE signé sur endpoint/bucket/nom. transport(methode, url, en_tetes) → (code HTTP, contenu)."""
+    url = f"{config['endpoint']}/{config['bucket']}/{nom}"
+    en_tetes = signer_v4(methode, url, {}, VIDE_SHA256, config["cle"], config["secret"], config["region"])
+    if transport is None:
+        import requests
+
+        def transport(m, u, h):
+            r = requests.request(m, u, headers=h, timeout=120)
+            return r.status_code, r.content
+    return transport(methode, url, en_tetes)
+
+
+def fichiers_envoyes(memoire):
+    brut = memoire.reglage(CLE_FICHIERS)
+    return json.loads(brut) if brut else []
+
+
+def elaguer_stockage(memoire, config, transport=None, garder=GARDER_S3):
+    """Supprime du stockage (DELETE signé) les sauvegardes au-delà des `garder` plus récentes. Une suppression refusée
+    reste dans la liste et sera retentée la semaine suivante. Renvoie les fichiers supprimés."""
+    liste = fichiers_envoyes(memoire)
+    supprimes = []
+    for nom in liste[:-garder] if len(liste) > garder else []:
+        try:
+            code, _ = requete_s3("DELETE", nom, config, transport)
+        except Exception:                                # réseau : on retentera
+            continue
+        if 200 <= code < 300 or code == 404:             # 404 : déjà absente, rien à garder en mémoire
+            supprimes.append(nom)
+    if supprimes:
+        memoire.definir_reglage(CLE_FICHIERS, json.dumps([n for n in liste if n not in supprimes], ensure_ascii=False))
+    return supprimes
+
+
+def dernier_test_stockage(memoire):
+    brut = memoire.reglage(CLE_TEST_STOCKAGE)
+    return json.loads(brut) if brut else None
+
+
+def tester_depuis_le_stockage(memoire, config, maintenant=None, transport=None):
+    """Une fois tous les PERIODE_TEST_JOURS jours : relit dans le stockage la dernière sauvegarde envoyée et la
+    restaure dans une base de test ; elle doit retrouver autant de lignes qu'à l'envoi. None si pas encore dû."""
+    maintenant = maintenant or datetime.now(timezone.utc)
+    d, auto = dernier_test_stockage(memoire), derniere_auto(memoire)
+    if not auto or auto.get("statut") != "envoyée":
+        return None
+    if d and (maintenant - datetime.fromisoformat(d["date"])).days < PERIODE_TEST_JOURS:
+        return None
+    compte = {"date": maintenant.isoformat(), "fichier": auto["fichier"], "lignes_attendues": auto["lignes"]}
+    try:
+        code, contenu = requete_s3("GET", auto["fichier"], config, transport)
+        if not 200 <= code < 300:
+            compte.update(reussi=False, statut=f"lecture refusée par le stockage (HTTP {code})")
+        else:
+            from .memoire import Memoire
+            import tempfile
+            with tempfile.TemporaryDirectory() as dossier:
+                test = Memoire(f"sqlite:///{dossier}/stockage.db")
+                lignes = sum(restaurer(test, contenu).values())
+                test.moteur.dispose()
+            compte.update(lignes_restaurees=lignes, reussi=lignes == auto["lignes"],
+                          statut="restauration depuis le stockage réussie" if lignes == auto["lignes"] else
+                          f"restauration incomplète ({lignes} lignes sur {auto['lignes']})")
+    except Exception as e:                               # jamais la clé dans le message
+        compte.update(reussi=False, statut=f"échec de la relecture ({type(e).__name__})")
+    memoire.definir_reglage(CLE_TEST_STOCKAGE, json.dumps(compte, ensure_ascii=False))
+    return compte
+
+
 def verifier_restauration(octets, bilan):
     """Restaure la sauvegarde dans une base de test temporaire (fichier SQLite sur disque : pas de mémoire en plus) et
     compare le nombre de lignes de chaque table. Renvoie (vrai si identique, {table: lignes restaurées})."""
@@ -217,6 +292,9 @@ def sauvegarde_hebdomadaire(memoire, config, maintenant=None, envoyer=None):
         try:
             code = envoyer_s3(octets, nom, config, envoyer)
             compte["statut"] = "envoyée" if 200 <= code < 300 else f"refusée par le stockage (HTTP {code})"
+            if compte["statut"] == "envoyée":
+                liste = [n for n in fichiers_envoyes(memoire) if n != nom] + [nom]
+                memoire.definir_reglage(CLE_FICHIERS, json.dumps(liste, ensure_ascii=False))
         except Exception as e:                           # réseau, adresse… : jamais la clé dans le message
             compte["statut"] = f"échec de l'envoi ({type(e).__name__})"
     memoire.definir_reglage(CLE_AUTO, json.dumps(compte, ensure_ascii=False))

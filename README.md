@@ -443,6 +443,8 @@ nuit un pg_dump (30 jours gardés).
 Sauvegarde automatique hebdomadaire vers un stockage objet compatible S3 (AWS S3, Neon Object Storage, R2…) : ajoutez
 dans les Secrets de Streamlit Cloud SAUVEGARDE_S3_ENDPOINT, SAUVEGARDE_S3_BUCKET, SAUVEGARDE_S3_CLE, SAUVEGARDE_S3_SECRET
 (et SAUVEGARDE_S3_REGION) ; chaque sauvegarde est d'abord restaurée dans une base de test, puis envoyée si tout y est.
+Le stockage garde les 8 dernières (les plus anciennes sont supprimées par une requête signée) et, une fois par mois, la
+dernière est relue dans le stockage lui-même et restaurée dans une base de test ; le résultat s'affiche dans l'administration.
 Le panneau « ⏱️ Temps d'ouverture des pages » garde chaque soir (après 20 h, heure du Maroc — GMT depuis le
 20/09/2026) le résumé de la journée en base, pour suivre la tendance d'un redémarrage à l'autre ; il donne aussi le
 temps d'import de chaque gros module (pandas, numpy,

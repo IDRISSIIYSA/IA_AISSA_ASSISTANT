@@ -1144,3 +1144,44 @@ def test_bibliotheque_un_point_par_jour_et_date_du_seuil(tmp_path):
     assert SV.prevision_seuil(points[:2]) is None                                  # trop peu de jours
     assert "ne grandit pas" in SV.prevision_seuil([{**p, "passages": 50_000} for p in points])
     assert "déjà atteint" in SV.prevision_seuil([{**points[-1], "passages": 61_000}])
+
+
+def test_stockage_garde_8_sauvegardes_et_relecture_mensuelle(tmp_path):
+    """Stockage objet : au-delà de 8 sauvegardes, les plus anciennes sont supprimées (DELETE signé, retenté si refusé) ;
+    une fois par mois, la dernière est relue dans le stockage et restaurée dans une base de test."""
+    import datetime
+    from ia_aissa import sauvegarde as SV
+    from ia_aissa.memoire import Memoire
+    config = {"endpoint": "https://s3.example.com", "bucket": "b", "cle": "AKIDTEST", "secret": "s", "region": "us-east-1"}
+    mem = Memoire(f"sqlite:///{tmp_path / 'm.db'}")
+    mem.ajouter_correction("Aissa", "tva", "nuitée d'hôtel", "10 %", "utilisateur")
+    stockage, appels = {}, []
+
+    def envoyer(url, en_tetes, octets):
+        stockage[url] = octets
+        return 200
+
+    def transport(methode, url, en_tetes):
+        appels.append((methode, url))
+        assert en_tetes["authorization"].startswith("AWS4-HMAC-SHA256 Credential=AKIDTEST/")
+        if methode == "DELETE":
+            return (204, b"") if stockage.pop(url, None) is not None else (404, b"")
+        return (200, stockage[url]) if url in stockage else (404, b"")
+    lundi = datetime.datetime(2026, 1, 5, 10, tzinfo=datetime.timezone.utc)
+    assert SV.tester_depuis_le_stockage(mem, config, lundi, transport) is None          # rien d'envoyé encore
+    for semaine in range(10):
+        quand = lundi + datetime.timedelta(days=7 * semaine)
+        assert SV.sauvegarde_hebdomadaire(mem, config, quand, envoyer)["statut"] == "envoyée"
+        SV.elaguer_stockage(mem, config, transport)
+    assert len(SV.fichiers_envoyes(mem)) == 8 and len(stockage) == 8
+    assert SV.fichiers_envoyes(mem)[0] == "ia_aissa/ia_aissa_2026-01-19.json.gz"           # les 2 premières supprimées
+    assert [m for m, _ in appels] == ["DELETE", "DELETE"]
+    t = SV.tester_depuis_le_stockage(mem, config, lundi + datetime.timedelta(days=63), transport)
+    assert t["reussi"] and t["statut"] == "restauration depuis le stockage réussie" and t["fichier"].endswith("03-09.json.gz")
+    assert SV.tester_depuis_le_stockage(mem, config, lundi + datetime.timedelta(days=80), transport) is None   # < 30 j
+    stockage.clear()                                                                       # le stockage a perdu le fichier
+    t = SV.tester_depuis_le_stockage(mem, config, lundi + datetime.timedelta(days=93), transport)
+    assert not t["reussi"] and "HTTP 404" in t["statut"] and SV.dernier_test_stockage(mem) == t
+    refus = lambda m, u, h: (403, b"")                                                     # suppression refusée : gardée
+    mem.definir_reglage(SV.CLE_FICHIERS, '["a", "b", "c"]')
+    assert SV.elaguer_stockage(mem, config, refus, garder=1) == [] and SV.fichiers_envoyes(mem) == ["a", "b", "c"]

@@ -228,10 +228,12 @@ def sauvegarde_auto():
             return False
 
     def travailler():
-        try:
-            sauvegarde_hebdomadaire(mem, config)
-        except Exception:
-            pass
+        from .sauvegarde import elaguer_stockage, tester_depuis_le_stockage
+        for etape in (sauvegarde_hebdomadaire, elaguer_stockage, tester_depuis_le_stockage):
+            try:                        # envoi, puis 8 sauvegardes gardées, puis relecture mensuelle du stockage
+                etape(mem, config)
+            except Exception:
+                pass
     _SAUVEGARDE_EN_COURS["fil"] = threading.Thread(target=travailler, daemon=True, name="sauvegarde-auto")
     _SAUVEGARDE_EN_COURS["fil"].start()
     return True
