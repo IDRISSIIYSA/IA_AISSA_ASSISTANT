@@ -311,6 +311,25 @@ def construire(nom, memoire):
                                            step=10_000.0, key="is_rcha_prec",
                                            help="Négatif deux exercices de suite : 0,60 %.")
             cas_rcha, pourquoi_cm = TE.cas_rcha(exercice, rcha, rcha_prec)
+        cca, benefice_saisi = None, benefice
+        with st.expander("Comptes courants d'associés : intérêts versés (CGI, art. 10-II-A-2°)"):
+            connu = TE.taux_comptes_courants(exercice)
+            if connu is None:
+                st.caption(f"Taux maximum de {exercice} pas encore lu au Bulletin officiel : calcul indisponible pour cet "
+                           f"exercice (taux vérifiés : {', '.join(map(str, sorted(TE.TAUX_COMPTES_COURANTS)))}).")
+            else:
+                c4 = st.columns(4)
+                avances = c4[0].number_input("Sommes avancées (moyenne, DH)", 0.0, value=0.0, step=50_000.0,
+                                             key="is_cca_avances")
+                taux_cca = c4[1].number_input("Taux servi (%)", 0.0, 20.0, value=4.0, step=0.25, key="is_cca_taux")
+                capital = c4[2].number_input("Capital social (DH)", 0.0, value=100_000.0, step=10_000.0,
+                                             key="is_cca_capital")
+                libere = c4[3].checkbox("Capital entièrement libéré", value=True, key="is_cca_libere")
+                st.caption(f"Taux maximum {exercice} : {TE.pct(connu[0])} — {connu[1]}. Le résultat fiscal saisi est "
+                           "supposé contenir les intérêts en charge : l'excédent non déductible lui est ajouté.")
+                if avances:
+                    cca = TE.interets_comptes_courants(avances, taux_cca / 100, exercice, capital, libere)
+                    benefice += cca["reintegres"]
         x = K.calculer_is_du(benefice, produits)
         cm = TE.cotisation_minimale(produits, exercice, "IS", cas="produits de base" if base_cm else "normal",
                                     **cas_rcha)
@@ -338,11 +357,15 @@ def construire(nom, memoire):
                             "Anticipez avec votre conseil (calendrier des produits et charges, investissements).")
         return rapport(nom, categorie_de(nom), {"Exercice": exercice, "Catégorie": secteur,
                                                 "Début d'activité": debut.strftime("%d/%m/%Y"),
-                                                "Résultat fiscal": dh(benefice), "Produits": dh(produits)},
-                       {"Taux d'IS": TE.pct(x["taux"]), "IS proportionnel": dh(x["is"]),
+                                                "Résultat fiscal": dh(benefice_saisi), "Produits": dh(produits)},
+                       {**({"Intérêts de comptes courants réintégrés": dh(cca["reintegres"])} if cca else {}),
+                        "Taux d'IS": TE.pct(x["taux"]), "IS proportionnel": dh(x["is"]),
                         "Cotisation minimale": dh(x["cotisation_minimale"]), "IS dû": dh(x["is_du"]),
                         "Retenu": x["retenu"]},
-                       [f"Taux de l'exercice {exercice} ({transitoire['regle']}) : {TE.pct(x['taux'])}, appliqué à "
+                       [*([f"Comptes courants d'associés : {dh(cca['verses'])} d'intérêts versés, {dh(cca['deductibles'])} "
+                           f"déductibles ({cca['pourquoi']}), {dh(cca['reintegres'])} réintégrés : résultat fiscal "
+                           f"porté à {dh(benefice)}."] if cca else []),
+                        f"Taux de l'exercice {exercice} ({transitoire['regle']}) : {TE.pct(x['taux'])}, appliqué à "
                         "tout le bénéfice (taux proportionnel depuis la LF 2022, transitoire 2023-2026 : 20 %, 35 % ou 40 % "
                         "en 2026).",
                         f"IS proportionnel = {dh(max(benefice, 0))} × {TE.pct(x['taux'])} = {dh(x['is'])}.",
@@ -352,6 +375,7 @@ def construire(nom, memoire):
                         f"IS dû = le plus élevé des deux = {dh(x['is_du'])}."],
                        [p["loi"], TE.SOURCE_IS + " (taux de chaque exercice, lus le 04/11/2026)",
                         TE.SOURCE_CM + " (cotisation minimale de chaque exercice)",
+                        *([f"{TE.SOURCE_COMPTES_COURANTS} ; {cca['source']}"] if cca else []),
                         *(f"Source consultée : {s}" for s in p["sources"]), f"Vérifié le {B.VERIFIE_LE}."],
                        exercice, remarques=[
                            "Cotisation minimale de l'exercice choisi (0,25 % de 2023 à 2026, 0,15 % pour les produits de "

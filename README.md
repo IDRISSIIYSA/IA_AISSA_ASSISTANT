@@ -402,6 +402,8 @@ Bulletin officiel n° 7488 (arrêté n° 230-26) ; chaque
 année, l'administrateur colle le nouveau tableau (arrêté de février) avec sa source, il est vérifié puis gardé ; les
 anciens tableaux restent pour les ventes des années passées. Dès le 1er mars, tant que le tableau de l'année manque,
 un rappel apparaît dans les alertes de l'administration.
+Comptes courants d'associés : taux maximum des intérêts déductibles de l'année (2,15 % pour 2026, arrêté n° 231-26,
+BO n° 7488) dans le chat et, dans la simulation IS, part déductible et part réintégrée (capital libéré, plafond du capital).
 
 Taux par exercice (`ia_aissa/taux_exercice.py`) : les taux transitoires de l'IS 2023-2026 (note circulaire DGI n° 733)
 et ceux de la TVA des produits de la réforme 2024-2026 (note circulaire DGI n° 735), par catégorie et par tranche.

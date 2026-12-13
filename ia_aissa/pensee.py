@@ -484,6 +484,13 @@ def penser(texte, memoire=None, conclusion=None, precedente=None, utilisateur=No
         return reponse, ["Tu cites un article du CGI : intitulé et livre vérifiés dans l'édition 2026."] + \
             [f"Source : {s}" for s in sources], 0.95
 
+    from .taux_exercice import reponse_comptes_courants
+    cca = None if re.search(r"\d{4,}\s*(dh|dirhams?|mad)\b", texte, re.I) else reponse_comptes_courants(texte)
+    if cca:                                            # « taux des comptes courants d'associés » : arrêté de l'année
+        reponse, sources = cca
+        return reponse, ["Tu demandes le taux des intérêts des comptes courants d'associés : arrêté lu au Bulletin "
+                         "officiel."] + [f"Source : {s}" for s in sources], 0.95
+
     from .baremes import reponse_taux
     bareme = reponse_taux(texte, memoire)
     if bareme:                                         # « taux de TVA en 2026 » : barème daté avant toute lecture

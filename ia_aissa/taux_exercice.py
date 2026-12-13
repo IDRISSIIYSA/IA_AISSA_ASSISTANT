@@ -375,3 +375,66 @@ def repondre_cm(texte, valeurs, exercice):
 
 def dh(v):
     return f"{v:,.0f}".replace(",", " ") + " DH"
+
+
+# ==========================================
+# Intérêts des comptes courants créditeurs d'associés (CGI, art. 10-II-A-2°) : déductibles seulement si le capital
+# social est entièrement libéré, pour les sommes avancées dans la limite du capital, au taux maximum fixé chaque année
+# par arrêté (d'après le taux des bons du Trésor à six mois de l'année précédente). Seuls les taux lus dans le
+# Bulletin officiel sont encodés ; une année absente renvoie None (rien n'est inventé).
+# ==========================================
+TAUX_COMPTES_COURANTS = {
+    2026: (0.0215, "Arrêté n° 231-26 du 6 février 2026, Bulletin officiel n° 7488 du 5 mars 2026, p. 259 "
+                   "(sgg.gov.ma, lu le 13/12/2026)"),
+}
+SOURCE_COMPTES_COURANTS = "CGI, art. 10-II-A-2° (et art. 35 pour l'IR)"
+
+
+def taux_comptes_courants(exercice):
+    """(taux, source) de l'année, ou None si l'arrêté de l'année n'a pas encore été lu."""
+    return TAUX_COMPTES_COURANTS.get(int(exercice))
+
+
+def interets_comptes_courants(avances, taux_pratique, exercice, capital, capital_libere=True):
+    """Part déductible et part à réintégrer des intérêts versés aux associés sur leurs comptes courants.
+    avances : sommes avancées (moyenne de l'exercice) ; taux_pratique : taux servi (0,04 pour 4 %). None si le taux
+    maximum de l'exercice n'est pas connu."""
+    connu = taux_comptes_courants(exercice)
+    if connu is None:
+        return None
+    taux_max, source = connu
+    verses = round(max(avances, 0) * max(taux_pratique, 0), 2)
+    if not capital_libere:
+        deductibles, pourquoi = 0.0, "capital social non entièrement libéré : aucun intérêt déductible"
+    else:
+        base = min(max(avances, 0), max(capital, 0))
+        deductibles = round(base * min(max(taux_pratique, 0), taux_max), 2)
+        limites = [m for m, ok in (("sommes plafonnées au capital social", avances > capital),
+                                   (f"taux ramené à {pct(taux_max)}", taux_pratique > taux_max)) if ok]
+        pourquoi = " ; ".join(limites) or "dans les limites (capital et taux)"
+    return {"taux_max": taux_max, "source": source, "verses": verses, "deductibles": deductibles,
+            "reintegres": round(verses - deductibles, 2), "pourquoi": pourquoi}
+
+
+QUESTION_COMPTES_COURANTS = _re.compile(r"comptes?\s+courants?\s+(d['’\s]\s*|des\s+)?associ", _re.I)
+
+
+def reponse_comptes_courants(texte, annee=None):
+    """« Taux des intérêts des comptes courants d'associés en 2026 ? » → taux maximum de l'année et conditions."""
+    if not QUESTION_COMPTES_COURANTS.search(texte or ""):
+        return None
+    trouvee = _re.search(r"(?<![\d.,])(20\d\d)(?![\d.,])", texte)
+    annee = int(trouvee.group(1)) if trouvee else (annee or max(TAUX_COMPTES_COURANTS))
+    conditions = ("Conditions (CGI, art. 10-II-A-2°) : capital social **entièrement libéré**, sommes portant intérêts "
+                  "déductibles **plafonnées au montant du capital social**, avances faites pour les besoins de "
+                  "l'exploitation. Au-delà du taux ou du plafond, l'excédent d'intérêts est réintégré au résultat "
+                  "fiscal. Pour un calcul chiffré : Simulations → IS, rubrique « Comptes courants d'associés ».")
+    connu = taux_comptes_courants(annee)
+    if connu is None:
+        dernier = max(TAUX_COMPTES_COURANTS)
+        return (f"Je n'ai pas encore lu l'arrêté qui fixe le taux de {annee} : je préfère ne pas l'inventer. "
+                f"Le dernier taux que j'ai vérifié est **{pct(TAUX_COMPTES_COURANTS[dernier][0])} pour {dernier}** "
+                f"({TAUX_COMPTES_COURANTS[dernier][1]}).\n\n{conditions}", [TAUX_COMPTES_COURANTS[dernier][1]])
+    taux, source = connu
+    return (f"Taux maximum des intérêts déductibles des comptes courants d'associés pour **{annee} : {pct(taux)}** "
+            f"({source}).\n\n{conditions}", [source, SOURCE_COMPTES_COURANTS])

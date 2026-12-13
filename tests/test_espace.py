@@ -2016,3 +2016,41 @@ def test_rappel_du_tableau_du_profit_foncier_des_mars(tmp_path):
         assert CF.alerte(mem, datetime.date(2027, 3, 1)) is None
     finally:
         CF._TABLEAUX.pop(2027, None)
+
+
+def test_interets_des_comptes_courants_d_associes_taux_de_l_annee(tmp_path, monkeypatch):
+    """Arrêté n° 231-26 (BO n° 7488, p. 259) : 2,15 % pour 2026. Capital entièrement libéré, sommes plafonnées au
+    capital ; l'excédent est réintégré au résultat fiscal. Une année non lue : rien d'inventé."""
+    from ia_aissa import taux_exercice as TE
+    from ia_aissa.espace import intention
+    from ia_aissa.pensee import penser
+    r = TE.interets_comptes_courants(2_000_000, 0.05, 2026, 1_000_000)
+    assert (r["verses"], r["deductibles"], r["reintegres"]) == (100_000, 21_500, 78_500)
+    assert r["pourquoi"] == "sommes plafonnées au capital social ; taux ramené à 2,15 %"
+    assert TE.interets_comptes_courants(500_000, 0.02, 2026, 1_000_000)["reintegres"] == 0
+    assert TE.interets_comptes_courants(500_000, 0.02, 2026, 1_000_000, capital_libere=False)["reintegres"] == 10_000
+    assert TE.interets_comptes_courants(500_000, 0.02, 2019, 1_000_000) is None
+    assert intention("taux des comptes courants d'associés 2026 ?") == "comptes_courants"
+    reponse = penser("quel est le taux des intérêts des comptes courants d'associés en 2026 ?")[0]
+    assert "2,15 %" in reponse and "231-26" in reponse and "entièrement libéré" in reponse
+    assert "pas encore lu l'arrêté qui fixe le taux de 2024" in penser("compte courant d associé 2024")[0]
+    from streamlit.testing.v1 import AppTest
+    from ia_aissa.partage import memoire
+    monkeypatch.setenv("MEMOIRE_URL", f"sqlite:///{tmp_path / 'm.db'}")
+    import ia_aissa.parole as P
+    monkeypatch.setattr(P, "synthetiser", lambda t, l: b"ID3")
+    try:
+        at = AppTest.from_file(str(RACINE / "controle_gestion_ia.py"), default_timeout=300).run()
+        liste = at.sidebar.selectbox[0]
+        liste.select(next(o for o in liste.options if o.endswith("IS (impôt sur les sociétés)"))).run()
+        at.number_input(key="is_ben").set_value(1_000_000.0).run()
+        at.number_input(key="is_cca_capital").set_value(1_000_000.0).run()
+        at.number_input(key="is_cca_taux").set_value(5.0).run()
+        at.number_input(key="is_cca_avances").set_value(2_000_000.0).run()
+        texte = " ".join(str(getattr(e, "value", "")) for e in list(at.markdown) + list(at.table) + list(at.dataframe))
+        texte = texte.replace(" ", " ").replace("\xa0", " ")
+        assert not at.exception and "78 500 DH" in texte and "1 078 500 DH" in texte
+        at.selectbox(key="is_ex").select(2025).run()
+        assert not at.exception and not any(n.key == "is_cca_avances" for n in at.number_input)
+    finally:
+        memoire.clear()

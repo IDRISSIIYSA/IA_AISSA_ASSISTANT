@@ -111,6 +111,7 @@ INTENTIONS = {
                              r"\s+des\s+imp[ôo]ts)\b|\bCGI,?\s*(?:l')?art(?:icle|\.)?\s*\d", re.I),
     "heure": re.compile(r"(quelle heure (est[- ]il|il est)|il est quelle heure|l'heure (qu'il est|actuelle|au maroc)|"
                         r"ch(h|ch)?al (f|fi) ssa3a|chhal ssa3a)", re.I),
+    "comptes_courants": re.compile(r"comptes?\s+courants?\s+(d['’\s]\s*|des\s+)?associ", re.I),
     "taux_bareme": re.compile(r"\b(taux|barèmes?|baremes?|tranches?)\b.{0,40}?\b(tva|is|ir|impôt sur (?:les sociétés|le "
                              r"revenu))\b|\b(tva|is|ir)\b.{0,25}?\b(taux|barèmes?|baremes?|tranches?)\b", re.I),
     "echeances": re.compile(r"((qu'est[- ]ce que|que|quoi) (je dois|dois[- ]je) (payer|déclarer|verser)|"

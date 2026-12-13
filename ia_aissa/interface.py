@@ -1060,6 +1060,11 @@ def traiter(r, utilisateur, texte, fichiers):
         heure = reponse_heure(texte)
         if heure:                       # l'heure légale du Maroc, jamais celle du serveur (UTC)
             return heure, [], [{"outil": "pensee_propre", "entree": "heure du Maroc"}], "compagnon", "normal"
+    if voulu == "comptes_courants" and not re.search(r"\d{4,}\s*(dh|dirhams?|mad)\b", texte, re.I):
+        from .taux_exercice import reponse_comptes_courants
+        cca = reponse_comptes_courants(texte)
+        if cca:                         # taux de l'arrêté de l'année, lu au Bulletin officiel
+            return cca[0], [], [{"outil": "pensee_propre", "entree": "comptes courants d'associés"}], "comptable", "normal"
     if voulu == "taux_bareme":
         from .baremes import reponse_taux
         bareme = reponse_taux(texte, mem)
