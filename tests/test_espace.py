@@ -1995,3 +1995,24 @@ def test_calendrier_inscription_taxe_professionnelle_et_chomage_d_etablissement(
     ae = calendrier("Personne physique — auto-entrepreneur", 2027, debut, 100_000, 0, 0, 0,
                     aujourdhui=datetime.date(2027, 1, 2))["tableau"]
     assert not ae["Obligation"].str.contains("chômage|inscription").any()
+
+
+def test_rappel_du_tableau_du_profit_foncier_des_mars(tmp_path):
+    """L'arrêté des coefficients de réévaluation paraît en février : dès mars, l'administration rappelle d'ajouter le
+    tableau des ventes de l'année tant qu'il manque ; plus de rappel une fois ajouté."""
+    import datetime
+    from ia_aissa import coefficients_fonciers as CF
+    from ia_aissa import parametres as P
+    from ia_aissa.memoire import Memoire
+    mem = Memoire(f"sqlite:///{tmp_path / 'm.db'}")
+    assert CF.alerte(mem, datetime.date(2026, 3, 1)) is None                 # tableau 2026 dans le code
+    assert CF.alerte(mem, datetime.date(2027, 2, 27)) is None                # février : l'arrêté peut encore paraître
+    rappel = CF.alerte(mem, datetime.date(2027, 3, 1))
+    assert "ventes de 2027" in rappel and "celui de 2026" in rappel
+    assert rappel in P.alertes(mem, datetime.date(2027, 3, 1))
+    tableau = "\n".join(f"{a} {CF.COEFFICIENTS_2026.get(a, 1.0) * 1.01:.3f}" for a in range(1946, 2027))
+    try:
+        CF.enregistrer_tableau(mem, 2027, tableau, "Arrêté de test")
+        assert CF.alerte(mem, datetime.date(2027, 3, 1)) is None
+    finally:
+        CF._TABLEAUX.pop(2027, None)

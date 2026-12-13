@@ -88,6 +88,22 @@ def charger(memoire):
     return annees_disponibles()
 
 
+MOIS_RAPPEL = 3                  # l'arrêté paraît en février : dès mars, le tableau de l'année devrait être là
+
+
+def alerte(memoire=None, aujourdhui=None):
+    """Dès mars : rappel si le tableau des ventes de l'année en cours n'a pas encore été ajouté. None sinon."""
+    from .chrono import aujourdhui_au_maroc
+    aujourdhui = aujourdhui or aujourdhui_au_maroc()
+    if memoire is not None:
+        charger(memoire)
+    if aujourdhui.month < MOIS_RAPPEL or aujourdhui.year in _TABLEAUX:
+        return None
+    return (f"🏠 Profit foncier : le tableau des coefficients de réévaluation des ventes de {aujourdhui.year} n'est pas "
+            f"encore ajouté (arrêté publié en février au Bulletin officiel). Les simulations utilisent encore celui de "
+            f"{derniere_annee()} : ajoutez-le dans « 🏠 Coefficients du profit foncier ».")
+
+
 def annees_disponibles():
     return sorted(_TABLEAUX)
 

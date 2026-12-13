@@ -148,6 +148,10 @@ def alertes(memoire=None, aujourdhui=None):
                             f"{aujourdhui.year}.")
     if aujourdhui.year not in S.RAS_DIVIDENDES:
         messages.append(f"📅 Taux de retenue sur dividendes {aujourdhui.year} à vérifier.")
+    from .coefficients_fonciers import alerte as alerte_profit_foncier
+    foncier = alerte_profit_foncier(memoire, aujourdhui)
+    if foncier:
+        messages.append(foncier)
     a_revoir = registre(memoire, aujourdhui)
     n = int(a_revoir["Statut"].str.startswith("⚠️").sum())
     if n:

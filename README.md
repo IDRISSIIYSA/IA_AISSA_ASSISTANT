@@ -400,7 +400,8 @@ d'au moins 4,5:1, aussi quand le téléphone est en mode sombre (le thème clair
 Coefficients du profit foncier (`ia_aissa/coefficients_fonciers.py`, CGI art. 65-II) : tableau 2026 vérifié sur le
 Bulletin officiel n° 7488 (arrêté n° 230-26) ; chaque
 année, l'administrateur colle le nouveau tableau (arrêté de février) avec sa source, il est vérifié puis gardé ; les
-anciens tableaux restent pour les ventes des années passées.
+anciens tableaux restent pour les ventes des années passées. Dès le 1er mars, tant que le tableau de l'année manque,
+un rappel apparaît dans les alertes de l'administration.
 
 Taux par exercice (`ia_aissa/taux_exercice.py`) : les taux transitoires de l'IS 2023-2026 (note circulaire DGI n° 733)
 et ceux de la TVA des produits de la réforme 2024-2026 (note circulaire DGI n° 735), par catégorie et par tranche.

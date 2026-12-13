@@ -282,7 +282,8 @@ def coefficients_du_profit_foncier(mem):
     """Ajouter chaque année le tableau des coefficients de réévaluation (arrêté de février), avec sa source."""
     from . import coefficients_fonciers as CF
     annees = CF.charger(mem)
-    with st.expander(f"🏠 Coefficients du profit foncier — tableaux des ventes de {', '.join(map(str, annees))}"):
+    with st.expander(f"🏠 Coefficients du profit foncier — tableaux des ventes de {', '.join(map(str, annees))}",
+                     expanded=CF.alerte() is not None):
         st.caption("Chaque année, un arrêté de février fixe le tableau des coefficients de réévaluation (CGI, art. 65-II) "
                    "pour les ventes de l'année. Collez-le tel quel (année puis coefficient), avec sa source : il est "
                    "vérifié puis gardé ; les tableaux des années passées restent pour les ventes antérieures.")
