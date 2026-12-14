@@ -2054,3 +2054,28 @@ def test_interets_des_comptes_courants_d_associes_taux_de_l_annee(tmp_path, monk
         assert not at.exception and not any(n.key == "is_cca_avances" for n in at.number_input)
     finally:
         memoire.clear()
+
+
+def test_scenarios_a_arbitrage_montrent_les_deux_criteres_opposes():
+    """Acheter ou louer, masse salariale : pas de verdict unique ; le gagnant de chacun des deux critères, et l'aveu
+    qu'ils s'opposent quand ce n'est pas le même scénario."""
+    from ia_aissa.scenarios import ARBITRAGES, rapport_comparaison, verdict, verdict_plusieurs
+    a = {"resultats": {"Mensualité": "5 000 DH", "Patrimoine du propriétaire après 20 ans": "1 800 000 DH"}}
+    b = {"resultats": {"Mensualité": "6 000 DH", "Patrimoine du propriétaire après 20 ans": "2 000 000 DH"}}
+    phrase = verdict("Acheter ou louer", a, b)
+    assert phrase.startswith("⚖️ Deux critères s'opposent")
+    assert "l'effort mensuel (mensualité du crédit), le scénario A" in phrase
+    assert "le patrimoine du propriétaire à la fin, le scénario B" in phrase
+    m = lambda surcout, gain: {"resultats": {"Surcoût pour l'entreprise": f"{surcout} DH",
+                                             "Gain net annuel par salarié": f"{gain} DH"}}
+    trois = [("A", m("100 000", "5 000")), ("B", m("80 000", "6 000")), ("C", m("90 000", "5 500"))]
+    assert verdict_plusieurs("Masse salariale et augmentation", trois).startswith(
+        "🏆 Le scénario B l'emporte sur les deux critères")
+    egal = verdict("Masse salariale et augmentation", m("80 000", "5 000"), m("80 000", "6 000"))
+    assert "égalité" in egal and "le gain net de chaque salarié, le scénario B" in egal
+    assert verdict("Masse salariale et augmentation", m("80 000", "5 000"), {"resultats": {}}) is None
+    assert set(ARBITRAGES) == {"Masse salariale et augmentation", "Acheter ou louer"}
+    base = {"categorie": "Immobilier", "numero": "R-1", "entrees": {"Prix": "1 000 000 DH"}, "references": ["x"],
+            "annee": 2026}
+    rc = rapport_comparaison("Acheter ou louer", {**base, **a}, {**base, **b, "numero": "R-2"})
+    assert rc["resultats"]["Arbitrage"].startswith("Deux critères s'opposent")

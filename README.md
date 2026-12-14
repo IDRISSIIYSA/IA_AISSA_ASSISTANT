@@ -461,7 +461,9 @@ calculs) ; l'alerte 🐌 dit lequel des deux ralentit.
 
 Comparer jusqu'à trois scénarios : sous chaque simulation, « 📌 Garder comme scénario A » (puis B), changez vos
 chiffres, et IA AISSA met les scénarios côte à côte (avec un graphique des résultats en DH) avec les écarts et dit lequel est le plus avantageux selon le critère de la simulation
-(total remboursé, VAN, impôt dû, net pour le vendeur…), dans un rapport de comparaison en PDF et Excel.
+(total remboursé, VAN, impôt dû, net pour le vendeur…), dans un rapport de comparaison en PDF et Excel. Pour les choix à
+arbitrer (acheter ou louer, masse salariale), il montre le gagnant de chacun des deux critères qui s'opposent (effort mensuel ↔
+patrimoine, surcoût ↔ gain net du salarié) au lieu d'un seul verdict.
 
 Loi de finances (`ia_aissa/lecture_loi.py`) : chaque janvier, l'administrateur dépose la loi de finances en PDF ;
 IA AISSA propose les taux et seuils qui ont changé, et le nouveau barème de l'IR s'il change (article et extrait à

@@ -74,9 +74,50 @@ CRITERES = {
 }
 
 
+# Les simulations à arbitrage : deux critères qui s'opposent (le scénario le moins cher n'est pas celui qui rapporte le
+# plus). Pas de verdict unique : on montre qui gagne sur chacun, et la personne pèse. Une rubrique peut être un début de
+# libellé (« Patrimoine du propriétaire après » : la durée fait partie du libellé).
+ARBITRAGES = {
+    "Masse salariale et augmentation": [("Surcoût pour l'entreprise", "min", "le surcoût pour l'entreprise"),
+                                        ("Gain net annuel par salarié", "max", "le gain net de chaque salarié")],
+    "Acheter ou louer": [("Mensualité", "min", "l'effort mensuel (mensualité du crédit)"),
+                         ("Patrimoine du propriétaire après", "max", "le patrimoine du propriétaire à la fin")],
+}
+
+
+def _lire(resultats, rubrique):
+    """La valeur d'une rubrique (ou de la première dont le libellé commence par elle), ou None."""
+    if rubrique in resultats:
+        return resultats[rubrique]
+    return next((v for k, v in resultats.items() if k.startswith(rubrique)), None)
+
+
+def arbitrage(nom, scenarios):
+    """Pour une simulation à arbitrage : le gagnant de chacun des deux critères. Si le même scénario gagne les deux, il
+    l'emporte nettement ; sinon les deux critères s'opposent et la phrase le dit. None si un critère n'est pas
+    comparable."""
+    gagnants = []
+    for rubrique, sens, quoi in ARBITRAGES[nom]:
+        lus = [(lettre, _lire(r["resultats"], rubrique)) for lettre, r in scenarios]
+        lus = [(lettre, texte, *valeur(texte)) for lettre, texte in lus]
+        if any(v is None for _, _, v, _ in lus) or len({u for *_, u in lus}) != 1:
+            return None
+        meilleur = (min if sens == "min" else max)(lus, key=lambda x: x[2])
+        egalite = sum(1 for x in lus if abs(x[2] - meilleur[2]) < 1e-9) > 1
+        gagnants.append((None if egalite else meilleur[0], quoi, " ; ".join(f"{l} : {t}" for l, t, _, _ in lus)))
+    (g1, q1, v1), (g2, q2, v2) = gagnants
+    if g1 and g1 == g2:
+        return (f"🏆 Le scénario {g1} l'emporte sur les deux critères : {q1} ({v1}) et {q2} ({v2}).")
+    parts = [f"selon {q}, {'égalité' if g is None else f'le scénario {g}'} ({v})" for g, q, v in gagnants]
+    return (f"⚖️ Deux critères s'opposent — {parts[0]} ; {parts[1]}. Aucun scénario n'est meilleur sur les deux : "
+            "pesez ce qui compte le plus pour vous (trésorerie d'aujourd'hui ou gain à terme).")
+
+
 def verdict(nom, a, b):
     """Une phrase : le scénario le plus avantageux selon le critère de la simulation, et pourquoi ; None si la
     simulation n'a pas de critère unique ou si le critère n'est pas comparable (valeur absente, unités différentes)."""
+    if nom in ARBITRAGES:
+        return arbitrage(nom, [("A", a), ("B", b)])
     if nom not in CRITERES:
         return None
     rubrique, sens, quoi = CRITERES[nom]
@@ -95,6 +136,8 @@ def verdict(nom, a, b):
 
 def verdict_plusieurs(nom, scenarios):
     """Comme verdict(), pour deux scénarios ou plus : [(étiquette, rapport)] → la phrase, ou None."""
+    if nom in ARBITRAGES:
+        return arbitrage(nom, scenarios)
     if len(scenarios) == 2:
         return verdict(nom, scenarios[0][1], scenarios[1][1])
     if nom not in CRITERES:
@@ -165,7 +208,8 @@ def rapport_comparaison(nom, a, b, c=None):
     phrase = verdict_plusieurs(nom, scenarios)
     return rapport(f"Comparaison de {'deux' if c is None else 'trois'} scénarios — {nom}", a["categorie"],
                    {f"Scénario {lettre} (rapport)": s["numero"] for lettre, s in scenarios},
-                   {**({"Le plus avantageux": phrase.lstrip("🏆⚖️ ")} if phrase else {}),
+                   {**({("Arbitrage" if nom in ARBITRAGES else "Le plus avantageux"): phrase.lstrip("🏆⚖️ ")}
+                       if phrase else {}),
                     "Résultats qui changent": f"{len(differents)} sur {int((t['Nature'] == 'Résultat').sum())}",
                     **{f"Écart — {l['Rubrique']}": l[col] for _, l in differents.head(6).iterrows()}},
                    ["Les deux scénarios sont calculés par la même simulation, avec les mêmes textes et taux.",
