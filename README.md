@@ -464,6 +464,8 @@ chiffres, et IA AISSA met les scénarios côte à côte (avec un graphique des r
 (total remboursé, VAN, impôt dû, net pour le vendeur…), dans un rapport de comparaison en PDF et Excel. Pour les choix à
 arbitrer (acheter ou louer, masse salariale), il montre le gagnant de chacun des deux critères qui s'opposent (effort mensuel ↔
 patrimoine, surcoût ↔ gain net du salarié) au lieu d'un seul verdict.
+Chaque scénario peut porter un nom (« banque X », « banque Y ») repris partout à la place de A, B, C ; les scénarios
+gardés restent en mémoire pour la visite suivante (même personne, même appareil) jusqu'à « 🗑️ Oublier les scénarios ».
 
 Loi de finances (`ia_aissa/lecture_loi.py`) : chaque janvier, l'administrateur dépose la loi de finances en PDF ;
 IA AISSA propose les taux et seuils qui ont changé, et le nouveau barème de l'IR s'il change (article et extrait à

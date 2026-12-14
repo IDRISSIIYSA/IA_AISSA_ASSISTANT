@@ -7,6 +7,7 @@ Chaque entrée et chaque résultat sont mis face à face ; quand les deux valeur
 elle-même un rapport (PDF, Excel) avec les deux numéros de rapport d'origine.
 """
 
+import json
 import re
 
 
@@ -113,11 +114,11 @@ def arbitrage(nom, scenarios):
             "pesez ce qui compte le plus pour vous (trésorerie d'aujourd'hui ou gain à terme).")
 
 
-def verdict(nom, a, b):
+def verdict(nom, a, b, noms=("A", "B")):
     """Une phrase : le scénario le plus avantageux selon le critère de la simulation, et pourquoi ; None si la
     simulation n'a pas de critère unique ou si le critère n'est pas comparable (valeur absente, unités différentes)."""
     if nom in ARBITRAGES:
-        return arbitrage(nom, [("A", a), ("B", b)])
+        return arbitrage(nom, [(noms[0], a), (noms[1], b)])
     if nom not in CRITERES:
         return None
     rubrique, sens, quoi = CRITERES[nom]
@@ -127,11 +128,13 @@ def verdict(nom, a, b):
         return None
     if abs(va - vb) < 1e-9:
         return f"⚖️ Égalité sur {quoi} ({texte_a}) : choisissez selon les autres résultats du tableau."
-    meilleur = "B" if (vb < va) == (sens == "min") else "A"
-    gagnant, perdant = (texte_b, texte_a) if meilleur == "B" else (texte_a, texte_b)
+    b_gagne = (vb < va) == (sens == "min")
+    meilleur = noms[1] if b_gagne else noms[0]
+    gagnant, perdant = (texte_b, texte_a) if b_gagne else (texte_a, texte_b)
     sens_mot = "plus bas" if sens == "min" else "plus élevé"
     return (f"🏆 Le scénario {meilleur} est le plus avantageux selon {quoi} : {gagnant} contre {perdant} "
-            f"(écart B − A : {ecart(texte_a, texte_b)}), car ce critère doit être le {sens_mot} possible.")
+            f"(écart {noms[1]} − {noms[0]} : {ecart(texte_a, texte_b)}), car ce critère doit être le {sens_mot} "
+            "possible.")
 
 
 def verdict_plusieurs(nom, scenarios):
@@ -139,7 +142,7 @@ def verdict_plusieurs(nom, scenarios):
     if nom in ARBITRAGES:
         return arbitrage(nom, scenarios)
     if len(scenarios) == 2:
-        return verdict(nom, scenarios[0][1], scenarios[1][1])
+        return verdict(nom, scenarios[0][1], scenarios[1][1], (scenarios[0][0], scenarios[1][0]))
     if nom not in CRITERES:
         return None
     rubrique, sens, quoi = CRITERES[nom]
@@ -188,21 +191,70 @@ def donnees_graphique(nom, scenarios, maximum=5):
     return pd.DataFrame(lignes).T if lignes else None
 
 
-def comparer(a, b):
-    """Tableau : Rubrique, Nature, Scénario A, Scénario B, Écart (B − A)."""
+def comparer(a, b, noms=("A", "B")):
+    """Tableau : Rubrique, Nature, Scénario A, Scénario B, Écart (B − A) — avec les noms des scénarios s'ils en ont."""
+    na, nb = noms
     lignes = []
     for nature, cle in (("Entrée", "entrees"), ("Résultat", "resultats")):
         rubriques = list(dict.fromkeys([*a[cle], *b[cle]]))
         for r in rubriques:
             va, vb = a[cle].get(r, "—"), b[cle].get(r, "—")
-            lignes.append({"Rubrique": r, "Nature": nature, "Scénario A": va, "Scénario B": vb,
-                           "Écart (B − A)": ecart(va, vb)})
+            lignes.append({"Rubrique": r, "Nature": nature, f"Scénario {na}": va, f"Scénario {nb}": vb,
+                           f"Écart ({nb} − {na})": ecart(va, vb)})
     return pd.DataFrame(lignes)
 
 
-def rapport_comparaison(nom, a, b, c=None):
-    scenarios = [("A", a), ("B", b)] + ([("C", c)] if c is not None else [])
-    t = comparer(a, b) if c is None else comparer_plusieurs(scenarios)
+# ==========================================
+# Noms des scénarios et scénarios gardés d'une visite à l'autre (en base, par personne et par simulation)
+# ==========================================
+LETTRES = "ABC"
+CHAMPS_GARDES = ("numero", "date", "titre", "categorie", "annee", "entrees", "resultats", "references", "nom_scenario")
+LONGUEUR_NOM = 30
+
+
+def a_garder(r, nom_scenario=""):
+    """Le rapport réduit à ce qui sert à comparer (sans le tableau détaillé), avec son nom facultatif."""
+    garde = {k: r.get(k) for k in CHAMPS_GARDES if k != "nom_scenario"}
+    garde["nom_scenario"] = re.sub(r"\s+", " ", (nom_scenario or "").strip())[:LONGUEUR_NOM]
+    return garde
+
+
+def etiquettes(liste):
+    """Le nom donné à chaque scénario (« banque X »), ou sa lettre (A, B, C) s'il n'en a pas ou si deux portent le même."""
+    noms = [(s.get("nom_scenario") or "").strip() for s in liste]
+    return [n if n and noms.count(n) == 1 and n not in LETTRES else LETTRES[i] for i, n in enumerate(noms)]
+
+
+def cle_memoire(utilisateur, nom):
+    return f"scenarios:{utilisateur}:{nom}"
+
+
+def sauver_scenarios(memoire, utilisateur, nom, liste):
+    """Garde (ou oublie, si la liste est vide) les scénarios de cette personne pour cette simulation."""
+    if memoire is None or not utilisateur:
+        return
+    if liste:
+        memoire.definir_reglage(cle_memoire(utilisateur, nom),
+                                json.dumps([a_garder(s, s.get("nom_scenario")) for s in liste], ensure_ascii=False))
+    else:
+        memoire.supprimer_reglage(cle_memoire(utilisateur, nom))
+
+
+def charger_scenarios(memoire, utilisateur, nom):
+    """Les scénarios gardés lors d'une visite précédente (au plus deux), ou []."""
+    if memoire is None or not utilisateur:
+        return []
+    brut = memoire.reglage(cle_memoire(utilisateur, nom))
+    try:
+        return json.loads(brut)[:2] if brut else []
+    except ValueError:
+        return []
+
+
+def rapport_comparaison(nom, a, b, c=None, noms=None):
+    noms = noms or LETTRES[:2 if c is None else 3]
+    scenarios = [(noms[0], a), (noms[1], b)] + ([(noms[2], c)] if c is not None else [])
+    t = comparer(a, b, noms[:2]) if c is None else comparer_plusieurs(scenarios)
     col = t.columns[-1]
     differents = t[(t["Nature"] == "Résultat") & ~t[col].isin(["", "="])]
     phrase = verdict_plusieurs(nom, scenarios)
@@ -213,8 +265,8 @@ def rapport_comparaison(nom, a, b, c=None):
                     "Résultats qui changent": f"{len(differents)} sur {int((t['Nature'] == 'Résultat').sum())}",
                     **{f"Écart — {l['Rubrique']}": l[col] for _, l in differents.head(6).iterrows()}},
                    ["Les deux scénarios sont calculés par la même simulation, avec les mêmes textes et taux.",
-                    f"{col.split(' (')[0]} = scénario {col[-6]} − scénario A, quand les deux valeurs sont des "
-                    "nombres de même unité (les pourcentages en points)."],
+                    f"{col.split(' (')[0]} = scénario {scenarios[-1][0]} − scénario {scenarios[0][0]}, quand les deux "
+                    "valeurs sont des nombres de même unité (les pourcentages en points)."],
                    [*dict.fromkeys(a["references"] + b["references"])], a.get("annee"), tableau=t,
                    remarques=["Comparez des scénarios réalistes : un écart favorable sur le papier doit être confirmé "
                               "par vos justificatifs et, si besoin, par votre expert-comptable."])

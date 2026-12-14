@@ -2079,3 +2079,46 @@ def test_scenarios_a_arbitrage_montrent_les_deux_criteres_opposes():
             "annee": 2026}
     rc = rapport_comparaison("Acheter ou louer", {**base, **a}, {**base, **b, "numero": "R-2"})
     assert rc["resultats"]["Arbitrage"].startswith("Deux critères s'opposent")
+
+
+def test_scenarios_nommes_et_gardes_d_une_visite_a_l_autre(tmp_path, monkeypatch):
+    """« banque X », « banque Y » au lieu de A et B ; les scénarios gardés reviennent à la visite suivante (même
+    personne), et « Oublier » les efface aussi de la base."""
+    from streamlit.testing.v1 import AppTest
+    from ia_aissa.scenarios import a_garder, charger_scenarios, etiquettes, verdict
+    assert etiquettes([{"nom_scenario": "banque X"}, {"nom_scenario": ""}, {"nom_scenario": "banque X"}]) == \
+        ["A", "B", "C"]                                                             # deux fois le même nom : lettres
+    assert etiquettes([{"nom_scenario": " banque X "}, {}]) == ["banque X", "B"]
+    assert "tableau" not in a_garder({"numero": "1", "tableau": object()}, "x" * 50) and \
+        len(a_garder({}, "x" * 50)["nom_scenario"]) == 30
+    sc = lambda v: {"resultats": {"Total remboursé": v}}
+    assert verdict("Crédit (échéancier)", sc("10 DH"), sc("8 DH"), ("banque X", "banque Y")).startswith(
+        "🏆 Le scénario banque Y est le plus avantageux")
+    monkeypatch.setenv("MEMOIRE_URL", f"sqlite:///{tmp_path / 'm.db'}")
+
+    def page():
+        import streamlit as st
+        from ia_aissa.espace_simulations import afficher
+        from ia_aissa.partage import memoire
+        st.session_state["utilisateur"] = "Visiteur test"
+        afficher("Crédit (échéancier)", memoire())
+
+    from ia_aissa.partage import memoire
+    try:
+        at = AppTest.from_function(page, default_timeout=300).run()
+        at.text_input(key="nom_scenario_Crédit (échéancier)_0").input("banque X").run()
+        next(b for b in at.button if b.key == "garder_A_Crédit (échéancier)").click().run()
+        at.number_input(key="cr_cap").set_value(300_000.0).run()
+        at.text_input(key="nom_scenario_Crédit (échéancier)_1").input("banque Y").run()
+        assert not at.exception and any("Scénario banque X ou scénario banque Y" in m.value for m in at.markdown)
+        t = at.dataframe[-1].value
+        assert {"Scénario banque X", "Scénario banque Y", "Écart (banque Y − banque X)"} <= set(t.columns)
+        assert any("Le scénario banque X est le plus avantageux" in m.value for m in at.success)
+        gardes = charger_scenarios(memoire(), "Visiteur test", "Crédit (échéancier)")
+        assert [g["nom_scenario"] for g in gardes] == ["banque X"]
+        suivante = AppTest.from_function(page, default_timeout=300).run()          # nouvelle visite
+        assert suivante.session_state["scenario_A_Crédit (échéancier)"]["nom_scenario"] == "banque X"
+        next(b for b in suivante.button if b.key == "oublier_A_Crédit (échéancier)").click().run()
+        assert charger_scenarios(memoire(), "Visiteur test", "Crédit (échéancier)") == []
+    finally:
+        memoire.clear()

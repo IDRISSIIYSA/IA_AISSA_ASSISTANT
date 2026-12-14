@@ -197,47 +197,77 @@ def afficher(nom, memoire):
 
 
 def comparaison(nom, r, memoire):
-    """Garder ce résultat comme scénario A (puis B) : le résultat courant devient le scénario suivant (B, puis C), et
-    les scénarios sont mis côte à côte (tableau, verdict, graphique, rapport)."""
-    from .scenarios import comparer, comparer_plusieurs, donnees_graphique, rapport_comparaison, verdict_plusieurs
+    """Garder ce résultat comme scénario A (puis B), avec un nom facultatif (« banque X ») : le résultat courant devient
+    le scénario suivant, et les scénarios sont mis côte à côte (tableau, verdict, graphique, rapport). Les scénarios
+    gardés le restent d'une visite à l'autre (en base, pour cette personne)."""
+    from .scenarios import (a_garder, charger_scenarios, comparer, comparer_plusieurs, donnees_graphique, etiquettes,
+                            rapport_comparaison, sauver_scenarios, verdict_plusieurs)
     cle_a, cle_b = f"scenario_A_{nom}", f"scenario_B_{nom}"
+    utilisateur = st.session_state.get("utilisateur")
+    if not st.session_state.get(f"scenarios_lus_{nom}"):          # une fois par session : ceux de la dernière visite
+        st.session_state[f"scenarios_lus_{nom}"] = True
+        try:
+            for cle, s in zip((cle_a, cle_b), charger_scenarios(memoire, utilisateur, nom)):
+                st.session_state.setdefault(cle, s)
+        except Exception:                                           # base indisponible : la page s'affiche quand même
+            pass
     a, b = st.session_state.get(cle_a), st.session_state.get(cle_b)
+
+    def sauver():
+        try:
+            sauver_scenarios(memoire, utilisateur, nom, [s for s in (st.session_state.get(cle_a),
+                                                                      st.session_state.get(cle_b)) if s])
+        except Exception:
+            pass
+    libre = a is None or (b is None and r["entrees"] != a["entrees"])
+    place = 0 if a is None else 1                                  # une case de nom par place : A, puis B
+    nom_courant = st.text_input("Nom de ce scénario (facultatif)", key=f"nom_scenario_{nom}_{place}", max_chars=30,
+                                placeholder="ex. banque X, offre 2, sans augmentation…") if libre else ""
     c = st.columns(2)
     if a is None:
         if c[0].button("📌 Garder comme scénario A", key=f"garder_A_{nom}", width="stretch",
-                       help="Gardez ce résultat, changez vos chiffres : je mets les scénarios côte à côte (jusqu'à 3)."):
-            st.session_state[cle_a] = a = r
-            st.toast("Scénario A gardé : changez vos chiffres pour obtenir le scénario B.")
+                       help="Gardez ce résultat, changez vos chiffres : je mets les scénarios côte à côte (jusqu'à 3). "
+                            "Ils restent gardés pour votre prochaine visite."):
+            st.session_state[cle_a] = a = a_garder(r, nom_courant)
+            sauver()
+            st.toast(f"Scénario {etiquettes([a])[0]} gardé : changez vos chiffres pour obtenir le scénario suivant.")
         if a is None:
             return
     elif b is None and r["entrees"] != a["entrees"]:
-        if c[0].button("📌 Garder aussi comme scénario B", key=f"garder_B_{nom}", width="stretch",
+        if c[0].button("📌 Garder aussi ce scénario", key=f"garder_B_{nom}", width="stretch",
                        help="Un troisième jeu de chiffres deviendra le scénario C."):
-            st.session_state[cle_b] = b = r
-            st.toast("Scénario B gardé : changez encore vos chiffres pour obtenir le scénario C.")
+            st.session_state[cle_b] = b = a_garder(r, nom_courant)
+            sauver()
+            st.toast("Scénario gardé : changez encore vos chiffres pour obtenir le scénario C.")
     if c[1].button("🗑️ Oublier les scénarios", key=f"oublier_A_{nom}", width="stretch"):
         st.session_state.pop(cle_a, None)
         st.session_state.pop(cle_b, None)
+        sauver()
         return
-    gardes = [("A", a)] + ([("B", b)] if b is not None else [])
-    courant = "B" if b is None else "C"
-    if any(g["numero"] == r["numero"] or g["entrees"] == r["entrees"] for _, g in gardes):
-        st.markdown("#### ⚖️ Scénario A ou scénario B ?" if b is None else "#### ⚖️ Scénarios A, B ou C ?")
-        st.caption(f"Changez vos chiffres ci-dessus : le résultat courant deviendra le scénario {courant}.")
+    gardes = [a] + ([b] if b is not None else [])
+    titre = lambda n: (f"#### ⚖️ Scénario {n[0]} ou scénario {n[1]} ?" if len(n) == 2 else
+                       f"#### ⚖️ Scénarios {n[0]}, {n[1]} ou {n[2]} ?")
+    if any(g["numero"] == r["numero"] or g["entrees"] == r["entrees"] for g in gardes):
+        suivant = "ABC"[len(gardes)]
+        st.markdown(titre(etiquettes(gardes) + [suivant]))
+        st.caption(f"Changez vos chiffres ci-dessus : le résultat courant deviendra le scénario {suivant}.")
         return
-    scenarios = gardes + [(courant, r)]
-    st.markdown("#### ⚖️ Scénario A ou scénario B ?" if len(scenarios) == 2 else "#### ⚖️ Scénarios A, B ou C ?")
+    courant = {**r, "nom_scenario": (nom_courant or "").strip()}
+    noms = etiquettes(gardes + [courant])
+    scenarios = list(zip(noms, gardes + [r]))
+    st.markdown(titre(noms))
     phrase = verdict_plusieurs(nom, scenarios)
     if phrase:
         icone, texte = phrase.split(" ", 1)
         st.success(texte, icon=icone)
-    t = comparer(a, r) if len(scenarios) == 2 else comparer_plusieurs(scenarios)
+    t = comparer(a, r, noms) if len(scenarios) == 2 else comparer_plusieurs(scenarios)
     st.dataframe(t, hide_index=True, width="stretch")
     graphique = donnees_graphique(nom, scenarios)
     if graphique is not None:
         st.caption("Résultats clés en DH, scénario par scénario")
         st.bar_chart(graphique, stack=False, horizontal=True)
-    rc = rapport_comparaison(nom, a, b, r) if b is not None else rapport_comparaison(nom, a, r)
+    rc = (rapport_comparaison(nom, a, b, r, noms=noms) if b is not None else
+          rapport_comparaison(nom, a, r, noms=noms))
     c2 = st.columns(2)
     if c2[0].download_button("📄 Comparaison PDF", pdf(rc), f"{rc['numero']}.pdf", "application/pdf",
                              key=f"pdf_cmp_{nom}", width="stretch"):
