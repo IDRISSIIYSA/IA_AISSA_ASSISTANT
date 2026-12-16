@@ -1638,6 +1638,35 @@ def test_vitesse_de_la_voix_choisie_par_le_visiteur(monkeypatch):
 
 
 
+def test_mots_darija_integres_aussi_standard_ecartes_ou_gardes(tmp_path):
+    """Administration : les mots intégrés aussi employés en arabe standard (« مشيت », « شي », « هادي »…) sont listés ;
+    écarté, un mot ne fait plus choisir la voix marocaine (gardé en base, relu au démarrage), puis peut être remis."""
+    import pytest
+    from ia_aissa import langues as L
+    from ia_aissa.memoire import Memoire
+    mem = Memoire(f"sqlite:///{tmp_path / 'm.db'}")
+    try:
+        communs = L.integres_aussi_standard()
+        mots = [m for m, *_ in communs]
+        assert {"مشيت", "شي", "هادي"} <= set(mots) and "واش" not in mots
+        assert [n for _, n, _ in communs] == sorted((n for _, n, _ in communs), reverse=True)
+        assert L.detecter_langue("مشيت إلى المدرسة") == "Darija"
+        L.ecarter_mot_integre(mem, "مشيت")
+        assert L.detecter_langue("مشيت إلى المدرسة") == "Arabe" and ("مشيت", L.aussi_standard("مشيت"), True) in \
+            L.integres_aussi_standard()
+        assert L.detecter_langue("واش مشيت للسوق") == "Darija"                         # « واش » suffit
+        L.MOTS_ECARTES.clear()                                                         # redémarrage : relu en base
+        L.charger_mots_darija(mem)
+        assert L.MOTS_ECARTES == {"مشيت"}
+        with pytest.raises(ValueError):
+            L.ecarter_mot_integre(mem, "زعما")                                         # pas un mot intégré
+        L.ecarter_mot_integre(mem, "مشيت", ecarter=False)
+        assert L.detecter_langue("مشيت إلى المدرسة") == "Darija" and L.charger_mots_darija(mem) == 0
+        assert not L.MOTS_ECARTES
+    finally:
+        L.MOTS_ECARTES.clear()
+
+
 def test_mots_darija_ajoutes_depuis_l_administration(tmp_path):
     """L'administratrice ajoute des mots darija (gardés en base, rechargés au démarrage) : la voix marocaine les
     reconnaît ; un mot hors écriture arabe est refusé ; un mot retiré n'est plus reconnu."""

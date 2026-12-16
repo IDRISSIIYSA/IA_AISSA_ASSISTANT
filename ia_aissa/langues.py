@@ -216,6 +216,9 @@ LATIN = _re.compile(r"[A-Za-zÀ-ÿ]")
 # Mots darija ajoutés par l'administratrice depuis l'administration (gardés en base, chargés au démarrage)
 CLE_MOTS_DARIJA = "langues:mots_darija"
 MOTS_AJOUTES = set()
+# Mots intégrés (DARIJA_ARABE) que l'administratrice a écartés, car aussi employés en arabe standard
+CLE_MOTS_ECARTES = "langues:mots_darija_ecartes"
+MOTS_ECARTES = set()
 _MOT_ARABE = _re.compile(r"^[؀-ۿ]{2,20}$")
 
 
@@ -225,7 +228,31 @@ def charger_mots_darija(memoire):
     brut = memoire.reglage(CLE_MOTS_DARIJA) if memoire is not None else None
     MOTS_AJOUTES.clear()
     MOTS_AJOUTES.update(json.loads(brut) if brut else [])
+    ecartes = memoire.reglage(CLE_MOTS_ECARTES) if memoire is not None else None
+    MOTS_ECARTES.clear()
+    MOTS_ECARTES.update(m for m in (json.loads(ecartes) if ecartes else []) if m in DARIJA_ARABE)
     return len(MOTS_AJOUTES)
+
+
+def mots_darija_actifs():
+    """Les mots qui font choisir la voix marocaine : intégrés (sauf écartés) et ajoutés."""
+    return (DARIJA_ARABE - MOTS_ECARTES) | MOTS_AJOUTES
+
+
+def integres_aussi_standard():
+    """Mots intégrés de DARIJA_ARABE trouvés aussi dans les textes de référence en arabe standard :
+    [(mot, occurrences, écarté ?)], les plus fréquents d'abord, pour que l'administratrice décide de les garder."""
+    trouves = [(m, aussi_standard(m), m in MOTS_ECARTES) for m in DARIJA_ARABE]
+    return sorted((t for t in trouves if t[1]), key=lambda t: (-t[1], t[0]))
+
+
+def ecarter_mot_integre(memoire, mot, ecarter=True):
+    """Écarte (ou remet) un mot intégré : écarté, il ne fait plus choisir la voix marocaine. Gardé en base."""
+    import json
+    if mot not in DARIJA_ARABE:
+        raise ValueError(f"« {mot} » n'est pas un mot darija intégré")
+    (MOTS_ECARTES.add if ecarter else MOTS_ECARTES.discard)(mot)
+    memoire.definir_reglage(CLE_MOTS_ECARTES, json.dumps(sorted(MOTS_ECARTES), ensure_ascii=False))
 
 
 _REFERENCE_STANDARD = {}
@@ -274,7 +301,7 @@ def ajouter_mots_darija(memoire, texte, forcer=()):
     for m in candidats:
         if not _MOT_ARABE.match(m):
             refuses.append(m)
-        elif m in DARIJA_ARABE or m in MOTS_AJOUTES:
+        elif m in mots_darija_actifs():
             connus.append(m)
         elif aussi_standard(m) and m not in forcer:
             standard[m] = aussi_standard(m)
@@ -299,7 +326,7 @@ def detecter_langue(texte, defaut="Français"):
     nb_arabe, nb_latin = len(ARABE.findall(texte)), len(LATIN.findall(texte))
     if nb_arabe > nb_latin:
         mots_arabes = set(_re.findall(r"[؀-ۿ]+", texte))
-        darija = (mots_arabes & (DARIJA_ARABE | MOTS_AJOUTES)
+        darija = (mots_arabes & mots_darija_actifs()
                   or any(NEGATION_DARIJA.match(m) or FI_AL_DARIJA.match(m) for m in mots_arabes))
         return "Darija" if darija else "Arabe"
     # Écriture latine : la voix marocaine lit mal le darija en lettres latines (3lik, l7sab) ; on choisit la voix

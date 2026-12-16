@@ -244,8 +244,9 @@ def mots_darija(mem):
     """Ajouter des mots darija en écriture arabe : la voix marocaine les reconnaîtra (sans toucher au code)."""
     from . import langues as L
     L.charger_mots_darija(mem)
-    with st.expander(f"🗣️ Mots darija pour la voix marocaine — {len(L.DARIJA_ARABE)} intégrés, "
-                     f"{len(L.MOTS_AJOUTES)} ajoutés"):
+    with st.expander(f"🗣️ Mots darija pour la voix marocaine — {len(L.DARIJA_ARABE)} intégrés"
+                     + (f" ({len(L.MOTS_ECARTES)} écarté(s))" if L.MOTS_ECARTES else "")
+                     + f", {len(L.MOTS_AJOUTES)} ajoutés"):
         st.caption("Un texte en écriture arabe qui contient un de ces mots est lu par la voix marocaine ; sinon, par "
                    "la voix de l'arabe standard. N'ajoutez que des mots propres au darija (pas ceux de l'arabe "
                    "standard, comme عندك ou خدمة, sinon l'arabe standard serait lu avec la voix marocaine).")
@@ -270,6 +271,20 @@ def mots_darija(mem):
                 ajoutes, *_ = L.ajouter_mots_darija(mem, " ".join(standard), forcer=set(standard))
                 st.session_state.pop("darija_standard", None)
                 st.success(f"Ajouté(s) malgré tout : {' '.join(ajoutes)}")
+        communs = L.integres_aussi_standard()
+        if communs:
+            st.markdown("**Mots intégrés aussi employés en arabe standard** (textes de référence) : à garder s'ils "
+                        "sont surtout du darija, à écarter sinon (un texte standard qui les contient serait lu avec "
+                        "la voix marocaine).")
+            st.dataframe([{"Mot": m, "Fois en arabe standard": n, "État": "écarté" if e else "gardé"}
+                          for m, n, e in communs], hide_index=True, width="stretch")
+            c = st.columns([4, 1])
+            choisi = c[0].selectbox("Mot intégré", [m for m, *_ in communs], key="darija_integre",
+                                    format_func=lambda m: m + (" (écarté)" if m in L.MOTS_ECARTES else ""))
+            ecarte = choisi in L.MOTS_ECARTES
+            if c[1].button("Remettre" if ecarte else "Écarter", key="darija_integre_btn"):
+                L.ecarter_mot_integre(mem, choisi, ecarter=not ecarte)
+                st.rerun()
         if L.MOTS_AJOUTES:
             c = st.columns([4, 1])
             retirer = c[0].selectbox("Retirer un mot ajouté", sorted(L.MOTS_AJOUTES), key="darija_retirer")

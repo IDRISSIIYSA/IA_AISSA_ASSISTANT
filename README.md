@@ -32,6 +32,8 @@ Les courriels de demande d'autorisation sont prêts dans `docs/demande_autorisat
 Pour ne pas prendre l'arabe standard pour de la darija, la voix compare les mots ajoutés à deux références : le CGI 2026
 en arabe (DGI) et 18 000 formes de mots de la vie courante tirées des phrases arabes de Tatoeba (tatoeba.org,
 licence CC BY 2.0 FR, export du 30/11/2026) ; seuls les mots et leurs nombres d'occurrences sont gardés.
+L'administration liste aussi les mots darija intégrés qu'on trouve dans ces références (ديما، مشيت، شي، هادي…) :
+l'administratrice peut écarter chacun (il ne fait plus choisir la voix marocaine) ou le remettre.
 
 ## Deux espaces : visiteurs et administration
 
