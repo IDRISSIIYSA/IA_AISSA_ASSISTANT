@@ -319,15 +319,35 @@ def retirer_mot_darija(memoire, mot):
     memoire.definir_reglage(CLE_MOTS_DARIJA, json.dumps(sorted(MOTS_AJOUTES), ensure_ascii=False))
 
 
+_TANWIN = _re.compile("[\u064B-\u064D]")
+_FINALE_CASUELLE = _re.compile("[\u064E-\u0650]\u0651?$|\u0651[\u064E-\u0650]$")
+
+
+def voyelle_a_la_standard(mots):
+    """Vrai si les mots sont voyellés comme l'arabe standard : un tanwin (ـٌ ـً ـٍ), ou au moins la moitié des mots
+    voyellés (deux au moins) finissant par une voyelle brève. La darija voyellée finit plutôt par un soukoun
+    (« وَاشْ كَايْنْ »)."""
+    voyelles = [m for m in mots if _VOYELLES_BREVES.search(m)]
+    if any(_TANWIN.search(m) for m in voyelles):
+        return True
+    finales = sum(1 for m in voyelles if _FINALE_CASUELLE.search(m))
+    return len(voyelles) >= 2 and finales * 2 >= len(voyelles)
+
+
 def detecter_langue(texte, defaut="Français"):
     """Langue de la voix pour un texte : Arabe ou Darija pour l'écriture arabe (mots darija reconnus), sinon Français,
     English ou Español selon les mots caractéristiques. Français par défaut (langue de l'application)."""
     texte = texte or ""
     nb_arabe, nb_latin = len(ARABE.findall(texte)), len(LATIN.findall(texte))
     if nb_arabe > nb_latin:
-        mots_arabes = set(_re.findall(r"[؀-ۿ]+", texte))
-        darija = (mots_arabes & mots_darija_actifs()
-                  or any(NEGATION_DARIJA.match(m) or FI_AL_DARIJA.match(m) for m in mots_arabes))
+        bruts = [m.strip("؟،؛٪.") for m in _re.findall(r"[؀-ۿ]+", texte)]  # sans la ponctuation arabe
+        mots_arabes = {_VOYELLES_BREVES.sub("", m) for m in bruts} - {""}   # « وَاشْ » = « واش »
+        reconnus = mots_arabes & mots_darija_actifs()
+        darija = reconnus or any(NEGATION_DARIJA.match(m) or FI_AL_DARIJA.match(m) for m in mots_arabes)
+        # Voyellé à la manière de l'arabe standard (tanwin, terminaisons casuelles « ـَ ـُ ـِ ») : arabe standard, sauf
+        # deux mots darija différents au moins (« هَلْ مَشَيْتَ إِلَى السُّوقِ » n'est pas de la darija)
+        if darija and voyelle_a_la_standard(bruts) and len(reconnus) < 2:
+            return "Arabe"
         return "Darija" if darija else "Arabe"
     # Écriture latine : la voix marocaine lit mal le darija en lettres latines (3lik, l7sab) ; on choisit la voix
     # française, anglaise ou espagnole qui lit le mieux le texte

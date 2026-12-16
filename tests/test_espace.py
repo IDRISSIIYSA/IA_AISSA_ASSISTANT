@@ -1638,6 +1638,19 @@ def test_vitesse_de_la_voix_choisie_par_le_visiteur(monkeypatch):
 
 
 
+def test_voyelles_breves_ignorees_et_voyellation_standard_reconnue():
+    """Les voyelles brèves ne cachent plus un mot darija (« وَاشْ » = « واش ») ; une phrase voyellée comme l'arabe
+    standard (tanwin, terminaisons casuelles) garde la voix de l'arabe standard même avec un mot comme « مشيت »."""
+    from ia_aissa import langues as L
+    assert L.detecter_langue("وَاشْ كَايْنْ شِي جْدِيدْ") == "Darija"                 # darija voyellée : soukoun final
+    assert L.detecter_langue("مَشِيتْ لِلسُّوقْ") == "Darija"
+    assert L.detecter_langue("هَلْ مَشَيْتَ إِلَى السُّوقِ؟") == "Arabe"             # terminaisons casuelles
+    assert L.detecter_langue("عِنْدَكَ كِتَابٌ جَدِيدٌ") == "Arabe"                    # tanwin
+    assert L.detecter_langue("وَاشْ مَشَيْتَ إِلَى السُّوقِ؟") == "Darija"           # deux mots darija : darija
+    assert L.detecter_langue("مشيت إلى السوق") == "Darija" and L.detecter_langue("ماعرفتش؟") == "Darija"
+    assert L.voyelle_a_la_standard(["كِتَابٌ"]) and not L.voyelle_a_la_standard(["وَاشْ", "كَايْنْ"])
+
+
 def test_mots_darija_integres_aussi_standard_ecartes_ou_gardes(tmp_path):
     """Administration : les mots intégrés aussi employés en arabe standard (« مشيت », « شي », « هادي »…) sont listés ;
     écarté, un mot ne fait plus choisir la voix marocaine (gardé en base, relu au démarrage), puis peut être remis."""

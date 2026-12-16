@@ -33,7 +33,9 @@ Pour ne pas prendre l'arabe standard pour de la darija, la voix compare les mots
 en arabe (DGI) et 18 000 formes de mots de la vie courante tirées des phrases arabes de Tatoeba (tatoeba.org,
 licence CC BY 2.0 FR, export du 30/11/2026) ; seuls les mots et leurs nombres d'occurrences sont gardés.
 L'administration liste aussi les mots darija intégrés qu'on trouve dans ces références (ديما، مشيت، شي، هادي…) :
-l'administratrice peut écarter chacun (il ne fait plus choisir la voix marocaine) ou le remettre.
+l'administratrice peut écarter chacun (il ne fait plus choisir la voix marocaine) ou le remettre. Les voyelles brèves
+sont ignorées (« وَاشْ » = « واش »), et une phrase voyellée comme l'arabe standard (tanwin, terminaisons casuelles)
+garde la voix de l'arabe standard.
 
 ## Deux espaces : visiteurs et administration
 
