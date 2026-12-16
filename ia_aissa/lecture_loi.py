@@ -3,8 +3,8 @@ Lire la loi de finances de l'année (PDF déposé par l'administrateur) et propo
 
 IA AISSA ne change rien seule : chaque proposition (paramètre, valeur, article, extrait du texte) attend la validation
 de l'administrateur, qui l'applique alors par le registre des taux (parametres.mettre_a_jour, texte légal et source
-remplis d'après la loi). Seuls les paramètres qu'une loi de finances fixe sont cherchés (frais professionnels,
-cotisation minimale, seuil de TVA mensuelle, profit foncier, indemnité de transport) ; le SMIG et les taux CNSS
+remplis d'après la loi). Seuls les paramètres qu'une loi de finances fixe sont cherchés (frais professionnels : taux,
+seuil et plafond ; réduction pour charges de famille et son plafond ; cotisation minimale, seuil de TVA mensuelle, profit foncier, indemnité de transport) ; le SMIG et les taux CNSS
 relèvent de décrets.
 
 Méthode : le texte est découpé en phrases ; une phrase qui parle d'un paramètre (mots-clés) et contient un nombre de la
@@ -27,12 +27,56 @@ MOTIFS = {
     "plafond_residence_principale": r"habitation principale|résidence principale",
     "transport_exonere": r"indemnités? de (transport|déplacement)",
 }
+# Déductions de l'IR qui changent souvent : lues dans les quelques lignes qui suivent leur mot-clé, car la loi les
+# rédige en liste (« fixée à : - 35 % pour les revenus … n'excédant pas 78 000 dirhams ; - 25 % … »).
+MONTANT_LOI = r"(?:[a-zéèêàùûôç'\s-]{0,60}\()?(\d{1,3}(?:[ .  ]\d{3})+|\d+)\)?\s*(?:de\s+)?dirhams"
+DEDUCTIONS_IR = {
+    r"frais professionnels": [
+        ("taux_frais_pro_bas", r"(\d{1,2}(?:,\d{1,2})?)\s*%[^%;]{0,140}?(?:n.exc[ée]dant pas|ne d[ée]passant pas|"
+                               r"inf[ée]rieurs? ou [ée]gaux? à)", "taux"),
+        ("seuil_frais_pro", r"(?:n.exc[ée]dant pas|ne d[ée]passant pas|inf[ée]rieurs? ou [ée]gaux? à)\s*" + MONTANT_LOI,
+         "montant"),
+        ("taux_frais_pro_haut", r"(\d{1,2}(?:,\d{1,2})?)\s*%[^%;]{0,140}?(?:\bd[ée]passant|sup[ée]rieurs? à)", "taux"),
+        ("plafond_frais_pro", r"(?:puisse exc[ée]der|dans la limite de|plafonn[ée]e?s? à)\s*" + MONTANT_LOI, "montant"),
+    ],
+    r"charges? de famille|personnes? [àa] (?:sa )?charge": [
+        ("reduction_charge_famille", MONTANT_LOI + r"\s*par personne", "montant"),
+        ("plafond_charge_famille", r"(?:puisse exc[ée]der|dans la limite de|plafond[^.]{0,40}?à)\s*" + MONTANT_LOI,
+         "montant"),
+    ],
+}
+FENETRE_DEDUCTIONS = 700
+AVANT_MOT = 200
+
+
+def deductions_ir(texte):
+    """Les valeurs des déductions de l'IR trouvées après leur mot-clé : [(clé, valeur, position, extrait)]."""
+    trouvees = []
+    for mot, regles in DEDUCTIONS_IR.items():
+        for m in re.finditer(mot, texte, re.I):
+            avant = texte[max(0, m.start() - AVANT_MOT):m.start()]  # « 700 dirhams par personne à charge »
+            fins = [f.end() for f in re.finditer(r"[.;:]\s", avant)]  # mais dans la même phrase seulement
+            debut = m.start() - len(avant) + (fins[-1] if fins else 0)
+            fenetre = sans_ancienne_valeur(texte[debut:m.start() + FENETRE_DEDUCTIONS])
+            if re.search(r"\bexemple\b", fenetre, re.I):
+                continue
+            for cle, motif, unite in regles:
+                for v in re.finditer(motif, fenetre, re.I):
+                    brut = v.group(1)
+                    valeur = (float(brut.replace(",", ".")) / 100 if unite == "taux"
+                              else float(re.sub(r"[ .  ]", "", brut)))
+                    trouvees.append((cle, valeur, m.start(), fenetre[max(0, v.start() - 80):v.end() + 40].strip()))
+    return trouvees
+
+
 # Valeurs plausibles de chaque paramètre : écarte les montants d'exemples (chiffres d'affaires, bénéfices…)
 BORNES = {
     "plafond_frais_pro": (10_000, 200_000), "taux_cotisation_minimale": (0.001, 0.06),
     "minimum_cotisation_minimale": (500, 50_000), "seuil_tva_mensuelle": (100_000, 20_000_000),
     "seuil_petites_cessions": (50_000, 2_000_000), "plafond_residence_principale": (1_000_000, 50_000_000),
-    "transport_exonere": (100, 5_000),
+    "transport_exonere": (100, 5_000), "seuil_frais_pro": (20_000, 500_000), "taux_frais_pro_bas": (0.05, 0.6),
+    "taux_frais_pro_haut": (0.05, 0.6), "reduction_charge_famille": (100, 5_000),
+    "plafond_charge_famille": (500, 50_000),
 }
 # Une règle se dit « fixé à », « porté à », « plafonné », « ne peut être inférieur », « n'excède pas »…
 REGLE = re.compile(r"(fix|port[ée]|plafonn|limit|inf[ée]rieur|exc[èé]d|relev|ramen|minimum|seuil|taux de)", re.I)
@@ -126,6 +170,18 @@ def propositions(texte, valeurs_actuelles):
     texte = re.sub(r"[ \t]+", " ", texte)
     articles = [(m.start(), m.group(1)) for m in _ARTICLE.finditer(texte)]
     trouvees, vues = [], set()
+    seuils = set()                                     # « n'excédant pas 78 000 dirhams » : un seuil, pas un plafond
+    for cle, v, position, extrait in deductions_ir(texte):
+        if cle == "seuil_frais_pro":
+            seuils.add(v)
+        bas, haut = BORNES.get(cle, (0, float("inf")))
+        if not bas <= v <= haut or (cle, v) in vues or abs(v - float(valeurs_actuelles.get(cle, -1))) < 1e-9:
+            vues.add((cle, v))
+            continue
+        vues.add((cle, v))
+        article = next((a for p, a in reversed(articles) if p <= position), None)
+        trouvees.append({"cle": cle, "valeur": v, "actuelle": valeurs_actuelles.get(cle), "article": article,
+                         "extrait": extrait[:400]})
     debut = 0
     for phrase in re.split(r"(?<=[.;:])\s+", texte):
         position = texte.find(phrase, debut)
@@ -142,6 +198,8 @@ def propositions(texte, valeurs_actuelles):
             for v in candidats:
                 bas, haut = BORNES.get(cle, (0, float("inf")))
                 if not bas <= v <= haut or (cle, v) in vues or abs(v - float(valeurs_actuelles.get(cle, -1))) < 1e-9:
+                    continue
+                if cle == "plafond_frais_pro" and v in seuils:
                     continue
                 vues.add((cle, v))
                 trouvees.append({"cle": cle, "valeur": v, "actuelle": valeurs_actuelles.get(cle),

@@ -36,8 +36,12 @@ TAUX_TVA = {"20 %": 0.20, "10 %": 0.10, "Exonéré": 0.0}
 CNSS_SALARIE, PLAFOND_CNSS_MENSUEL = 0.0448, 6_000
 AMO_SALARIE = 0.0226
 CNSS_EMPLOYEUR, AMO_EMPLOYEUR = 0.0898, 0.0411   # hors allocations familiales et taxe de formation
-FRAIS_PRO = [(78_000, 0.35), (float("inf"), 0.25)]  # selon le salaire brut imposable annuel
+SEUIL_FRAIS_PRO, TAUX_FRAIS_PRO_BAS, TAUX_FRAIS_PRO_HAUT = 78_000, 0.35, 0.25   # CGI, art. 59-I (LF 2023)
+FRAIS_PRO = [(SEUIL_FRAIS_PRO, TAUX_FRAIS_PRO_BAS), (float("inf"), TAUX_FRAIS_PRO_HAUT)]  # selon le brut imposable annuel
 PLAFOND_FRAIS_PRO_ANNUEL = 35_000
+# Réduction d'IR pour charges de famille (CGI, art. 74-I) : 600 DH par personne à charge et par an, au plus 3 600 DH
+# (six personnes) — LF 2026 (loi n° 50-25), note circulaire DGI n° 737, lue le 16/12/2026 (500 et 3 000 DH en 2025).
+REDUCTION_CHARGE_FAMILLE, PLAFOND_CHARGE_FAMILLE = 600, 3_600
 
 # Création d'entreprise
 CAPITAL_MIN_SA, CAPITAL_MIN_SA_APE = 300_000, 3_000_000

@@ -893,6 +893,38 @@ def test_loi_de_finances_ignore_les_exemples_et_les_anciennes_valeurs():
                                                 "(30 000) dirhams à quarante mille (40 000) dirhams.", {})] == [40000]
 
 
+def test_loi_de_finances_reconnait_les_deductions_de_l_ir(tmp_path):
+    """Frais professionnels par tranche et réduction pour charges de famille (art. 74) : proposées, puis appliquées
+    après validation (barème des frais professionnels recomposé)."""
+    from fpdf import FPDF
+    from ia_aissa import connaissances as K
+    from ia_aissa import lecture_loi as L
+    from ia_aissa import parametres as P
+    from ia_aissa.memoire import Memoire
+    doc = FPDF()
+    doc.add_page()
+    doc.set_font("Helvetica", size=10)
+    doc.multi_cell(0, 6, "Article 7. La deduction afferente aux frais professionnels est fixee a : "
+                   "- 35% pour les revenus bruts annuels imposables n'excedant pas 90.000 dirhams ; "
+                   "- 20% pour les revenus bruts annuels imposables depassant 90.000 dirhams, sans que cette "
+                   "deduction puisse exceder 40.000 dirhams. Article 8. Il est deduit du montant de l'impot une "
+                   "somme de sept cents (700) dirhams par personne a charge du contribuable, sans que le montant "
+                   "total des deductions puisse exceder quatre mille deux cents (4 200) dirhams.")
+    mem = Memoire(f"sqlite:///{tmp_path / 'm.db'}")
+    trouvees = {(t["cle"], t["valeur"]) for t in L.analyser(mem, bytes(doc.output()), "LF_2027.pdf", 2027)}
+    assert {("seuil_frais_pro", 90000.0), ("taux_frais_pro_haut", 0.2), ("plafond_frais_pro", 40000.0),
+            ("reduction_charge_famille", 700.0), ("plafond_charge_famille", 4200.0)} <= trouvees
+    assert not any(c in ("taux_frais_pro_bas", "plafond_frais_pro") and v != 40000 for c, v in trouvees)
+    assert K.REDUCTION_CHARGE_FAMILLE == 600                                         # rien sans validation
+    try:
+        for cle in ("reduction_charge_famille", "seuil_frais_pro"):
+            L.decider(mem, next(i for i, p in enumerate(L.en_attente(mem)) if p["cle"] == cle), True)
+        assert K.REDUCTION_CHARGE_FAMILLE == 700 and K.FRAIS_PRO[0] == (90000, 0.35)
+    finally:
+        P.appliquer(Memoire(f"sqlite:///{tmp_path / 'vide.db'}"))
+    assert K.REDUCTION_CHARGE_FAMILLE == 600 and K.FRAIS_PRO[0] == (78000, 0.35)
+
+
 def test_memoire_du_serveur_passages_et_index():
     """Administration : nombre de passages (web / donnés), mémoire de l'index, alerte au-delà du seuil, sans rien
     oublier."""

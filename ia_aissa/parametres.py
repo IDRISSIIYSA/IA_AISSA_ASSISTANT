@@ -42,6 +42,16 @@ PARAMETRES = [
      "—", "Dahir n° 1-74-331 (taxe de formation professionnelle)", "Humantal, Nexora"),
     ("plafond_frais_pro", K, "PLAFOND_FRAIS_PRO_ANNUEL", "Plafond des frais professionnels (salaires)", "DH/an",
      "01/01/2025", "CGI, art. 59", "clicpaie.ma, Humantal"),
+    ("seuil_frais_pro", K, "SEUIL_FRAIS_PRO", "Frais professionnels : seuil du brut annuel entre les deux taux",
+     "DH/an", "01/01/2023", "CGI, art. 59-I", "clicpaie.ma, Humantal"),
+    ("taux_frais_pro_bas", K, "TAUX_FRAIS_PRO_BAS", "Frais professionnels : taux jusqu'au seuil", "taux",
+     "01/01/2023", "CGI, art. 59-I", "clicpaie.ma, Humantal"),
+    ("taux_frais_pro_haut", K, "TAUX_FRAIS_PRO_HAUT", "Frais professionnels : taux au-delà du seuil", "taux",
+     "01/01/2023", "CGI, art. 59-I", "clicpaie.ma, Humantal"),
+    ("reduction_charge_famille", K, "REDUCTION_CHARGE_FAMILLE", "Réduction d'IR par personne à charge", "DH/an",
+     "01/01/2026", "CGI, art. 74-I (LF 2026, loi n° 50-25)", "DGI, note circulaire n° 737 (LF 2026)"),
+    ("plafond_charge_famille", K, "PLAFOND_CHARGE_FAMILLE", "Réduction d'IR pour charges de famille : plafond",
+     "DH/an", "01/01/2026", "CGI, art. 74-I (LF 2026, loi n° 50-25)", "DGI, note circulaire n° 737 (LF 2026)"),
     ("taux_cotisation_minimale", K, "TAUX_CM", "Cotisation minimale (taux de droit commun)", "taux", "—",
      "CGI, art. 144", "Upsilon Consulting — cotisation minimale 2026"),
     ("minimum_cotisation_minimale", K, "MINIMUM_CM", "Cotisation minimale : montant plancher", "DH", "—",
@@ -103,6 +113,7 @@ def appliquer(memoire):
         if isinstance(_ORIGINAUX[cle], int) and float(valeur).is_integer():
             valeur = int(valeur)
         setattr(module, attribut, valeur)
+    K.FRAIS_PRO = [(K.SEUIL_FRAIS_PRO, K.TAUX_FRAIS_PRO_BAS), (float("inf"), K.TAUX_FRAIS_PRO_HAUT)]   # barème recomposé
 
 
 def afficher_valeur(valeur, unite):
