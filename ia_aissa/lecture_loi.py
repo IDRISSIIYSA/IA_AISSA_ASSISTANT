@@ -109,27 +109,86 @@ def ocr_disponible():
     return shutil.which("tesseract") is not None
 
 
-def ocr_pdf(octets, max_pages=MAX_PAGES_OCR):
-    """Texte des images de chaque page (Tesseract, français). Renvoie (texte, pages lues, pages du PDF)."""
+# Une loi de 200 pages : une première passe rapide en basse résolution repère les pages qui parlent d'impôts, seules
+# relues en pleine résolution (dans la limite de MAX_PAGES_OCR). Petit PDF : tout est lu directement.
+TRI_AU_DELA_DE = 10              # pages : au-delà, première passe de tri
+LARGEUR_TRI = 800                # pixels : image réduite de la première passe
+DUREE_MAX_TRI = 240              # secondes : la première passe s'arrête là (pages non triées : ignorées)
+MOTS_IMPOTS = re.compile(r"imp[oô0]t|\btaxe|fiscal|code g[ée]n[ée]ral|revenu|d[ée]duct|exon[ée]r|cotisation|\bC\.?G\.?I\b|"
+                         r"\bT\.?V\.?A\b|abattement|bar[èe]me", re.I)
+
+
+def _tesseract(chemin):
     import subprocess
+    return subprocess.run(["tesseract", chemin, "-", "-l", "fra", "--psm", "6"], capture_output=True, text=True,
+                          timeout=120).stdout
+
+
+def _images_de_la_page(page, n, dossier, largeur=None):
+    """Chemins des images de la page écrites dans le dossier (réduites à `largeur` pixels si demandé)."""
+    chemins = []
+    for k, image in enumerate(page.images):
+        extension = image.name[image.name.rfind("."):] if "." in image.name else ".png"
+        chemin = f"{dossier}/p{n}_{k}{'_tri.png' if largeur else extension}"
+        if largeur:
+            from PIL import Image
+            img = Image.open(io.BytesIO(image.data)).convert("L")
+            if img.width > largeur:
+                img = img.resize((largeur, max(1, img.height * largeur // img.width)))
+            img.save(chemin)
+        else:
+            with open(chemin, "wb") as f:
+                f.write(image.data)
+        chemins.append(chemin)
+    return chemins
+
+
+def pages_fiscales(pages, dossier, horloge=None):
+    """Numéros (0, 1…) des pages dont l'image réduite parle d'impôts ; [] si aucune n'a été reconnue."""
+    import time
+    horloge = horloge or time.monotonic
+    debut, trouvees = horloge(), []
+    for n, page in enumerate(pages):
+        if horloge() - debut > DUREE_MAX_TRI:
+            break
+        try:
+            texte = " ".join(_tesseract(c) for c in _images_de_la_page(page, n, dossier, LARGEUR_TRI))
+        except Exception:
+            continue
+        if MOTS_IMPOTS.search(texte):
+            trouvees.append(n)
+    return trouvees
+
+
+def ocr_pdf(octets, max_pages=MAX_PAGES_OCR):
+    """Texte des images des pages utiles (Tesseract, français). Renvoie (texte, pages lues, pages du PDF, numéros des
+    pages lues à partir de 1)."""
     import tempfile
     from pypdf import PdfReader
     pages = PdfReader(io.BytesIO(octets)).pages
     morceaux = []
     with tempfile.TemporaryDirectory() as dossier:
-        for n, page in enumerate(pages[:max_pages]):
-            for k, image in enumerate(page.images):
-                chemin = f"{dossier}/p{n}_{k}{image.name[image.name.rfind('.'):] if '.' in image.name else '.png'}"
-                with open(chemin, "wb") as f:
-                    f.write(image.data)
-                lu = subprocess.run(["tesseract", chemin, "-", "-l", "fra", "--psm", "6"], capture_output=True,
-                                    text=True, timeout=120)
-                morceaux.append(lu.stdout)
-    return "\n".join(morceaux), min(len(pages), max_pages), len(pages)
+        choisies = pages_fiscales(pages, dossier) if len(pages) > TRI_AU_DELA_DE else []
+        choisies = (choisies or list(range(len(pages))))[:max_pages]
+        for n in choisies:
+            morceaux.extend(_tesseract(c) for c in _images_de_la_page(pages[n], n, dossier))
+    return "\n".join(morceaux), len(choisies), len(pages), [n + 1 for n in choisies]
+
+
+def plages(numeros):
+    """[3, 4, 5, 9] → « 3–5, 9 »."""
+    morceaux, i = [], 0
+    while i < len(numeros):
+        j = i
+        while j + 1 < len(numeros) and numeros[j + 1] == numeros[j] + 1:
+            j += 1
+        morceaux.append(f"{numeros[i]}–{numeros[j]}" if j > i else str(numeros[i]))
+        i = j + 1
+    return ", ".join(morceaux)
 
 
 def lire_pdf(octets):
-    """{texte, ocr (bool), pages_lues, pages} : le texte du PDF, ou celui de ses images s'il est scanné.
+    """{texte, ocr (bool), pages_lues, pages[, numeros]} : le texte du PDF, ou celui de ses images s'il est scanné.
     Lève PdfScanne si le PDF est scanné et que le serveur n'a pas d'OCR."""
     from pypdf import PdfReader
     texte = texte_du_pdf(octets)
@@ -140,8 +199,8 @@ def lire_pdf(octets):
         raise PdfScanne(f"Ce PDF est une image scannée ({pages} page(s)) et la reconnaissance de caractères n'est pas "
                         f"installée sur ce serveur : passez-le d'abord à un OCR (par exemple {OCR_EN_LIGNE}) puis "
                         "déposez le PDF obtenu.")
-    texte, lues, total = ocr_pdf(octets)
-    return {"texte": texte, "ocr": True, "pages_lues": lues, "pages": total}
+    texte, lues, total, numeros = ocr_pdf(octets)
+    return {"texte": texte, "ocr": True, "pages_lues": lues, "pages": total, "numeros": numeros}
 
 
 _ANCIENNE = re.compile(r"\bde\s+(?:[\w-]+\s+){0,4}\(?\d[\d  .,]*\)?\s*(?:%|dirhams|DH)(?:\s+susvis[ée]e?s?)?(?=\s+à\s)", re.I)
@@ -276,7 +335,8 @@ def analyser(memoire, octets, nom_fichier, annee):
     if bareme:
         trouvees.append(bareme)
     memoire.definir_reglage("loi:derniere_lecture", json.dumps(
-        {"fichier": nom_fichier, "ocr": lecture["ocr"], "pages_lues": lecture["pages_lues"], "pages": lecture["pages"]}))
+        {"fichier": nom_fichier, "ocr": lecture["ocr"], "pages_lues": lecture["pages_lues"], "pages": lecture["pages"],
+         "numeros": lecture.get("numeros", [])}))
     for t in trouvees:
         t.update(fichier=nom_fichier, annee=int(annee), statut="à valider", ocr=lecture["ocr"],
                  lu_le=datetime.now(timezone.utc).strftime("%d/%m/%Y %H:%M"))

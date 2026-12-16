@@ -1133,6 +1133,46 @@ def test_loi_de_finances_scannee_lue_par_ocr(tmp_path, monkeypatch):
     assert frais and frais[0]["valeur"] == 40_000 and frais[0]["ocr"] and frais[0]["article"] == "7"
 
 
+def test_loi_scannee_longue_seules_les_pages_d_impots_relues(tmp_path):
+    """Loi scannée de plus de 10 pages : une passe rapide en basse résolution trouve les pages qui parlent d'impôts,
+    seules relues en pleine résolution ; la passe de tri s'arrête au bout de DUREE_MAX_TRI."""
+    import shutil
+    import pytest
+    from fpdf import FPDF
+    from PIL import Image, ImageDraw, ImageFont
+    from ia_aissa import lecture_loi as L
+    assert L.plages([3, 4, 5, 9]) == "3–5, 9" and L.plages([]) == ""
+    vues = []
+
+    class PageVide:                                                       # page sans image : rien à lire
+        @property
+        def images(self):
+            vues.append(1)
+            return []
+    secondes = iter(range(0, 10_000, 100))                                # chaque page « prend » 100 s
+    assert L.pages_fiscales([PageVide()] * 50, str(tmp_path), horloge=lambda: next(secondes)) == []
+    assert len(vues) == 2                                                 # arrêt après DUREE_MAX_TRI (240 s)
+    if shutil.which("tesseract") is None:
+        pytest.skip("Tesseract absent : la lecture OCR est testée là où il est installé (packages.txt)")
+    police = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+    fonte = ImageFont.truetype(police, 40) if Path(police).exists() else ImageFont.load_default()
+    doc = FPDF()
+    fiscales = {4: ["Article 7. La deduction des frais professionnels", "est plafonnee a 40 000 dirhams par an."],
+                9: ["Article 12. Le code general des impots", "est complete ainsi qu'il suit."]}
+    for n in range(1, 13):
+        image = Image.new("L", (2000, 420), 255)
+        dessin = ImageDraw.Draw(image)
+        lignes = fiscales.get(n, [f"Chapitre {n}. Les credits ouverts au budget", "general de l'Etat sont arretes."])
+        for i, ligne in enumerate(lignes):
+            dessin.text((40, 60 + 90 * i), ligne, fill=0, font=fonte)
+        image.save(tmp_path / f"p{n}.png")
+        doc.add_page()
+        doc.image(str(tmp_path / f"p{n}.png"), x=5, y=10, w=200)
+    lu = L.lire_pdf(bytes(doc.output()))
+    assert lu["ocr"] and lu["pages"] == 12 and lu["numeros"] == [4, 9] and lu["pages_lues"] == 2
+    assert "plafonn" in lu["texte"] and "credits ouverts" not in lu["texte"]
+
+
 def test_moins_de_reveils_de_la_base_neon(labo):
     """Quota Neon dépassé le 29/11/2026 : les requêtes sont comptées (administration), les crises synthétiques passent
     toutes les 6 heures et ne gardent qu'une ligne glissante (20 passages) au lieu d'une ligne nouvelle à chaque fois."""

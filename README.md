@@ -470,7 +470,8 @@ gardés restent en mémoire pour la visite suivante (même personne, même appar
 Loi de finances (`ia_aissa/lecture_loi.py`) : chaque janvier, l'administrateur dépose la loi de finances en PDF ;
 IA AISSA propose les taux et seuils qui ont changé, les déductions de l'IR (frais professionnels par tranche, plafond,
 réduction pour charges de famille et son plafond) et le nouveau barème de l'IR s'il change (article et extrait à
-l'appui) — un PDF scanné est lu par reconnaissance de caractères (Tesseract, installé par packages.txt) —, appliqués
+l'appui) — un PDF scanné est lu par reconnaissance de caractères (Tesseract, installé par packages.txt) ; au-delà de
+10 pages, une passe rapide en basse résolution ne retient que les pages qui parlent d'impôts —, appliqués
 seulement après validation.
 
 Voix : une réponse mixte (darija, français, anglais, espagnol…) est lue phrase par phrase, chacune avec la voix de sa

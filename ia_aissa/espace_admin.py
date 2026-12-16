@@ -683,8 +683,11 @@ def lire_la_loi_de_finances(mem):
                            "Aucun taux ou seuil suivi n'a changé dans ce texte.")
                 lecture = json.loads(mem.reglage("loi:derniere_lecture") or "{}")
                 if lecture.get("ocr"):
+                    numeros = lecture.get("numeros") or []
+                    tri = (f" — pages qui parlent d'impôts : {L.plages(numeros)}"
+                           if numeros and len(numeros) < lecture["pages"] else "")
                     st.info(f"PDF scanné : lu par reconnaissance de caractères ({lecture['pages_lues']} page(s) sur "
-                            f"{lecture['pages']}). Relisez chaque extrait : l'OCR peut confondre un chiffre.")
+                            f"{lecture['pages']}{tri}). Relisez chaque extrait : l'OCR peut confondre un chiffre.")
             except L.PdfScanne as e:
                 st.warning(str(e))
             except Exception as e:
