@@ -10,6 +10,7 @@ ex. Neon ou Supabase : postgresql+psycopg://utilisateur:motdepasse@hote/base), s
 SQLite local, qui sur Streamlit Cloud est effacé à chaque redémarrage de l'application.
 """
 
+import json
 import re
 import time
 from collections import deque
@@ -223,6 +224,47 @@ class Memoire:
             if self._appartient(c, utilisateur, conversation_id):
                 c.execute(delete(messages).where(messages.c.conversation_id == conversation_id))
                 c.execute(delete(conversations).where(conversations.c.id == conversation_id))
+
+    CLE_RECOPIE = "recopie:conversations"
+
+    def recopier_conversations(self, cible):
+        """Recopie dans la mémoire `cible` (la base durable revenue après une panne) les conversations écrites ici
+        pendant la mémoire temporaire, avec leurs dates. Le suivi {id ici: [id dans la cible, dernier message recopié]}
+        est gardé ici : une conversation déjà recopiée n'est pas doublée, seuls ses nouveaux messages sont ajoutés ; une
+        conversation recopiée puis supprimée dans la base durable n'est pas recréée.
+        Renvoie (conversations, messages) recopiés."""
+        suivi = json.loads(self.reglage(self.CLE_RECOPIE) or "{}")
+        n_conv = n_msg = 0
+        with self.moteur.connect() as c:
+            convs = [dict(l._mapping) for l in c.execute(select(conversations).order_by(conversations.c.id))]
+            for conv in convs:
+                cle = str(conv["id"])
+                deja = suivi.get(cle, [None, 0])
+                nouveaux = [dict(l._mapping) for l in c.execute(
+                    select(messages.c.id, messages.c.role, messages.c.texte, messages.c.cree_le)
+                    .where(messages.c.conversation_id == conv["id"], messages.c.id > deja[1]).order_by(messages.c.id))]
+                if deja[0] is not None and not nouveaux:
+                    continue
+                with cible.moteur.begin() as d:
+                    cible_id = deja[0]
+                    if cible_id is not None and not cible._appartient(d, conv["utilisateur"], cible_id):
+                        continue                  # supprimée depuis dans la base durable : on ne la fait pas revivre
+                    if cible_id is None:
+                        cible_id = d.execute(insert(conversations).values(
+                            utilisateur=conv["utilisateur"], titre=conv["titre"], cree_le=conv["cree_le"],
+                            modifie_le=conv["modifie_le"])).inserted_primary_key[0]
+                        n_conv += 1
+                    for m in nouveaux:
+                        d.execute(insert(messages).values(conversation_id=cible_id, role=m["role"], texte=m["texte"],
+                                                          cree_le=m["cree_le"]))
+                    if nouveaux:
+                        d.execute(update(conversations).where(conversations.c.id == cible_id)
+                                  .values(modifie_le=conv["modifie_le"]))
+                n_msg += len(nouveaux)
+                suivi[cle] = [cible_id, nouveaux[-1]["id"] if nouveaux else deja[1]]
+        if n_conv or n_msg:
+            self.definir_reglage(self.CLE_RECOPIE, json.dumps(suivi))
+        return n_conv, n_msg
 
     @staticmethod
     def _appartient(c, utilisateur, conversation_id):

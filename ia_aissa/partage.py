@@ -110,7 +110,12 @@ def etat_memoire(st_):
     """Affiche l'état de la mémoire : durable, en erreur (avec la cause) ou temporaire (avec la marche à suivre)."""
     m = memoire()
     if m.persistante:
-        st_.caption("🟢 Mémoire durable connectée : IA AISSA se souvient de tout, même après un redémarrage.")
+        recopie = _RETENTATIVE.get("recopie")
+        st_.caption("🟢 Mémoire durable connectée : IA AISSA se souvient de tout, même après un redémarrage."
+                    + (f" Après la dernière panne : {recopie[0]} conversation(s) et {recopie[1]} message(s) écrits "
+                       "pendant la mémoire temporaire recopiés dans la base." if isinstance(recopie, tuple)
+                       and any(recopie) else f" Recopie après la panne : {recopie}." if isinstance(recopie, str)
+                       else ""))
     elif m.erreur:
         st_.error(f"🔴 La mémoire durable `MEMOIRE_URL` est configurée mais IA AISSA n'arrive pas à s'y connecter "
                   f"({m.erreur}). Vérifiez l'adresse copiée (mot de passe compris). En attendant, sa mémoire est "
@@ -122,8 +127,8 @@ def etat_memoire(st_):
                     f"à chaque redémarrage de l'application.\n\n{AIDE_MEMOIRE}")
 
 
-LIGNE_MEMOIRE_TEMPORAIRE = ("🟠 Mémoire temporaire : ma mémoire durable est injoignable pour le moment, "
-                            "tes conversations ne seront pas gardées.")
+LIGNE_MEMOIRE_TEMPORAIRE = ("🟠 Mémoire temporaire : ma mémoire durable est injoignable pour le moment ; tes "
+                            "conversations y seront recopiées à son retour, sauf si je redémarre d'ici là.")
 
 
 def ligne_memoire_visiteur(st_):
@@ -136,7 +141,7 @@ def ligne_memoire_visiteur(st_):
 
 
 RETENTER_BASE_S = 900         # base injoignable : une nouvelle tentative au plus tous les quarts d'heure
-_RETENTATIVE = {"quand": None, "fil": None, "cause": None}
+_RETENTATIVE = {"quand": None, "fil": None, "cause": None, "recopie": None}
 
 
 def retenter_memoire(attendre=False):
@@ -159,10 +164,18 @@ def retenter_memoire(attendre=False):
 
     def essayer():
         try:
-            Memoire(url).moteur.dispose()
+            durable = Memoire(url)
         except Exception as e:                    # toujours injoignable : on réessaiera plus tard
             _RETENTATIVE["cause"] = f"{type(e).__name__} : {str(e).splitlines()[0][:200]}"
             return
+        try:                                      # conversations écrites pendant la panne : recopiées, pas perdues
+            recopier = getattr(m, "recopier_conversations", None)
+            if recopier is not None:
+                _RETENTATIVE["recopie"] = recopier(durable)
+        except Exception as e:                    # la recopie échoue : la base revient quand même
+            _RETENTATIVE["recopie"] = f"échec : {type(e).__name__}"
+        finally:
+            durable.moteur.dispose()
         _RETENTATIVE["cause"] = None
         memoire.clear()                           # la prochaine visite se reconnecte à la base durable
 

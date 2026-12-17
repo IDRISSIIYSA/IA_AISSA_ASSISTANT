@@ -1773,7 +1773,7 @@ def test_base_injoignable_le_visiteur_est_prevenu_et_la_connexion_est_retentee(t
     assert P.ligne_memoire_visiteur(ecran) is False and ecran.lignes == []           # base joignable : rien
     assert P.retenter_memoire(attendre=True) is False
     faux.erreur = "OperationalError : quota dépassé"
-    assert P.ligne_memoire_visiteur(ecran) is True and "conversations ne seront pas gardées" in ecran.lignes[0]
+    assert P.ligne_memoire_visiteur(ecran) is True and "recopiées à son retour" in ecran.lignes[0]
     monkeypatch.setattr(P, "adresse_memoire", lambda: "postgresql://x:y@127.0.0.1:1/z?connect_timeout=1")
     assert P.retenter_memoire(attendre=True) is True                                 # toujours injoignable
     assert faux.efface == 0 and P._RETENTATIVE["cause"]
@@ -1782,6 +1782,47 @@ def test_base_injoignable_le_visiteur_est_prevenu_et_la_connexion_est_retentee(t
     monkeypatch.setattr(P, "adresse_memoire", lambda: f"sqlite:///{tmp_path / 'revenue.db'}")
     assert P.retenter_memoire(attendre=True) is True and faux.efface == 1            # revenue : on s'y reconnecte
     assert P._RETENTATIVE["cause"] is None
+
+
+def test_conversations_de_la_panne_recopiees_quand_la_base_revient(tmp_path, monkeypatch):
+    """Base revenue après une panne : les conversations écrites pendant la mémoire temporaire sont recopiées dans la
+    base durable (dates comprises), sans doublon à la recopie suivante ; seuls les nouveaux messages s'ajoutent ; une
+    conversation supprimée depuis dans la base durable n'est pas recréée."""
+    from ia_aissa import partage as P
+    from ia_aissa.memoire import Memoire
+    temporaire = Memoire(f"sqlite:///{tmp_path / 'temporaire.db'}")
+    durable = Memoire(f"sqlite:///{tmp_path / 'durable.db'}")
+    durable.ajouter_message("Aissa", durable.nouvelle_conversation("Aissa", "avant la panne"), "user", "avant")
+    a = temporaire.nouvelle_conversation("Aissa", "Mon bilan pendant la panne")
+    temporaire.ajouter_message("Aissa", a, "user", "Mon bilan ?")
+    temporaire.ajouter_message("Aissa", a, "assistant", "Voici…")
+    b = temporaire.nouvelle_conversation("Karim", "Salam")
+    temporaire.ajouter_message("Karim", b, "user", "Salam")
+    assert temporaire.recopier_conversations(durable) == (2, 3)
+    convs = durable.lister_conversations("Aissa")
+    assert [c["titre"] for c in convs] == ["Mon bilan pendant la panne", "avant la panne"]
+    assert [m["texte"] for m in durable.messages_de("Aissa", convs[0]["id"])] == ["Mon bilan ?", "Voici…"]
+    assert temporaire.recopier_conversations(durable) == (0, 0)                     # pas de doublon
+    temporaire.ajouter_message("Aissa", a, "user", "Et la TVA ?")                   # nouvelle panne, même conversation
+    assert temporaire.recopier_conversations(durable) == (0, 1)
+    assert len(durable.messages_de("Aissa", convs[0]["id"])) == 3 and len(durable.lister_conversations("Aissa")) == 2
+    karim = durable.lister_conversations("Karim")[0]["id"]
+    durable.supprimer_conversation("Karim", karim)                                   # supprimée par Karim ensuite
+    temporaire.ajouter_message("Karim", b, "user", "Encore là ?")
+    assert temporaire.recopier_conversations(durable) == (0, 0) and not durable.lister_conversations("Karim")
+    # le fil de reconnexion recopie avant d'abandonner la mémoire temporaire
+    c = temporaire.nouvelle_conversation("Aissa", "Troisième")
+    temporaire.ajouter_message("Aissa", c, "user", "x")
+    temporaire.erreur = "OperationalError : quota dépassé"
+    efface = []
+    faux = lambda: temporaire                                                       # noqa: E731
+    faux.clear = lambda: efface.append(1)
+    monkeypatch.setattr(P, "memoire", faux)
+    monkeypatch.setattr(P, "adresse_memoire", lambda: f"sqlite:///{tmp_path / 'durable.db'}")
+    for k, v in {"quand": None, "fil": None, "cause": None, "recopie": None}.items():
+        monkeypatch.setitem(P._RETENTATIVE, k, v)
+    assert P.retenter_memoire(attendre=True) is True and efface == [1]
+    assert P._RETENTATIVE["recopie"] == (1, 1) and len(durable.lister_conversations("Aissa")) == 3
 
 
 def test_orientation_preremplit_la_simulation_avec_les_chiffres_de_la_question(tmp_path, monkeypatch):
