@@ -1,6 +1,7 @@
 """Ressources partagées entre les pages : secrets et mémoire durable (avec les cerveaux révisés)."""
 
 import os
+from datetime import datetime, timezone
 
 import streamlit as st
 
@@ -87,6 +88,7 @@ def memoire():
     except Exception as e:                      # adresse erronée ou base injoignable : on ne bloque pas l'application
         m = Memoire(None)
         m.erreur = f"{type(e).__name__} : {str(e).splitlines()[0][:200]}"
+        m.panne_depuis = datetime.now(timezone.utc)   # début de la panne, gardé dans la base à son retour
     brancher(m)
     try:                                          # taux mis à jour par l'administrateur : appliqués à tous les calculs
         from .parametres import appliquer
@@ -144,6 +146,45 @@ RETENTER_BASE_S = 900         # base injoignable : une nouvelle tentative au plu
 _RETENTATIVE = {"quand": None, "fil": None, "cause": None, "recopie": None}
 
 
+PREFIXE_PANNES = "panne:"
+GARDER_PANNES = 50
+
+
+def noter_panne(durable, debut, fin, cause, recopie=None):
+    """Garde une panne de la base dans la base revenue : début, fin, cause, recopie ; les 50 dernières seulement."""
+    import json
+    debut = debut or fin
+    durable.definir_reglage(f"{PREFIXE_PANNES}{debut.strftime('%Y%m%d%H%M%S')}", json.dumps(
+        {"debut": debut.isoformat(), "fin": fin.isoformat(), "cause": cause,
+         "recopie": list(recopie) if isinstance(recopie, tuple) else recopie}, ensure_ascii=False))
+    for cle in sorted(durable.reglages(PREFIXE_PANNES))[:-GARDER_PANNES]:
+        durable.supprimer_reglage(cle)
+
+
+def historique_pannes(memoire_):
+    """Les pannes de la base, la plus récente d'abord : [{debut, fin (datetime), duree_min, cause, recopie}]."""
+    import json
+    pannes = []
+    for valeur in memoire_.reglages(PREFIXE_PANNES).values():
+        p = json.loads(valeur)
+        debut, fin = datetime.fromisoformat(p["debut"]), datetime.fromisoformat(p["fin"])
+        pannes.append({**p, "debut": debut, "fin": fin, "duree_min": round((fin - debut).total_seconds() / 60)})
+    return sorted(pannes, key=lambda p: p["debut"], reverse=True)
+
+
+def resume_pannes(pannes, maintenant=None, jours=30):
+    """Une phrase : nombre de pannes et durée totale sur les `jours` derniers jours, part due au quota."""
+    maintenant = maintenant or datetime.now(timezone.utc)
+    recentes = [p for p in pannes if (maintenant - p["fin"]).days < jours]
+    if not recentes:
+        return f"Aucune panne de la base enregistrée sur les {jours} derniers jours."
+    quota = sum(1 for p in recentes if "quota" in (p.get("cause") or "").lower()
+                or "exceeded" in (p.get("cause") or "").lower())
+    total = sum(p["duree_min"] for p in recentes)
+    return (f"{len(recentes)} panne(s) de la base sur les {jours} derniers jours, {total // 60} h {total % 60:02d} min "
+            f"en tout" + (f", dont {quota} pour un quota dépassé" if quota else "") + ".")
+
+
 def retenter_memoire(attendre=False):
     """La mémoire est gardée pour toute la vie du serveur : une base injoignable au démarrage (quota Neon dépassé, panne)
     le restait jusqu'au redémarrage, même revenue. À chaque visite, au plus tous les RETENTER_BASE_S, un fil de fond
@@ -176,6 +217,11 @@ def retenter_memoire(attendre=False):
             _RETENTATIVE["recopie"] = f"échec : {type(e).__name__}"
         finally:
             durable.moteur.dispose()
+        try:
+            noter_panne(durable, getattr(m, "panne_depuis", None), datetime.now(timezone.utc), m.erreur,
+                        _RETENTATIVE.get("recopie"))
+        except Exception:
+            pass
         _RETENTATIVE["cause"] = None
         memoire.clear()                           # la prochaine visite se reconnecte à la base durable
 

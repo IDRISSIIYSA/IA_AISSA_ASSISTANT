@@ -526,7 +526,9 @@ redémarrage, y compris les cerveaux révisés. Sans ce secret, la mémoire est 
 Base injoignable (quota Neon dépassé, panne) : les visiteurs voient une ligne discrète « 🟠 Mémoire temporaire… tes
 conversations y seront recopiées à son retour, sauf si je redémarre d'ici là », et une nouvelle connexion est tentée
 en arrière-plan au plus tous les quarts d'heure ; dès que la base répond, les conversations écrites pendant la panne
-y sont recopiées (dates comprises, sans doublon) et IA AISSA la retrouve sans redémarrage.
+y sont recopiées (dates comprises, sans doublon) et IA AISSA la retrouve sans redémarrage. Chaque panne (début, fin,
+cause, conversations recopiées) est notée dans la base à son retour ; l'administration en montre l'historique
+(« 🔌 Pannes de la base » : nombre et durée sur 30 jours, dont celles dues au quota).
 
 ## Administration dans l'application (`ia_aissa/admin.py`)
 

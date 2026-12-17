@@ -118,6 +118,17 @@ def tableau_de_bord(mem):
     liberation = phrase_liberation(derniere_liberation(mem))
     if liberation:
         st.caption(liberation)
+    from .partage import historique_pannes, resume_pannes
+    pannes = historique_pannes(mem)
+    with st.expander(f"🔌 Pannes de la base — {resume_pannes(pannes)}"):
+        st.caption("Chaque panne (base injoignable : quota Neon dépassé, coupure) est notée dans la base à son retour : "
+                   "début, fin, cause et conversations recopiées. Une panne en cours n'apparaît qu'à son retour.")
+        if pannes:
+            st.dataframe([{"Début (UTC)": p["debut"].strftime("%d/%m/%Y %H:%M"),
+                           "Fin (UTC)": p["fin"].strftime("%d/%m/%Y %H:%M"), "Durée (min)": p["duree_min"],
+                           "Cause": p.get("cause") or "", "Recopié (conversations, messages)":
+                           ", ".join(map(str, p["recopie"])) if isinstance(p.get("recopie"), list)
+                           else str(p.get("recopie") or "")} for p in pannes], hide_index=True, width="stretch")
     with st.expander("🩺 Santé du serveur", expanded=etat_serveur[0].startswith("⚠️") or bool(tendance_memoire)):
         st.markdown("\n".join(f"- {l}" for l in etat_serveur))
         if len(points) > 1:

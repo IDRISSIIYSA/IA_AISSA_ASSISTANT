@@ -1824,6 +1824,33 @@ def test_conversations_de_la_panne_recopiees_quand_la_base_revient(tmp_path, mon
     assert P.retenter_memoire(attendre=True) is True and efface == [1]
     assert P._RETENTATIVE["recopie"] == (1, 1) and len(durable.lister_conversations("Aissa")) == 3
 
+    # la panne est notée dans la base revenue (début, fin, cause, recopie) et résumée dans l'administration
+    pannes = P.historique_pannes(durable)
+    assert len(pannes) == 1 and pannes[0]["cause"] == "OperationalError : quota dépassé"
+    assert pannes[0]["recopie"] == [1, 1] and pannes[0]["fin"] >= pannes[0]["debut"]
+
+
+def test_historique_des_pannes_de_la_base():
+    from datetime import datetime, timedelta, timezone
+    from ia_aissa import partage as P
+    from ia_aissa.memoire import Memoire
+    mem = Memoire("sqlite://")
+    t = datetime(2026, 12, 1, 8, 0, tzinfo=timezone.utc)
+    assert P.resume_pannes([], t).startswith("Aucune panne")
+    P.noter_panne(mem, t, t + timedelta(minutes=95), "OperationalError : project has exceeded the compute time quota",
+                  (2, 5))
+    P.noter_panne(mem, t + timedelta(days=3), t + timedelta(days=3, minutes=20), "OperationalError : timeout")
+    P.noter_panne(mem, t - timedelta(days=60), t - timedelta(days=60) + timedelta(minutes=5), "ancienne")
+    pannes = P.historique_pannes(mem)
+    assert [p["duree_min"] for p in pannes] == [20, 95, 5] and pannes[1]["recopie"] == [2, 5]
+    assert P.resume_pannes(pannes, t + timedelta(days=4)) == ("2 panne(s) de la base sur les 30 derniers jours, "
+                                                              "1 h 55 min en tout, dont 1 pour un quota dépassé.")
+    P.noter_panne(mem, None, t, "sans début")                                         # début inconnu : durée nulle
+    assert P.historique_pannes(mem)[1]["duree_min"] == 0
+    for i in range(P.GARDER_PANNES + 5):                                               # les 50 dernières seulement
+        P.noter_panne(mem, t + timedelta(days=10, minutes=i), t + timedelta(days=10, minutes=i + 1), "x")
+    assert len(P.historique_pannes(mem)) == P.GARDER_PANNES
+
 
 def test_orientation_preremplit_la_simulation_avec_les_chiffres_de_la_question(tmp_path, monkeypatch):
     """« Je vends à 1 500 000 DH un appartement acheté 800 000 en 2010 » : la simulation ouverte depuis le chat reprend
