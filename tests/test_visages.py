@@ -113,6 +113,21 @@ def test_prononciation_notee_contre_les_deux_ecritures(tmp_path):
     assert comparer_ecritures(essais) == {"latine": (65, 2), "arabe": (90, 2)}
 
 
+def test_mot_rate_en_ecriture_arabe_avec_sa_forme_latine():
+    """Lu en écriture arabe, chaque mot raté porte sa forme latine (« الخدمة — l'khedma ») : les deux écritures des 30
+    phrases de l'atelier s'alignent mot à mot ; les hamzas (إ، ئ) ne coupent plus un mot en deux."""
+    from ia_aissa.langues import ECRITURE_ARABE
+    from ia_aissa.voix import ATELIER_JS, formes_latines, normaliser_mots
+    assert normaliser_mots("إمتى الوثائق") == ["امتى", "الوثايق"]
+    assert all(formes_latines(l, a) for l, a in ECRITURE_ARABE.items())
+    assert formes_latines("chokran 3la l'khedma dyalkom", ECRITURE_ARABE["chokran 3la l'khedma dyalkom"]) == {
+        "شكرا": "chokran", "على": "3la", "الخدمة": "l'khedma", "ديالكم": "dyalkom"}
+    assert formes_latines("l'marchandise wslat f lw9t", ECRITURE_ARABE["l'marchandise wslat f lw9t"])["فالوقت"] == \
+        "f lw9t"
+    assert formes_latines("bghit ndir virement", None) == {} and formes_latines("a b c", "ا ب") == {}
+    assert "data.latin" in ATELIER_JS and "s.dataset.mot" in ATELIER_JS and "\\u064B-\\u0655" in ATELIER_JS
+
+
 def test_mots_difficiles_gardes_et_serie_proposee(tmp_path, monkeypatch):
     """Les mots ratés de chaque essai sont gardés ; les plus souvent ratés (un mot réussi depuis perd une occurrence)
     forment la série « vos mots difficiles », dans une seule écriture, demandée dans le chat."""

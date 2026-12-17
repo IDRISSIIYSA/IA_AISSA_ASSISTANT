@@ -77,7 +77,7 @@ def atelier_prononciation(phrase, code_voix):
 <div id="resultat" class="note">Cliquez sur 🎙️, autorisez le micro, puis répétez la phrase.</div>
 <script>
 function normaliser(t) {{
-  return t.toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f\\u064B-\\u0652]/g, '')
+  return t.toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f\\u064B-\\u0655]/g, '')
           .replace(/[^\\p{{L}}\\p{{N}}\\s]/gu, ' ').split(/\\s+/).filter(Boolean);
 }}
 function distance(a, b) {{
@@ -141,7 +141,7 @@ export default function(component) {
   // score bas : chaque mot raté lu seul, lentement, l'un après l'autre (file des paroles du navigateur)
   const motParMot = mots => { speechSynthesis.cancel(); mots.forEach(m => dire(m, __LENT__ * F)); };
   parentElement.querySelectorAll('button[data-v]').forEach(b => b.onclick = () => parler(parseFloat(b.dataset.v) * F));
-  const normaliser = t => t.toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f\\u064B-\\u0652]/g, '')
+  const normaliser = t => t.toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f\\u064B-\\u0655]/g, '')
     .replace(/[^\\p{L}\\p{N}\\s]/gu, ' ').split(/\\s+/).filter(Boolean);
   const distance = (a, b) => { const d = Array.from({length: a.length + 1}, (_, i) => [i, ...Array(b.length).fill(0)]);
     for (let j = 1; j <= b.length; j++) d[0][j] = j;
@@ -163,13 +163,16 @@ export default function(component) {
       const entendus = new Set(normaliser(dit));
       const rates = normaliser(modele).filter(m => !entendus.has(m) && m.length > 1);  // « l' » seul ne se relit pas
       const repeter = score < __SEUIL__ && rates.length;
+      // lu en écriture arabe : chaque mot raté porte sa forme latine à côté (« خدمة — khedma »)
+      const latin = m => ecriture === 'arabe' && !entendus.has(m) && (data.latin || {})[m]
+        ? ` <small class="latin" dir="ltr">— ${data.latin[m]}</small>` : '';
       zone.innerHTML = `<div class="score">Prononciation : ${score} / 100 (écriture ${ecriture})</div>
         <div>Entendu : « ${dit.replace(/</g, '&lt;')} »</div>
-        <div>${normaliser(modele).map(m => `<span class="${entendus.has(m) ? 'ok' : 'ko'}">${m}</span>`).join(' ')}</div>
+        <div>${normaliser(modele).map(m => `<span class="${entendus.has(m) ? 'ok' : 'ko'}" data-mot="${m}">${m}</span>${latin(m)}`).join(' ')}</div>
         ${repeter ? `<div class="conseil">Écoutez chaque mot raté, lu seul et lentement, puis réessayez la phrase.</div>
           <button class="motparmot">🔁 Mot par mot (${rates.length})</button>` : ''}`;
       zone.querySelectorAll('.ko').forEach(s => { s.title = 'Écouter ce mot'; s.onclick = () => {
-        speechSynthesis.cancel(); dire(s.textContent, __LENT__ * F); }; });
+        speechSynthesis.cancel(); dire(s.dataset.mot, __LENT__ * F); }; });
       if (repeter) { zone.querySelector('.motparmot').onclick = () => motParMot(rates); motParMot(rates); }
       setTriggerValue('score', {score, dit, phrase: cible, ecriture, score_latin: scoreLatin,
                                 score_arabe: scoreArabe, rates, quand: Date.now()});
@@ -190,6 +193,7 @@ button.principal { background: linear-gradient(180deg, #38bdf8, #0284c7); color:
 .score { font-size: 22px; font-weight: 700; }
 .ok { color: #15803d; } .ko { color: #b91c1c; text-decoration: underline; cursor: pointer; }
 .conseil { font-size: 13.5px; color: #475569; margin-top: 4px; }
+.latin { color: #475569; font-size: 12.5px; margin-right: 4px; }
 """
 _atelier = None
 
@@ -198,6 +202,24 @@ def atelier_js():
     """Le code du composant, avec sa feuille de style, le seuil du « mot par mot » et sa lenteur."""
     return (ATELIER_JS.replace("__CSS__", ATELIER_CSS).replace("__SEUIL__", str(SEUIL_MOT_PAR_MOT))
             .replace("__LENT__", str(LENT_MOT_PAR_MOT)))
+
+
+ARTICLES_LATINS = {"l": "l'", "f": "f ", "la": "la "}   # « l facture » = « الفاكتورة », « f lw9t » = « فالوقت »
+
+
+def formes_latines(phrase, arabe):
+    """{mot en écriture arabe (normalisé comme dans l'atelier): sa forme latine}, en alignant les mots des deux
+    écritures ; un article latin (« l », « f », « la ») collé au mot arabe suivant est joint à son mot. {} si les deux
+    écritures ne s'alignent pas."""
+    if not arabe:
+        return {}
+    latins, arabes = normaliser_mots(phrase), normaliser_mots(arabe)
+    i = 0
+    while len(latins) > len(arabes) and i < len(latins) - 1:
+        if latins[i] in ARTICLES_LATINS:
+            latins[i:i + 2] = [ARTICLES_LATINS[latins[i]] + latins[i + 1]]
+        i += 1
+    return dict(zip(arabes, latins)) if len(latins) == len(arabes) else {}
 
 
 def atelier_suivi(st, phrase, code_voix, sens="", cle="atelier", arabe=None, vitesse=0):
@@ -209,6 +231,7 @@ def atelier_suivi(st, phrase, code_voix, sens="", cle="atelier", arabe=None, vit
     if _atelier is None:
         _atelier = st.components.v2.component("ia_aissa_atelier", js=atelier_js())
     resultat = _atelier(key=cle, data={"phrase": phrase, "voix": code_voix, "sens": sens, "arabe": arabe or "",
+                                       "latin": formes_latines(phrase, arabe),
                                        "facteur": facteur_vitesse(vitesse)},
                         on_score_change=lambda: None)
     try:
@@ -234,11 +257,12 @@ TAILLE_SERIE_DIFFICILE = 6
 
 
 def normaliser_mots(texte):
-    """Comme le « normaliser » de l'atelier (JS) : minuscules, sans accents ni voyelles brèves, sans ponctuation."""
+    """Comme le « normaliser » de l'atelier (JS) : minuscules, sans accents, voyelles brèves ni hamzas suscrites (sinon
+    « إمتى » se couperait en « ا متى »), sans ponctuation."""
     import re
     import unicodedata
     t = "".join(c for c in unicodedata.normalize("NFD", str(texte or "").lower())
-                if not ("\u0300" <= c <= "\u036f" or "\u064b" <= c <= "\u0652"))
+                if not ("\u0300" <= c <= "\u036f" or "\u064b" <= c <= "\u0655"))   # hamzas comprises
     return re.sub(r"[^\w\s]", " ", t).split()
 
 
