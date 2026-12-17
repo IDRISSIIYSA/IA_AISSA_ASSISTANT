@@ -394,6 +394,8 @@ aux 5 précédents et courbe de vos scores.
 vous venez d'essayer), et l'affiche aussi en écriture arabe (« شكرا على الخدمة ديالكم »).
 Sous 70/100, l'atelier fait répéter mot par mot : chaque mot raté est relu seul, lentement (0,5 × la vitesse
 choisie), avec un bouton « 🔁 Mot par mot » pour recommencer ; un clic sur un mot souligné le relit.
+Les mots ratés sont gardés : « mes mots difficiles » dans le chat ouvre une série faite des mots le plus
+souvent ratés dans les 30 derniers essais (un mot réussi depuis compte moins).
 Une phrase vraiment française ou anglaise est prononcée par la voix fr-FR ou en-US, pas par la voix marocaine
 (un mot emprunté, comme « la facture » dans une phrase darija, ne change pas la voix).
 

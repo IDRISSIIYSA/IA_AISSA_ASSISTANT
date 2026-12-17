@@ -223,8 +223,51 @@ def noter_prononciation(memoire, utilisateur, langue, essai):
     if memoire.reglage(cle) is not None:
         return False
     memoire.definir_reglage(cle, json.dumps({"langue": langue, "score": int(essai["score"]), "phrase": essai["phrase"],
-                                             "ecriture": essai.get("ecriture", "latine")}, ensure_ascii=False))
+                                             "ecriture": essai.get("ecriture", "latine"),
+                                             "rates": [str(m) for m in (essai.get("rates") or [])][:20]},
+                                            ensure_ascii=False))
     return True
+
+
+DERNIERS_ESSAIS_DIFFICILES = 30   # les mots ratés comptent sur les 30 derniers essais (un mot maîtrisé sort de la liste)
+TAILLE_SERIE_DIFFICILE = 6
+
+
+def normaliser_mots(texte):
+    """Comme le « normaliser » de l'atelier (JS) : minuscules, sans accents ni voyelles brèves, sans ponctuation."""
+    import re
+    import unicodedata
+    t = "".join(c for c in unicodedata.normalize("NFD", str(texte or "").lower())
+                if not ("\u0300" <= c <= "\u036f" or "\u064b" <= c <= "\u0652"))
+    return re.sub(r"[^\w\s]", " ", t).split()
+
+
+def mots_difficiles(essais, n=TAILLE_SERIE_DIFFICILE):
+    """Les mots le plus souvent ratés dans les derniers essais : [(mot, fois)], les plus ratés d'abord (à égalité, le
+    plus récemment raté). Un mot réussi depuis (présent dans une phrase notée sans être raté) perd une occurrence."""
+    compte, dernier = {}, {}
+    for i, e in enumerate(essais[-DERNIERS_ESSAIS_DIFFICILES:]):
+        rates = set(e.get("rates") or [])
+        for m in rates:
+            compte[m] = compte.get(m, 0) + 1
+            dernier[m] = i
+        for m in set(normaliser_mots(e.get("phrase", ""))) - rates:
+            if m in compte:
+                compte[m] -= 1
+    gardes = [(m, c) for m, c in compte.items() if c > 0]
+    return sorted(gardes, key=lambda t: (-t[1], -dernier[t[0]]))[:n]
+
+
+def serie_difficile(essais, n=TAILLE_SERIE_DIFFICILE):
+    """La série « vos mots difficiles » pour l'atelier : (phrase, mots), dans l'écriture du mot le plus raté (latine
+    ou arabe : l'atelier note une phrase dans une seule écriture) ; None si aucun mot raté."""
+    from .langues import ARABE
+    mots = [m for m, _ in mots_difficiles(essais, 3 * n)]
+    if not mots:
+        return None
+    arabe = bool(ARABE.search(mots[0]))
+    mots = [m for m in mots if bool(ARABE.search(m)) == arabe][:n]
+    return " ".join(mots), mots
 
 
 def comparer_ecritures(essais):

@@ -100,7 +100,7 @@ INTENTIONS = {
     "livres_libres": re.compile(r"((recommand|conseill|propos|donne)\w*.{0,30}(livres?|sites?|liens?|pdf|e-?books?)|"
                                 r"(livres?|pdf|e-?books?) (gratuits?|libres?)|où (trouver|télécharger) des (livres|pdf))",
                                 re.I),
-    "prononciation": re.compile(r"(pronon\w+|apprends?[- ]moi à (dire|parler)|accent|"
+    "prononciation": re.compile(r"(pronon\w+|apprends?[- ]moi à (dire|parler)|accent|mots? (les plus )?difficiles|"
                                 r"apprends?[- ]moi (le |la |un peu de )?darija|darija (de|du|pour) (la |l'|le )?"
                                 r"(banque|bureau|travail|administration|douane))", re.I),
     "annuler_paiement": re.compile(r"(annule\w*|décoche\w*) (mon |le )?dernier paiement|"

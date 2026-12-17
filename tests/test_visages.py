@@ -113,6 +113,37 @@ def test_prononciation_notee_contre_les_deux_ecritures(tmp_path):
     assert comparer_ecritures(essais) == {"latine": (65, 2), "arabe": (90, 2)}
 
 
+def test_mots_difficiles_gardes_et_serie_proposee(tmp_path, monkeypatch):
+    """Les mots ratés de chaque essai sont gardés ; les plus souvent ratés (un mot réussi depuis perd une occurrence)
+    forment la série « vos mots difficiles », dans une seule écriture, demandée dans le chat."""
+    from ia_aissa import interface
+    from ia_aissa.espace import intention
+    from ia_aissa.memoire import Memoire
+    from ia_aissa.voix import mots_difficiles, noter_prononciation, normaliser_mots, serie_difficile, suivi_prononciation
+    assert normaliser_mots("khassni carnet dyal chèque, l'marchandise") == ["khassni", "carnet", "dyal", "cheque", "l",
+                                                                          "marchandise"]
+    mem = Memoire(f"sqlite:///{tmp_path / 'm.db'}")
+    assert serie_difficile([]) is None
+    for quand, phrase, rates in [(1, "bghit ndir virement", ["ndir", "virement"]),
+                                 (2, "bghit ndir virement", ["virement"]),           # « ndir » réussi : -1
+                                 (3, "wach lflous wslo", ["wslo", "واش"]),
+                                 (4, "bghit n7el compte f lbanka", ["n7el", "lbanka"])]:
+        noter_prononciation(mem, "Aissa", "Darija", {"score": 50, "phrase": phrase, "quand": quand, "rates": rates})
+    essais = suivi_prononciation(mem, "Aissa")
+    assert essais[0]["rates"] == ["ndir", "virement"]
+    difficiles = mots_difficiles(essais)
+    assert difficiles[0] == ("virement", 2) and "ndir" not in dict(difficiles) and ("واش", 1) in difficiles
+    phrase, mots = serie_difficile(essais)
+    assert mots[0] == "virement" and "واش" not in mots and phrase == " ".join(mots)   # écriture latine seulement
+    assert intention("mes mots difficiles") == "prononciation"
+    monkeypatch.setattr(interface, "memoire", lambda: mem)
+    r = {"niveau": None, "moteur": "", "cle_api": "", "config": {"local": True}}
+    texte, elements, *_ = interface.traiter(r, "Aissa", "mes mots difficiles", [])
+    assert "mots difficiles" in texte and elements[0]["phrase"] == phrase and elements[0]["suivi"]
+    texte, elements, *_ = interface.traiter(r, "Autre", "mes mots difficiles", [])
+    assert "pas encore de mot raté" in texte and not elements
+
+
 def test_invite_courte_de_la_barre_de_saisie_sur_telephone():
     """Sous 480 px, la longue invite (385 px dans un champ de 136 px à 360 px de large, mesuré au navigateur) est
     cachée et remplacée par « Écris ou parle… » tant que le champ est vide ; l'ordinateur garde l'invite complète."""

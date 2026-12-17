@@ -837,6 +837,11 @@ def afficher_element(e, cle):
             if len(par_ecriture) > 1:              # les deux écritures ont été lues : on les compare
                 st.caption("Selon l'écriture lue : " + " · ".join(
                     f"{k} {m}/100 ({n} essai{'s' if n > 1 else ''})" for k, (m, n) in sorted(par_ecriture.items())))
+            from .voix import mots_difficiles
+            difficiles = mots_difficiles(essais)
+            if difficiles:
+                st.caption("Vos mots difficiles : " + ", ".join(f"{m} ({n}×)" for m, n in difficiles)
+                           + " — demandez « mes mots difficiles » pour une série rien qu'avec eux.")
             if len(scores) > 1:
                 st.line_chart(pd.DataFrame({"Score": scores}, index=pd.RangeIndex(1, len(scores) + 1, name="Essai")),
                               y_label="Score / 100")
@@ -1078,6 +1083,17 @@ def traiter(r, utilisateur, texte, fichiers):
         langue = next((l for l in LANGUES if l.lower() in texte.lower()), "Darija")
         if langue == "Darija":          # phrases du quotidien professionnel, score suivi dans le temps
             essais = [x for x in suivi_prononciation(mem, utilisateur) if x["langue"] == langue]
+            if re.search(r"mots? (les plus )?difficiles", texte, re.I):
+                from .voix import serie_difficile
+                serie = serie_difficile(essais)
+                if serie:
+                    phrase, mots = serie
+                    return (f"Tes mots difficiles ({len(mots)}), les plus souvent ratés dans tes derniers essais : "
+                            "écoute-les, puis répète-les d'une traite.",
+                            [{"type": "atelier", "langue": langue, "phrase": phrase, "suivi": True,
+                              "sens": "Série « vos mots difficiles »"}], [], "savant", "normal")
+                return ("Je n'ai pas encore de mot raté à te proposer : fais d'abord quelques phrases de l'atelier "
+                        "(« apprends-moi le darija »), je garderai ceux qui te résistent.", [], [], "savant", "normal")
             theme = theme_atelier(texte)                          # « le darija de la banque » : ce thème seulement
             phrase, sens, score = phrase_a_travailler(essais, phrases_du_theme(theme))   # la plus difficile d'abord
             pourquoi = (f" Je te redonne celle où ton score est le plus faible ({score:.0f}/100)." if score is not None
