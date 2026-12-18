@@ -149,7 +149,8 @@ def score_matiere(cle, cerveau, questions):
 
 
 def cerveau_d_origine(cle):
-    """Le cerveau d'école actuel (le fichier versionné, jamais une révision), en pleine précision ; None s'il manque."""
+    """Le cerveau d'école actuel (le fichier versionné, jamais une révision), en pleine précision ; None s'il manque
+    ou s'il ne répond plus aux mêmes réponses que la matière (un compte ajouté : rien à comparer)."""
     import torch
     from .ecole import DOSSIER_CERVEAUX, PAR_CLE, Cerveau
     chemin = DOSSIER_CERVEAUX / f"{cle}.pt"
@@ -157,7 +158,10 @@ def cerveau_d_origine(cle):
         return None
     m = PAR_CLE[cle]
     cerveau = Cerveau(m.dim, len(m.actions))
-    cerveau.load_state_dict(torch.load(chemin, weights_only=True)["etat"])
+    try:
+        cerveau.load_state_dict(torch.load(chemin, weights_only=True)["etat"])
+    except RuntimeError:                  # réponses ajoutées à la matière (nouveau compte) : plus comparable
+        return None
     return cerveau.float().eval()
 
 

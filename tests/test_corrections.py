@@ -93,17 +93,25 @@ def test_outil_de_correction_de_l_assistante(labo):
     assert r["bonne_reponse"] == "2355 Matériel informatique"
 
 
+LACUNES_COMPTABLES = [("khlast lpub dyal lmagasin", "6144"), ("khlast transport dyal sel3a", "6142"),
+                      ("khlast lcnss dyal lkhdama", "6174"), ("khlast ddriba dyal lmagasin", "6161"),
+                      ("khlast l'expert comptable", "6136"), ("khlast lavocat", "6136")]
+
+
 def test_etude_autonome_des_lacunes(labo):
     import json
     from types import SimpleNamespace as NS
     from ia_aissa import autonomie as A
     mem, _ = labo
-    # (l'assurance du magasin, apprise le 18/12/2026, n'est plus une lacune : la publicité du magasin en est une)
-    for q in ["khlast lpub dyal lmagasin", "bonjour comment ça va", "khlast lavocat"]:
+    # une opération que le cerveau Comptabilité ne sait pas encore (chaque nouvel entraînement en apprend : on prend
+    # la première encore incertaine de la liste plutôt qu'une phrase fixe)
+    (question, compte), (autre, compte_autre) = [
+        (q, c) for q, c in LACUNES_COMPTABLES
+        if ecole.repondre_automatiquement(q)[0]["confiance"] < ecole.SEUIL_CONFIANCE][:2]
+    for q in [question, "bonjour comment ça va", autre]:
         assert A.noter_si_lacune(mem, q)
     assert not A.noter_si_lacune(mem, "agadir")                       # IA AISSA est sûre d'elle : pas de lacune
-    reponses = {"khlast lpub dyal lmagasin": ("comptabilite", "6144"),
-                "khlast lavocat": ("comptabilite", "6136")}
+    reponses = {question: ("comptabilite", compte), autre: ("comptabilite", compte_autre)}
 
     def moteur(**kw):
         consigne = kw["messages"][0]["content"]
@@ -121,7 +129,7 @@ def test_etude_autonome_des_lacunes(labo):
     assert mem.lacunes_ouvertes() == []
     revisions = {b["matiere"]: b["adoptee"] for b in bilan["revisions"]}
     assert revisions["comptabilite"] and "orientation" in revisions   # l'aiguilleur révise aussi (adopté ou refusé)
-    assert ecole.repondre("comptabilite", "khlast lpub dyal lmagasin")[0]["reponse"].startswith("6144")
+    assert ecole.repondre("comptabilite", question)[0]["reponse"].startswith(compte)
     assert {c["source"] for c in mem.croissance()} == {"étude autonome"}
 
 

@@ -224,6 +224,12 @@ PCM = {
              "achat d'une voiture de service"]),
     "2351": ("Mobilier de bureau", ["achat de bureaux et chaises", "acquisition de mobilier de bureau",
              "achat d'armoires de rangement"]),
+    # Compte 2352 du CGNC (poste 235) ; un petit matériel sous le seuil interne de l'entreprise (aucun seuil légal :
+    # souvent 500 à 1 000 DH HT selon les cabinets, vérifié le 18/12/2026) peut aller directement en charges
+    "2352": ("Matériel de bureau", ["achat d'un téléphone portable pour un commercial", "achat d'un photocopieur",
+             "acquisition d'un standard téléphonique", "achat d'un télécopieur", "achat d'une machine à calculer",
+             "chrit tilifoun l commercial", "شريت تيليفون للشركة", "achat d'un smartphone professionnel",
+             "achat d'un destructeur de documents"]),
     "2355": ("Matériel informatique", ["achat d'ordinateurs", "acquisition d'un serveur informatique",
              "achat d'imprimantes"]),
     "3421": ("Clients", ["encaissement d'une créance client", "règlement reçu d'un client"]),
@@ -896,6 +902,10 @@ _enrichir(PCM, {
     # contrepoids : « khlast … dyal lmagasin » n'est pas toujours le loyer (l'assurance du local passait en 6131)
     "6134": ["khlast l'assurance dyal charika", "assurance dyal lmahal", "التأمين ديال المحل",
              "assurance incendie dyal lmostawda3"],
+    # contrepoids du compte 2352 (téléphone acheté) : la facture du téléphone reste une charge
+    "6145": ["khlast fatoura dyal telephone", "facture mensuelle du téléphone de la société", "فاتورة التيليفون",
+             "forfait téléphone du commercial", "paiement de l'abonnement fibre", "paiement de la ligne internet de "
+             "l'agence", "paiement de la box du magasin"],
 })
 _enrichir(TVA_OPERATIONS, {
     "Exonéré": ["dwa", "médicaments en pharmacie", "khobz", "lma dyal dar", "الدوا"],

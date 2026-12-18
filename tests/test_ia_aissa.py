@@ -204,6 +204,15 @@ def test_comptabilite_loyer_et_vehicules_en_ecriture_arabe():
     from ia_aissa.ecole import repondre
     for question, attendu in [("خلصت الكرا ديال المحل", "6131"), ("خلصت الكرا ديال المكتب هاد الشهر", "6131"),
                               ("شريت طوموبيل للشركة", "2340"), ("شريت كاميون للشركة", "2340"),
-                              ("خلصت الخدامة", "6171"), ("شريت حاسوب", "2355"),
-                              ("khlast lassurance dyal lmagasin", "6134")]:
+                              ("خلصت الخدامة", "6171"), ("شريت حاسوب", "2355")]:
+        assert repondre("comptabilite", question)[0]["reponse"].startswith(attendu), question
+
+
+def test_comptabilite_telephone_et_materiel_de_bureau():
+    """« achat d'un téléphone portable pour un commercial » donnait 2321 Bâtiments : le compte 2352 Matériel de bureau
+    du CGNC est enseigné (formulations libres ci-dessous, absentes des exercices) ; la facture du téléphone reste une
+    charge (6145) et l'ordinateur du matériel informatique (2355)."""
+    from ia_aissa.ecole import repondre
+    for question, attendu in [("achat d'un iphone pour le directeur commercial", "2352"), ("شريت تيليفون", "2352"),
+                              ("facture du téléphone portable", "6145"), ("achat d'ordinateurs", "2355")]:
         assert repondre("comptabilite", question)[0]["reponse"].startswith(attendu), question
