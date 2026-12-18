@@ -885,6 +885,18 @@ _enrichir(PCM, {
              "pc portable acheté pour un salarié", "chrit ordinateur portable l lkhedma", "achat d'un écran et d'un clavier",
              "شريت لابتوب للشركة", "achat d'une tablette pour le commercial"],
 })
+# Séance du 18/12/2026 : loyer et véhicules en écriture arabe (« خلصت الكرا ديال المحل » donnait 6171 Rémunérations,
+# « شريت طوموبيل للشركة » 2355 Matériel informatique) ; « خلصت » sert aussi au loyer, pas seulement aux salaires
+_enrichir(PCM, {
+    "6131": ["خلصت الكرا", "خلصت الكرا ديال الحانوت", "الكرا ديال الشهر", "كرا المستودع", "دفعت الكرا لمول المحل",
+             "خلصت مول الدار ديال المكتب", "كرا ديال الماڭازان", "الكرا ديال الوكالة"],
+    "2340": ["شريت طوموبيل", "طوموبيل جديدة للخدمة", "شريت كاميون", "شريت موطور للتوصيل", "شريت بيكوب",
+             "سيارة نفعية للشركة", "شرينا طوموبيل للمدير", "كاميونيت للشركة"],
+    "6171": ["خلصت الخدامة ديال الشهر", "خلصت الأجور", "الخلاص ديال العمال", "خلصت السالير ديال الموظفين"],
+    # contrepoids : « khlast … dyal lmagasin » n'est pas toujours le loyer (l'assurance du local passait en 6131)
+    "6134": ["khlast l'assurance dyal charika", "assurance dyal lmahal", "التأمين ديال المحل",
+             "assurance incendie dyal lmostawda3"],
+})
 _enrichir(TVA_OPERATIONS, {
     "Exonéré": ["dwa", "médicaments en pharmacie", "khobz", "lma dyal dar", "الدوا"],
     "10 %": ["nuitée d'hôtel", "makla f restaurant", "frais bancaires"],

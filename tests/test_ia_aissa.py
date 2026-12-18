@@ -196,3 +196,14 @@ def test_atelier_theme_choisi_dans_le_chat():
     essais = [{"phrase": "salam, bghit nhder m3a lmoudir 3afak", "score": 10}]    # phrase faible d'un autre thème
     assert all(phrase_a_travailler(essais, phrases_du_theme("banque"), random.Random(i))[0] in banque
                for i in range(10))
+
+
+def test_comptabilite_loyer_et_vehicules_en_ecriture_arabe():
+    """« خلصت الكرا ديال المحل » donnait 6171 Rémunérations et « شريت طوموبيل للشركة » 2355 Matériel informatique :
+    formulations libres, absentes des exercices ; les salaires gardent 6171."""
+    from ia_aissa.ecole import repondre
+    for question, attendu in [("خلصت الكرا ديال المحل", "6131"), ("خلصت الكرا ديال المكتب هاد الشهر", "6131"),
+                              ("شريت طوموبيل للشركة", "2340"), ("شريت كاميون للشركة", "2340"),
+                              ("خلصت الخدامة", "6171"), ("شريت حاسوب", "2355"),
+                              ("khlast lassurance dyal lmagasin", "6134")]:
+        assert repondre("comptabilite", question)[0]["reponse"].startswith(attendu), question
