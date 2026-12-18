@@ -530,8 +530,9 @@ def commandes(mem):
     if c[0].button("🏋️ Séance de pratique", width="stretch"):
         with st.spinner("Je m'exerce…"):
             b = pratiquer(mem, None if choix.startswith("(") else choix)
-            st.success(f"{b['nom']} : {b['avant']:.0%} → {b['apres']:.0%} " + ("✅ adoptée" if b["adoptee"] else
-                                                                              "(non adoptée : pas de progrès)")
+            st.success(f"{b['nom']} : {b['avant']:.0%} → {b['apres']:.0%} "
+                       + (f"(meilleur de {b['graines']} essais) " if b.get("graines", 1) > 1 else "")
+                       + ("✅ adoptée" if b["adoptee"] else "(non adoptée : pas de progrès)")
                        if b else "Rien à pratiquer.")
     if c[1].button("🧹 Élaguer la mémoire", width="stretch"):
         b = elaguer(mem, forcer=True)

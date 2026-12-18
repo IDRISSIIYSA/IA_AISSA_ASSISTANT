@@ -25,6 +25,14 @@ the of and to in is are for with that this as by from on an be or which it its w
 SOURCE_AUTO = "auto-apprentissage"
 SEUIL_AUTO = 0.9                # confiance minimale (et accord analogie × école) pour apprendre de soi-même
 GAIN_MINIMAL = 0.005            # la pratique n'est adoptée que si l'examen progresse d'au moins 0,5 point
+HEURES_CALMES = range(1, 6)     # de 1 h à 5 h 59 (heure du Maroc) : peu de visiteurs, deux entraînements au lieu d'un
+GRAINES_LA_NUIT = 2
+
+
+def serveur_calme(maintenant=None):
+    """Vrai la nuit au Maroc (HEURES_CALMES) : le serveur peut se permettre deux entraînements par pratique."""
+    from .chrono import heure_du_maroc
+    return heure_du_maroc(maintenant).hour in HEURES_CALMES
 
 
 # ==========================================
@@ -68,8 +76,11 @@ def ruminer_local(morceau, source="", famille=None):
 # ==========================================
 # S'exercer seule
 # ==========================================
-def pratiquer(memoire, cle=None, pas=1500):
-    """Une séance de pratique délibérée sur une matière (par défaut celle où elle progresse le plus)."""
+def pratiquer(memoire, cle=None, pas=1500, graines=None):
+    """Une séance de pratique délibérée sur une matière (par défaut celle où elle progresse le plus).
+    graines : nombre d'entraînements (par défaut 2 la nuit, quand le serveur est calme, sinon 1). Avec plusieurs
+    graines, le nouveau cerveau n'est adopté que si CHAQUE essai progresse d'au moins GAIN_MINIMAL (un progrès dû au
+    hasard d'une seule graine n'est pas gardé) ; on garde alors le meilleur."""
     from .corrections import affiner
     from .croissance import vitesse_apprentissage
     if cle is None:
@@ -81,15 +92,22 @@ def pratiquer(memoire, cle=None, pas=1500):
     m = PAR_CLE[cle]
     exemples = [(l["question"], m.actions.index(l["bonne_reponse"])) for l in memoire.corrections_de(cle)
                 if l["bonne_reponse"] in m.actions]
-    ancien, nouveau, historique = affiner(cle, exemples, pas=pas, seed=len(historique_pratique(memoire)))
+    graines = graines or (GRAINES_LA_NUIT if serveur_calme() else 1)
+    depart = len(historique_pratique(memoire))
     epreuve = examen(m)
-    avant, apres = precision(ancien, epreuve), precision(nouveau, epreuve)
-    adoptee = apres >= avant + GAIN_MINIMAL
+    essais = []
+    for g in range(graines):
+        ancien, nouveau, historique = affiner(cle, exemples, pas=pas, seed=depart + g)
+        essais.append((precision(nouveau, epreuve), nouveau, historique))
+    avant = precision(ancien, epreuve)
+    apres, nouveau, historique = max(essais, key=lambda e: e[0])
+    adoptee = min(e[0] for e in essais) >= avant + GAIN_MINIMAL
     if adoptee:
         ecole.sauvegarder(m, nouveau, (historique or []) + [{"pas": "pratique", "precision": apres}], revision=True)
     memoire.noter_revision(matiere=cle, nb_corrections=len(exemples), examen_avant=avant, examen_apres=apres,
                            corrections_avant=0.0, corrections_apres=0.0, adoptee=adoptee)
-    return {"matiere": cle, "nom": m.nom, "avant": avant, "apres": apres, "adoptee": adoptee}
+    return {"matiere": cle, "nom": m.nom, "avant": avant, "apres": apres, "adoptee": adoptee, "graines": graines,
+            "essais": [e[0] for e in essais]}
 
 
 def historique_pratique(memoire):

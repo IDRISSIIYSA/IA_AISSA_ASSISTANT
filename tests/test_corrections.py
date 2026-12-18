@@ -186,6 +186,35 @@ def test_pratique_deliberee_sans_regression(labo):
     assert pratiquer(mem, pas=200)["matiere"] != "orientation"                  # choisit seule sa matière
 
 
+def test_pratique_de_nuit_sur_deux_graines(labo, monkeypatch):
+    """La nuit (serveur calme), la pratique s'entraîne deux fois : adoptée seulement si les deux essais progressent,
+    le meilleur est gardé ; le jour, un seul essai."""
+    import datetime
+    from ia_aissa import autodidacte as A
+    mem, _ = labo
+    nuit = datetime.datetime(2026, 12, 18, 3, 0, tzinfo=datetime.timezone.utc).timestamp()
+    midi = datetime.datetime(2026, 12, 18, 12, 0, tzinfo=datetime.timezone.utc).timestamp()
+    assert A.serveur_calme(nuit) and not A.serveur_calme(midi)
+    monkeypatch.setattr(A, "serveur_calme", lambda maintenant=None: True)
+    bilan = A.pratiquer(mem, cle="ohm", pas=200)
+    assert bilan["graines"] == 2 and len(bilan["essais"]) == 2 and bilan["apres"] == max(bilan["essais"])
+    assert bilan["adoptee"] == (min(bilan["essais"]) >= bilan["avant"] + A.GAIN_MINIMAL)
+    # un essai chanceux et un autre sans progrès : rien n'est adopté
+    from ia_aissa import corrections
+    monkeypatch.setattr(A, "precision", lambda cerveau, epreuve: next(precisions))
+    monkeypatch.setattr(corrections, "affiner", lambda cle, exemples, pas, seed: (None, f"cerveau {seed}", []))
+    gardes = []
+    monkeypatch.setattr(A.ecole, "sauvegarder", lambda m, cerveau, historique, revision=False: gardes.append(cerveau))
+    precisions = iter([0.90, 0.80, 0.80])                        # essai 1 (+10 pts), essai 2 (0), puis « avant »
+    bilan = A.pratiquer(mem, cle="ohm", pas=200)
+    assert bilan["essais"] == [0.90, 0.80] and bilan["avant"] == 0.80 and not bilan["adoptee"] and gardes == []
+    monkeypatch.setattr(A, "serveur_calme", lambda maintenant=None: False)
+    precisions = iter([0.90, 0.80])
+    bilan = A.pratiquer(mem, cle="ohm", pas=200)
+    assert bilan["graines"] == 1 and bilan["adoptee"]            # le jour, un seul essai suffit (comme avant)
+    assert len(gardes) == 1
+
+
 def test_apprendre_de_ses_propres_reponses(labo):
     from ia_aissa.autodidacte import apprendre_de_soi
     from ia_aissa.pensee import penser

@@ -277,6 +277,8 @@ Elle développe seule ses connaissances et ses compétences, **même sans clé A
   articles lus, articles liés) et la raison d'un échec (« demain, l'article lié … », « aucun article trouvé »).
 - **Elle s'exerce seule** : après chaque repas, une séance de pratique délibérée dans la matière où elle progresse
   le plus ; le nouveau cerveau n'est adopté que s'il gagne au moins 0,5 point à l'examen (jamais de régression).
+  La nuit (1 h à 6 h, heure du Maroc), elle s'entraîne deux fois avec des graines différentes et n'adopte que si les
+  deux essais progressent, pour ne pas garder un progrès dû au hasard.
 - **Elle apprend de ses propres réponses** : quand sa mémoire associative et ses cerveaux d'école sont d'accord et
   sûrs (90 % et plus), la question devient un exemple de plus (source « auto-apprentissage »).
 Avec une clé API, la rumination et l'étude des lacunes passent par le grand moteur, plus fin.
