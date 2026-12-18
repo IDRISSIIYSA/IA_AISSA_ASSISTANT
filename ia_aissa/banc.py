@@ -77,6 +77,26 @@ TOUTES = QUESTIONS + NOUVELLES_FORMULATIONS + QUESTIONS_SIMULATIONS
 # pas la mémoire. Les scores d'avant cette date ne se comparent donc pas tout à fait à ceux d'après.
 FICHIERS_EXEMPLES = ("connaissances.py", "ecole.py")
 
+# Second jeu, par matière, pour juger un nouvel entraînement (séance du 18/12/2026) : 17 questions ne suffisaient pas
+# (une graine à 17/17 ratait « paiement de la fibre du bureau »). Ce sont les formulations libres des tests de l'école,
+# jamais apprises (ni dans les exemples, ni dans le banc) ; la réponse est donnée par son début (« 6145 »).
+LIBRES = {
+    "comptabilite": [
+        ("abonnement wifi de l'agence", "6145"), ("paiement de la fibre du bureau", "6145"),
+        ("ordinateur portable", "2355"), ("chrit laptop l charika", "2355"),
+        ("خلصت الكرا ديال المكتب هاد الشهر", "6131"), ("شريت كاميون للشركة", "2340"),
+        ("achat d'un iphone pour le directeur commercial", "2352"), ("achat d'une imprimante photocopieuse", "2352"),
+        ("khlast lassurance dyal lmagasin", "6134"),
+    ],
+}
+
+
+def libres_de(cle):
+    """Le second jeu de la matière, avec la réponse complète de la matière (« 6145 Frais postaux… »)."""
+    from .ecole import PAR_CLE
+    actions = PAR_CLE[cle].actions
+    return [(q, next(a for a in actions if a.startswith(debut))) for q, debut in LIBRES.get(cle, [])]
+
 
 def apprises_par_coeur(questions=TOUTES):
     """Les questions du banc qui figurent telles quelles parmi les exemples d'entraînement (elles ne mesurent que la
@@ -170,22 +190,26 @@ def comparer_graines(matiere, graines=GRAINES, **options):
     de cette matière). Un seul entraînement peut être chanceux ou malchanceux : le nouveau cerveau n'est adopté que
     si la MOYENNE des essais ne recule pas au banc et ne perd pas plus de TOLERANCE_EXAMEN à l'examen ; on garde
     alors le meilleur essai à l'examen (le banc ne sert qu'à la moyenne : choisir l'essai sur le banc reviendrait à
-    l'apprendre par cœur). Renvoie {"actuel", "essais", "moyenne", "ecart_banc", "adopter", "meilleur", "questions"}."""
+    l'apprendre par cœur). Le second jeu (LIBRES) ne doit pas reculer non plus, en moyenne.
+    Renvoie {"actuel", "essais", "moyenne", "ecart_banc", "adopter", "meilleur", "questions", "libres"}."""
     from . import ecole
     qs = questions_de(matiere.cle)
+    libres = libres_de(matiere.cle)
     epreuve = ecole.examen(matiere)
     actuel = cerveau_d_origine(matiere.cle)
-    ref = ({"examen": ecole.precision(actuel, epreuve), "banc": score_matiere(matiere.cle, actuel, qs)}
-           if actuel is not None else None)
+
+    def mesurer(cerveau):
+        return {"examen": ecole.precision(cerveau, epreuve), "banc": score_matiere(matiere.cle, cerveau, qs),
+                "libres": score_matiere(matiere.cle, cerveau, libres)}
+    ref = mesurer(actuel) if actuel is not None else None
     essais = []
     for g in graines:
         cerveau, historique = ecole.entrainer(matiere, seed=g, **options)
-        essais.append({"graine": g, "cerveau": cerveau, "historique": historique,
-                       "examen": ecole.precision(cerveau, epreuve), "banc": score_matiere(matiere.cle, cerveau, qs)})
-    moyenne = {k: sum(e[k] for e in essais) / len(essais) for k in ("examen", "banc")}
-    adopter = ref is None or (moyenne["banc"] >= ref["banc"]
+        essais.append({"graine": g, "cerveau": cerveau, "historique": historique, **mesurer(cerveau)})
+    moyenne = {k: sum(e[k] for e in essais) / len(essais) for k in ("examen", "banc", "libres")}
+    adopter = ref is None or (moyenne["banc"] >= ref["banc"] and moyenne["libres"] >= ref["libres"]
                               and moyenne["examen"] >= ref["examen"] - TOLERANCE_EXAMEN)
     return {"actuel": ref, "essais": essais, "moyenne": moyenne,
             "ecart_banc": max(e["banc"] for e in essais) - min(e["banc"] for e in essais),
             "adopter": adopter, "meilleur": max(essais, key=lambda e: (e["examen"], e["banc"])),
-            "questions": len(qs)}
+            "questions": len(qs), "libres": len(libres)}

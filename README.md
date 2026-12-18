@@ -149,6 +149,8 @@ Chaque matière est entraînée avec 3 graines et comparée au cerveau actuel (e
 le meilleur essai à l'examen n'est écrit que si la moyenne des trois ne recule pas (`--une-graine` : un seul
 entraînement, écrit sans comparaison). Mesuré le 01/12/2026 sur la Comptabilité : 15, 17 et 16/17 au banc selon la
 graine, soit 2 questions d'écart dues au seul hasard.
+Un second jeu de questions libres par matière (`banc.LIBRES` : formulations des tests, jamais apprises ni
+posées au banc) ne doit pas reculer non plus, en moyenne.
 Ajouter une matière = ajouter un générateur d'exercices dans `MATIERES`.
 
 **Lecture mots + lettres** : chaque cerveau textuel lit à la fois les mots et les lettres ; il comprend le

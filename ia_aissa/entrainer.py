@@ -27,13 +27,15 @@ if __name__ == "__main__":
             continue
         from .banc import comparer_graines
         r = comparer_graines(m)
-        a, n = r["actuel"], r["questions"]
+        a, n, nl = r["actuel"], r["questions"], r["libres"]
+        libres = (lambda x: f"  libres {x:.4g}/{nl}") if nl else (lambda x: "")
         print(f"{m.domaine:28} {m.nom:42} ({time.time() - debut:.0f}s)")
         if a:
-            print(f"   actuel        : examen {_pc(a['examen'])}  banc {a['banc']}/{n}")
+            print(f"   actuel        : examen {_pc(a['examen'])}  banc {a['banc']}/{n}{libres(a['libres'])}")
         for e in r["essais"]:
-            print(f"   graine {e['graine']}      : examen {_pc(e['examen'])}  banc {e['banc']}/{n}")
+            print(f"   graine {e['graine']}      : examen {_pc(e['examen'])}  banc {e['banc']}/{n}{libres(e['libres'])}")
         print(f"   moyenne       : examen {_pc(r['moyenne']['examen'])}  banc {r['moyenne']['banc']:.1f}/{n}"
+              f"{libres(r['moyenne']['libres'])}"
               f"  (écart entre graines : {r['ecart_banc']} question(s))")
         if r["adopter"]:
             b = r["meilleur"]

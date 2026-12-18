@@ -163,6 +163,18 @@ def test_nouveau_cerveau_adopte_sur_la_moyenne_de_trois_graines(monkeypatch):
     monkeypatch.setattr(ecole, "entrainer", faux_entrainer([actuel, actuel, actuel]))
     r = banc.comparer_graines(m)
     assert r["adopter"] and r["moyenne"]["banc"] == ref and r["ecart_banc"] == 0
+    # second jeu (formulations libres des tests, jamais apprises) : il ne doit pas reculer non plus
+    libres = banc.libres_de("comptabilite")
+    assert len(libres) >= 8 and r["libres"] == len(libres) and r["moyenne"]["libres"] == r["actuel"]["libres"]
+    assert banc.apprises_par_coeur(libres) == [] and not {q for q, _ in libres} & {q for q, _ in banc.TOUTES}
+    import copy
+    pareil = copy.deepcopy(actuel)                                    # même banc, même examen…
+    vrai_score = banc.score_matiere
+    monkeypatch.setattr(banc, "score_matiere", lambda cle, cerveau, qs: 0 if cerveau is pareil and qs == libres
+                        else vrai_score(cle, cerveau, qs))            # … mais il rate tout le second jeu
+    monkeypatch.setattr(ecole, "entrainer", faux_entrainer([pareil, pareil, pareil]))
+    r = banc.comparer_graines(m)
+    assert r["moyenne"]["banc"] == ref and r["moyenne"]["libres"] == 0 and not r["adopter"]
 
 
 def test_atelier_voix_de_la_langue_de_la_phrase():
