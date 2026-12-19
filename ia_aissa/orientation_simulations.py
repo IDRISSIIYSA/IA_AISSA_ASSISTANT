@@ -230,6 +230,17 @@ def resume_valeurs(valeurs):
     return ", ".join(f"{LIBELLES_VALEURS[k]} {f(k, v)}" for k, v in valeurs.items())
 
 
+def bouton_simulation(reponse, texte):
+    """L'élément « 🧮 Ouvrir la simulation » (prérempli) à joindre à la réponse du chat, ou None. La simulation est
+    celle que nomme la réponse de la pensée propre, sinon celle de la question : quand le grand moteur (API) répond
+    à « je démissionne, salaire 9000, 6 ans », le visiteur a quand même le bouton (séance du 19/12/2026)."""
+    vers = re.search(r"la bonne simulation est \*\*« (.+?) »\*\*", reponse or "")
+    nom = vers.group(1) if vers else (orienter(texte) or (None,))[0]
+    if not nom:
+        return None
+    return {"type": "ouvrir_simulation", "nom": nom, "valeurs": extraire_valeurs(nom, texte)}
+
+
 def reponse_orientation(texte):
     """(réponse, étapes) pour la pensée propre, ou None."""
     trouve = orienter(texte)

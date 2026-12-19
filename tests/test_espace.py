@@ -1914,6 +1914,12 @@ def test_orientation_preremplit_solde_de_tout_compte_et_remboursement_anticipe(t
     assert reponse.startswith("Pour cela, la bonne simulation est **« Solde de tout compte »**")
     assert "premier calcul rapide" in reponse
     assert "la bonne simulation" not in penser("salaire brut 9000 chhal net")[0]
+    from ia_aissa.orientation_simulations import bouton_simulation
+    moteur = "Selon le Code du travail, en cas de démission vous percevez le salaire dû et les congés non pris…"
+    assert bouton_simulation(moteur, q1) == {"type": "ouvrir_simulation", "nom": stc,        # le grand moteur répond :
+                                             "valeurs": {"stc_s": 9_000, "stc_a": 6, "stc_m": "Démission"}}  # bouton
+    assert bouton_simulation(reponse, q1)["nom"] == stc                                     # la pensée propre aussi
+    assert bouton_simulation("Bonjour !", "salam labas") is None
     monkeypatch.setenv("MEMOIRE_URL", f"sqlite:///{tmp_path / 'm.db'}")
 
     def page():

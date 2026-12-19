@@ -1465,11 +1465,10 @@ def espace_visiteur():
         source = ("⚡ sa pensée propre (sans API)" if not r["cle_api"] or any(o["outil"] == "pensee_propre" for o in journal)
                   else f"🌐 grand moteur : {r['moteur']}" + (" + ses calculateurs" if any(
                       o["outil"].startswith("calculer") for o in journal) else ""))
-        vers = re.search(r"la bonne simulation est \*\*« (.+?) »\*\*", reponse)
-        if vers:                                       # le chat oriente vers une simulation : un bouton pour l'ouvrir
-            from .orientation_simulations import extraire_valeurs
-            elements = [*elements, {"type": "ouvrir_simulation", "nom": vers.group(1),
-                                    "valeurs": extraire_valeurs(vers.group(1), texte)}]
+        from .orientation_simulations import bouton_simulation
+        bouton = bouton_simulation(reponse, texte)     # pensée propre ou grand moteur : un bouton pour l'ouvrir
+        if bouton and not any(e.get("type") == "ouvrir_simulation" for e in elements):
+            elements = [*elements, bouton]
         message = {"role": "assistant", "texte": reponse, "elements": elements, "outils": journal, "langue": langue,
                    "meta": meta, "role_ia": role, "source": source}
         st.session_state["affichage"].append(message)

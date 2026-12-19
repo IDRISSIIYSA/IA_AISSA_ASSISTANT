@@ -489,7 +489,7 @@ Voix : une réponse mixte (darija, français, anglais, espagnol…) est lue phra
 langue.
 
 Orientation : une situation décrite dans le chat (« bghit nbi3 dar », « SARL ou auto-entrepreneur ? », « combien je
-touche si je démissionne ? ») mène à la bonne simulation, avec un bouton pour l'ouvrir. Les chiffres de la question
+touche si je démissionne ? ») mène à la bonne simulation, avec un bouton pour l'ouvrir (même quand c'est le grand moteur qui répond). Les chiffres de la question
 la préremplissent (profit foncier : prix de vente, prix et année d'acquisition ; capacité d'emprunt : revenu et durée ;
 indemnité de licenciement : ancienneté ; amortissement : valeur et durée ; solde de tout compte : salaire, ancienneté et
 motif ; remboursement anticipé : capital, taux, durée en mois et montant remboursé par avance), en français comme en darija (« chritha b
