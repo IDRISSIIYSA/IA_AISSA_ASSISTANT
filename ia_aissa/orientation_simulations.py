@@ -131,6 +131,24 @@ def _avant(texte, debut, motif, portee=45):
     return bool(motif.search(texte[max(0, debut - portee):debut]))
 
 
+def _mot_le_plus_proche(texte, debut, motifs, portee=40):
+    """La clé du motif trouvé le plus près avant la position (« TVA collectée 80 000 et déductible 30 000 » : 30 000
+    va à « déductible », pas à « collectée » plus loin derrière) ; None si aucun dans la portée."""
+    avant = texte[max(0, debut - portee):debut]
+    fins = {cle: max((x.end() for x in m.finditer(avant)), default=-1) for cle, m in motifs.items()}
+    cle, fin = max(fins.items(), key=lambda kv: kv[1])
+    return cle if fin >= 0 else None
+
+
+# Séance du 19/12/2026 : seuil de rentabilité et TVA due. Le coût variable est cherché avant le prix (« coût »).
+_MOTS_SEUIL = {"sr_cv": re.compile(r"co[ûu]t\w* variable|charges? variables?|co[ûu]te|kaykellef|kayklefni|"
+                                   r"kayt9a(m|l)|ychri|achat|chri\b|chrit", re.I),
+               "sr_p": re.compile(r"prix|vend\w*|nbi3|kanbi3|bi3|vente", re.I),
+               "sr_cf": re.compile(r"charges? fixes?|frais fixes?|fixes?\b|masarif|masrouf|loyer|lkra", re.I)}
+_MOTS_TVA = {"tva_coll": re.compile(r"collect\w*|ventes?|vend\w*|mbi3at|lbi3", re.I),
+             "tva_ded": re.compile(r"d[ée]ductible|r[ée]cup[ée]rable|achats?|chrit|achet\w*|machtarayat", re.I)}
+
+
 def extraire_valeurs(nom, texte):
     """{clé du champ de la simulation: valeur} tirées de la question (« je vends à 1 500 000 DH un appartement acheté
     800 000 en 2010 »). Seuls les chiffres reconnus sans doute sont repris ; le reste garde ses valeurs par défaut."""
@@ -166,6 +184,21 @@ def extraire_valeurs(nom, texte):
         anciennete = _ANCIENNETE.search(texte)
         if anciennete:
             valeurs["il_a"] = float((anciennete.group(1) or anciennete.group(2)).replace(",", "."))
+    elif nom == "Seuil de rentabilité":
+        for v, debut, fin in montants(texte):
+            if "%" in texte[fin:fin + 2]:
+                continue
+            cle = _mot_le_plus_proche(texte, debut, _MOTS_SEUIL)
+            if cle and cle not in valeurs:
+                valeurs[cle] = v
+    elif nom == "TVA due ou crédit de TVA":
+        # « ventes de 100 000 DH à 20 % » : un taux donné, les montants sont des bases hors taxe, pas des TVA.
+        for v, debut, fin in ([] if "%" in texte else montants(texte)):
+            if v < 100 or not _avant(texte, debut, re.compile(r"tva|taxe|الضريبة", re.I), 40):
+                continue
+            cle = _mot_le_plus_proche(texte, debut, _MOTS_TVA)
+            if cle and cle not in valeurs:
+                valeurs[cle] = v
     elif nom == "Solde de tout compte":
         # Séance du 19/12/2026 : salaire, ancienneté et motif du départ.
         for v, debut, _ in montants(texte):
@@ -208,7 +241,9 @@ LIBELLES_VALEURS = {"pf_pv": "prix de vente", "pf_pa": "prix d'acquisition", "pf
                     "ce_r": "revenu net mensuel", "ce_a": "durée", "il_a": "ancienneté",
                     "am_v": "valeur d'acquisition", "am_n": "durée", "stc_s": "salaire brut", "stc_a": "ancienneté",
                     "stc_m": "motif", "ra_c": "capital emprunté", "ra_t": "taux", "ra_d": "durée",
-                    "ra_m": "montant remboursé par avance"}
+                    "ra_m": "montant remboursé par avance", "sr_p": "prix de vente unitaire",
+                    "sr_cv": "coût variable unitaire", "sr_cf": "charges fixes", "tva_coll": "TVA collectée",
+                    "tva_ded": "TVA déductible"}
 
 
 def resume_valeurs(valeurs):

@@ -1944,6 +1944,44 @@ def test_orientation_preremplit_solde_de_tout_compte_et_remboursement_anticipe(t
             assert at.number_input(key="ra_d").value == 240 and at.number_input(key="ra_m").value == 150_000
 
 
+def test_orientation_preremplit_seuil_de_rentabilite_et_tva_due(tmp_path, monkeypatch):
+    """Séance du 19/12/2026 : prix, coût variable et charges fixes ; TVA collectée et déductible (chaque montant va au
+    mot le plus proche devant lui). Un taux donné (« ventes de 100 000 DH à 20 % ») : des bases, rien n'est prérempli."""
+    from streamlit.testing.v1 import AppTest
+    from ia_aissa.orientation_simulations import extraire_valeurs, orienter
+    from ia_aissa.pensee import penser
+    sr, tva = "Seuil de rentabilité", "TVA due ou crédit de TVA"
+    q1 = "calcule mon seuil de rentabilité : je vends à 150 DH, le coût variable est de 90 DH et mes charges fixes 240 000 DH"
+    q2 = "TVA à payer : TVA collectée 80 000 et TVA déductible 30 000"
+    assert orienter(q1)[0] == sr and orienter(q2)[0] == tva
+    assert extraire_valeurs(sr, q1) == {"sr_p": 150, "sr_cv": 90, "sr_cf": 240_000}
+    assert extraire_valeurs(sr, "mn chhal ghadi nrbe7 ila kanbi3 b 50 dh o kaykellefni 30 dh, masarif 60000") == \
+        {"sr_p": 50, "sr_cv": 30, "sr_cf": 60_000}
+    assert extraire_valeurs(tva, q2) == {"tva_coll": 80_000, "tva_ded": 30_000}
+    assert extraire_valeurs(tva, "chhal dyal tva khassni nkhelles had chhar, lbi3 tva 12 000 o chrit tva 5 000") == \
+        {"tva_coll": 12_000, "tva_ded": 5_000}
+    assert extraire_valeurs(tva, "combien de TVA à payer sur mes ventes de 100 000 DH à 20 %") == {}
+    assert "TVA collectée 80 000 DH, TVA déductible 30 000 DH" in penser(q2)[0]
+    monkeypatch.setenv("MEMOIRE_URL", f"sqlite:///{tmp_path / 'm.db'}")
+
+    def page():
+        import streamlit as st
+        from ia_aissa.espace_simulations import afficher, naviguer
+        from ia_aissa.partage import memoire
+        if st.session_state.pop("ouvrir", None):
+            naviguer(st.session_state["nom"], None, st.session_state["valeurs"])
+        afficher(st.session_state["simulation"], memoire())
+
+    for nom, q in ((sr, q1), (tva, q2)):
+        at = AppTest.from_function(page, default_timeout=300)
+        at.session_state["nom"], at.session_state["valeurs"], at.session_state["ouvrir"] = nom, extraire_valeurs(nom, q), 1
+        at.session_state["simulation"] = nom
+        at.run()
+        assert not at.exception
+        for cle, v in extraire_valeurs(nom, q).items():
+            assert at.number_input(key=cle).value == v, cle
+
+
 def test_les_definitions_de_gestion_passent_avant_les_cerveaux_d_ecole():
     """« c'est quoi le seuil de rentabilité ? » recevait « TRI », « c'est quoi le point mort » « Nietzsche » : une
     demande de définition reçoit la définition (et le bouton du calcul), sinon un aveu plutôt qu'une étiquette devinée."""

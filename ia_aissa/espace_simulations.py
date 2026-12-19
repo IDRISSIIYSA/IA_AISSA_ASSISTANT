@@ -418,8 +418,8 @@ def construire(nom, memoire):
                            "(CGI, art. 144)."], conseils=conseils)
     if nom == "TVA due ou crédit de TVA":
         annee = c[0].selectbox("Année de référence", B.annees_couvertes("tva")[::-1], key="tva_annee")
-        coll = c[1].number_input("TVA collectée sur les ventes", 0.0, value=50_000.0, key="tva_coll")
-        ded = c[2].number_input("TVA déductible sur les achats", 0.0, value=30_000.0, key="tva_ded")
+        coll = c[1].number_input("TVA collectée sur les ventes", 0.0, value=prerempli("tva_coll", 50_000.0), key="tva_coll")
+        ded = c[2].number_input("TVA déductible sur les achats", 0.0, value=prerempli("tva_ded", 30_000.0), key="tva_ded")
         p = B.periode("tva", annee)
         x = K.calculer_tva_due(coll, ded)
         conseils = []
@@ -594,9 +594,10 @@ def construire(nom, memoire):
                         "Délai de récupération = temps pour que les flux cumulés remboursent l'investissement."],
                        ["Méthodes d'évaluation des investissements (finance d'entreprise)"], conseils=conseils)
     if nom == "Seuil de rentabilité":
-        prix = c[0].number_input("Prix de vente unitaire", 0.0, value=100.0, key="sr_p")
-        cv = c[1].number_input("Coût variable unitaire", 0.0, value=60.0, key="sr_cv")
-        cf = c[2].number_input("Charges fixes annuelles", 0.0, value=200_000.0, step=10_000.0, key="sr_cf")
+        prix = c[0].number_input("Prix de vente unitaire", 0.0, value=prerempli("sr_p", 100.0), key="sr_p")
+        cv = c[1].number_input("Coût variable unitaire", 0.0, value=prerempli("sr_cv", 60.0), key="sr_cv")
+        cf = c[2].number_input("Charges fixes annuelles", 0.0, value=prerempli("sr_cf", 200_000.0), step=10_000.0,
+                             key="sr_cf")
         x = K.seuil_rentabilite(prix, cv, cf)
         if x.get("seuil_en_quantite") is None:
             st.error(x["remarque"])
