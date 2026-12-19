@@ -36,6 +36,8 @@ VIDES = set("le la les de des du un une et au aux pour par en sur dans mon ma me
 SEUIL_ANALOGIE = 0.45          # au-dessus : l'analogie est assez proche pour répondre
 SEUIL_PISTE = 0.28             # en dessous de SEUIL_REPONSE : seulement citée comme piste, sans réponse
 SEUIL_REPONSE = 0.5            # le cerveau d'école seul doit être sûr à 50 % pour répondre
+SEUIL_DEFINITION = 0.8         # une demande de définition : le cerveau d'école doit être quasi sûr (il classe, il ne
+                               # définit pas)
 
 
 # ==========================================
@@ -511,6 +513,13 @@ def penser(texte, memoire=None, conclusion=None, precedente=None, utilisateur=No
         reponse, etapes = orientation
         return reponse, etapes, 0.9
 
+    from .definitions import demande_de_definition, reponse_definition
+    defini = reponse_definition(texte)
+    if defini:                                         # « c'est quoi le seuil de rentabilité ? » : la définition
+        reponse, etapes = defini
+        return reponse, etapes, 0.95
+    definir = demande_de_definition(texte)
+
     from .fiches import fiche
     synthese = fiche(texte, memoire, utilisateur)
     if synthese:                                       # « parle de la TVA » : tout ce qu'elle sait, rassemblé
@@ -557,6 +566,11 @@ def penser(texte, memoire=None, conclusion=None, precedente=None, utilisateur=No
     else:
         choix, confiance = None, max(a["score"] if a else 0, c["confiance"])
         etapes.append("Rien d'assez proche dans ce que je connais : je préfère l'avouer.")
+    if definir and choix is not None and confiance < SEUIL_DEFINITION:
+        # « c'est quoi le point mort ? » : un cerveau d'école classe (« Nietzsche », « TRI »), il ne définit pas ;
+        # sans quasi-certitude, mieux vaut avouer et laisser parler la bibliothèque.
+        choix = None
+        etapes.append("Tu demandes une définition : mes cerveaux d'école ne sont pas assez sûrs, je ne devine pas.")
 
     if conclusion is not None and choix is not None:
         conclusion.update(cle=choix["cle"], reponse=choix["reponse"], confiance=confiance, accord=bool(d_accord))
@@ -572,7 +586,10 @@ def penser(texte, memoire=None, conclusion=None, precedente=None, utilisateur=No
     if choix is None:
         reponse = (f"Je ne suis pas sûre de comprendre « {texte.strip()[:80]} ». Peux-tu préciser (un chiffre, un exemple, "
                    "la matière) ? Je l'ai noté et je l'étudierai.")
-        if max(c["confiance"], a["score"] if a else 0) >= SEUIL_PISTE:
+        if definir:
+            reponse = (f"Je n'ai pas encore de définition sûre pour « {texte.strip()[:80]} ». Je l'ai notée et je "
+                       "l'étudierai ; en attendant, dis-moi le contexte (comptabilité, droit, sciences…).")
+        elif max(c["confiance"], a["score"] if a else 0) >= SEUIL_PISTE:
             pistes = ([f"{PAR_CLE[a['cle']].nom} → {a['reponse']}"] if a else []) + [f"{c['matiere']} → {c['reponse']}"]
             reponse += " Mes pistes, sans certitude : " + " ; ".join(dict.fromkeys(pistes)) + "."
     else:

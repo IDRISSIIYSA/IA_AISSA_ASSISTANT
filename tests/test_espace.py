@@ -1944,6 +1944,32 @@ def test_orientation_preremplit_solde_de_tout_compte_et_remboursement_anticipe(t
             assert at.number_input(key="ra_d").value == 240 and at.number_input(key="ra_m").value == 150_000
 
 
+def test_les_definitions_de_gestion_passent_avant_les_cerveaux_d_ecole():
+    """« c'est quoi le seuil de rentabilité ? » recevait « TRI », « c'est quoi le point mort » « Nietzsche » : une
+    demande de définition reçoit la définition (et le bouton du calcul), sinon un aveu plutôt qu'une étiquette devinée."""
+    from ia_aissa.definitions import DEFINITIONS, definition
+    from ia_aissa.espace_simulations import CATEGORIES
+    from ia_aissa.orientation_simulations import bouton_simulation
+    from ia_aissa.pensee import penser
+    toutes = {n for noms in CATEGORIES.values() for n in noms}
+    assert all(s in toutes for *_, s in DEFINITIONS if s)                 # chaque bouton mène à une vraie simulation
+    reponse = penser("c'est quoi le seuil de rentabilité ?")[0]
+    assert reponse.startswith("## 📘 Seuil de rentabilité") and "charges fixes ÷ taux de marge" in reponse
+    assert bouton_simulation(reponse, "c'est quoi le seuil de rentabilité ?")["nom"] == "Seuil de rentabilité"
+    assert penser("c est quoi le point mort")[0].startswith("## 📘 Point mort")
+    attendus = {"chno howa lbfr": "Besoin en fonds de roulement (BFR)", "شنو هو الBFR": "Besoin en fonds de roulement (BFR)",
+                "qu'est-ce que l'amortissement ?": "Amortissement", "c'est quoi le fonds de roulement": "Fonds de roulement",
+                "ach kat3ni lvan": "Valeur actuelle nette (VAN)", "qu'est-ce que le bilan comptable": "Bilan"}
+    for question, titre in attendus.items():
+        assert definition(question)[0] == titre, question
+    assert definition("tableau d'amortissement de mon crédit") is None            # pas une demande de définition
+    assert definition("c'est quoi le bilan carbone") is None
+    assert "La TVA au Maroc" in penser("c'est quoi la TVA ?")[0]                    # les fiches restent les fiches
+    assert "Biologie" in penser("qu'est-ce que la photosynthèse ?")[0]             # cerveau quasi sûr : il répond
+    aveu = penser("c'est quoi un acide")[0]
+    assert aveu.startswith("Je n'ai pas encore de définition sûre") and "pistes" not in aveu
+
+
 def test_orientation_paie_tva_seuil_et_amortissement_en_darija():
     """Pistes du 01/12/2026 : une question de calcul (français ou darija) mène à la simulation ; une demande
     d'explication ou le tableau d'amortissement d'un crédit n'est pas détournée."""

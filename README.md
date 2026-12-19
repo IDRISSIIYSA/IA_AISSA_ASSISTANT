@@ -497,6 +497,11 @@ motif ; remboursement anticipé : capital, taux, durée en mois et montant rembo
 aussi leurs pistes (« bghit ndir lpaie dyal lkhdama », « chhal dyal tva khassni nkhelles », « mn chhal ghadi nrbe7 »,
 « kifach namorti tomobil ») ; une demande d'explication (« c'est quoi le point mort ? ») reste aux fiches.
 
+Définitions : « c'est quoi le seuil de rentabilité ? », « chno howa lbfr », « شنو هو الBFR » reçoivent une définition
+courte (seuil de rentabilité, point mort, marge sur coût variable, amortissement, BFR, fonds de roulement, trésorerie
+nette, CAF, VAN, TRI, CPC, bilan, d'après le CGNC), avec la formule et le bouton de la simulation qui fait le calcul. Pour
+un autre terme, IA AISSA ne répond par son cerveau d'école que s'il est sûr à 80 % ; sinon il avoue et note la question.
+
 ## L'assistante conversationnelle (`ia_aissa/assistant.py`)
 
 - Trois moteurs au choix dans la barre latérale, avec les mêmes connaissances, outils et mémoire :
