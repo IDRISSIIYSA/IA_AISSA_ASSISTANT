@@ -97,6 +97,16 @@ _ANNEE = re.compile(r"(?<![\d.,])(19[4-9]\d|20[0-4]\d)(?![\d.,])")
 _VENTE = re.compile(r"vend|vente|nbi3|bi3|c[èée]d|cession", re.I)
 _ACHAT = re.compile(r"achet|acqui|chrit|chri\b|pay[ée]", re.I)
 _REVENU = re.compile(r"salaire|gagne|revenu|chahriya|touche|khlas", re.I)
+_DUREE_ANS = re.compile(r"(?:sur|pendant|f|3la)\s+(\d{1,2})\s*(?:ans|ann[ée]es|3am)", re.I)
+_ANCIENNETE = re.compile(r"(\d{1,2}(?:[.,]5)?)\s*(?:ans|ann[ée]es|3am)\b(?:.{0,25}anciennet|.{0,25}"
+                         r"(?:dans|f|chez|m3a))|anciennet[ée].{0,20}?(\d{1,2}(?:[.,]5)?)\s*(?:ans|ann[ée]es)", re.I)
+_ANS_SEULS = re.compile(r"(?<![\d.,])(\d{1,2}(?:[.,]5)?)\s*(?:ans|ann[ée]es|3am)\b", re.I)
+_CREDIT = re.compile(r"cr[ée]dit|kredi|pr[êe]t|emprunt|capital|sellef", re.I)
+_PAR_AVANCE = re.compile(r"rembours|anticip|avance|nkhles|nsedd|solder", re.I)
+# Le motif du départ, dans l'ordre : « faute grave » avant « licenci » (« licencié pour faute grave »).
+MOTIFS_DEPART = [(r"faute grave", "Faute grave"), (r"fin (de|du) (cdd|contrat)|cdd (fini|termin)", "Fin de CDD"),
+                 (r"d[ée]mission|quitt|nkhrej|khrejt|nkhli|استقال", "Démission"),
+                 (r"licenci|tredouni|jrani|ytredni", "Licenciement (hors faute grave)")]
 
 
 def montants(texte):
@@ -142,28 +152,63 @@ def extraire_valeurs(nom, texte):
             if 1_000 <= v <= 1_000_000 and _avant(texte, debut, _REVENU, 60):
                 valeurs["ce_r"] = v
                 break
-        duree = re.search(r"(?:sur|pendant|f|3la)\s+(\d{1,2})\s*(?:ans|ann[ée]es|3am)", texte, re.I)
+        duree = _DUREE_ANS.search(texte)
         if duree and 1 <= int(duree.group(1)) <= 30:
             valeurs["ce_a"] = int(duree.group(1))
     elif nom == "Amortissement":
         prix = [v for v, *_ in montants(texte) if v >= 1_000]
         if prix:
             valeurs["am_v"] = max(prix)                  # la valeur du bien (pas la durée ni l'année)
-        duree = re.search(r"(?:sur|pendant|f|3la)\s+(\d{1,2})\s*(?:ans|ann[ée]es|3am)", texte, re.I)
+        duree = _DUREE_ANS.search(texte)
         if duree and 1 <= int(duree.group(1)) <= 40:
             valeurs["am_n"] = int(duree.group(1))
     elif nom == "Indemnité de licenciement":
-        anciennete = re.search(r"(\d{1,2}(?:[.,]5)?)\s*(?:ans|ann[ée]es|3am)\b(?:.{0,25}anciennet|.{0,25}"
-                               r"(?:dans|f|chez|m3a))|anciennet[ée].{0,20}?(\d{1,2}(?:[.,]5)?)\s*(?:ans|ann[ée]es)",
-                               texte, re.I)
+        anciennete = _ANCIENNETE.search(texte)
         if anciennete:
             valeurs["il_a"] = float((anciennete.group(1) or anciennete.group(2)).replace(",", "."))
+    elif nom == "Solde de tout compte":
+        # Séance du 19/12/2026 : salaire, ancienneté et motif du départ.
+        for v, debut, _ in montants(texte):
+            if 1_000 <= v <= 1_000_000 and _avant(texte, debut, _REVENU, 60):
+                valeurs["stc_s"] = v
+                break
+        anciennete = _ANCIENNETE.search(texte)
+        if anciennete:
+            valeurs["stc_a"] = float((anciennete.group(1) or anciennete.group(2)).replace(",", "."))
+        else:                                            # « salaire 9000, 6 ans » : une seule durée, sans doute
+            durees = [float(a.group(1).replace(",", ".")) for a in _ANS_SEULS.finditer(texte)]
+            if len(durees) == 1 and durees[0] <= 50:
+                valeurs["stc_a"] = durees[0]
+        for motif, libelle in MOTIFS_DEPART:
+            if re.search(motif, texte, re.I):
+                valeurs["stc_m"] = libelle
+                break
+    elif nom == "Remboursement anticipé d'un crédit":
+        for v, debut, fin in montants(texte):
+            suite = texte[fin:fin + 2]
+            if "%" in suite or v < 10_000:
+                continue
+            if _avant(texte, debut, _PAR_AVANCE, 30) and "ra_m" not in valeurs and "ra_c" in valeurs:
+                valeurs["ra_m"] = v                     # « … et je veux rembourser 100 000 par avance »
+            elif _avant(texte, debut, _CREDIT, 45) and "ra_c" not in valeurs:
+                valeurs["ra_c"] = v
+        taux = re.search(r"(\d{1,2}(?:[.,]\d{1,2})?)\s*%", texte)
+        if taux and 0 < float(taux.group(1).replace(",", ".")) <= 30:
+            valeurs["ra_t"] = float(taux.group(1).replace(",", "."))
+        mois = re.search(r"(?:sur|pendant|f|3la)\s+(\d{2,3})\s*(?:mois|chhar|chhor)", texte, re.I)
+        duree = _DUREE_ANS.search(texte)
+        if mois and 12 <= int(mois.group(1)) <= 360:
+            valeurs["ra_d"] = int(mois.group(1))
+        elif duree and 1 <= int(duree.group(1)) <= 30:
+            valeurs["ra_d"] = int(duree.group(1)) * 12
     return valeurs
 
 
 LIBELLES_VALEURS = {"pf_pv": "prix de vente", "pf_pa": "prix d'acquisition", "pf_aa": "année d'acquisition",
                     "ce_r": "revenu net mensuel", "ce_a": "durée", "il_a": "ancienneté",
-                    "am_v": "valeur d'acquisition", "am_n": "durée"}
+                    "am_v": "valeur d'acquisition", "am_n": "durée", "stc_s": "salaire brut", "stc_a": "ancienneté",
+                    "stc_m": "motif", "ra_c": "capital emprunté", "ra_t": "taux", "ra_d": "durée",
+                    "ra_m": "montant remboursé par avance"}
 
 
 def resume_valeurs(valeurs):
@@ -173,7 +218,13 @@ def resume_valeurs(valeurs):
             return str(int(v))
         if cle in ("ce_a", "am_n"):
             return f"{int(v)} ans"
-        if cle == "il_a":
+        if cle == "stc_m":
+            return v.lower()
+        if cle == "ra_t":
+            return f"{v:g} %".replace(".", ",")
+        if cle == "ra_d":
+            return f"{int(v)} mois"
+        if cle in ("il_a", "stc_a"):
             return f"{v:g} ans".replace(".", ",")
         return f"{v:,.0f}".replace(",", " ") + " DH"
     return ", ".join(f"{LIBELLES_VALEURS[k]} {f(k, v)}" for k, v in valeurs.items())

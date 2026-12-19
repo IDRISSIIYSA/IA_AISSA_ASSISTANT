@@ -872,12 +872,13 @@ def construire_plus(nom, memoire, c):
                        "l'année de vente.", "Non traités : logement social (4 ans), donations en famille, biens hérités "
                        "(prix = valeur au décès), terrains urbains non bâtis (taxe spécifique)."], conseils=conseils)
     if nom == "Solde de tout compte":
-        salaire = c[0].number_input("Salaire mensuel brut (DH)", 0.0, value=8_000.0, step=250.0, key="stc_s")
+        salaire = c[0].number_input("Salaire mensuel brut (DH)", 0.0, value=prerempli("stc_s", 8_000.0), step=250.0,
+                                    key="stc_s")
         categorie = c[1].selectbox("Catégorie", list(S.PREAVIS), key="stc_c")
-        anc = c[2].number_input("Ancienneté (années)", 0.0, 50.0, 7.0, 0.5, key="stc_a")
+        anc = c[2].number_input("Ancienneté (années)", 0.0, 50.0, prerempli("stc_a", 7.0), 0.5, key="stc_a")
         c2 = st.columns(4)
-        motif = c2[0].selectbox("Motif", ["Licenciement (hors faute grave)", "Démission", "Faute grave",
-                                          "Fin de CDD"], key="stc_m")
+        motifs = ["Licenciement (hors faute grave)", "Démission", "Faute grave", "Fin de CDD"]
+        motif = c2[0].selectbox("Motif", motifs, motifs.index(prerempli("stc_m", motifs[0])), key="stc_m")
         effectue = c2[1].checkbox("Préavis effectué", key="stc_p")
         jours = c2[2].number_input("Jours travaillés le dernier mois", 0, 26, 15, key="stc_j")
         conges = c2[3].number_input("Jours de congés non pris", 0.0, 60.0, 10.0, 0.5, key="stc_cg")
@@ -911,12 +912,14 @@ def construire_plus(nom, memoire, c):
                                   "contractuelles, 13e mois au prorata, perte d'emploi (IPE de la CNSS)."],
                        conseils=conseils)
     if nom == "Remboursement anticipé d'un crédit":
-        capital = c[0].number_input("Capital emprunté (DH)", 0.0, value=500_000.0, step=10_000.0, key="ra_c")
-        taux = c[1].number_input("Taux annuel (%)", 0.0, 30.0, 5.0, 0.1, key="ra_t") / 100
-        duree = c[2].number_input("Durée totale (mois)", 12, 360, 240, key="ra_d")
+        capital = c[0].number_input("Capital emprunté (DH)", 0.0, value=prerempli("ra_c", 500_000.0), step=10_000.0,
+                                    key="ra_c")
+        taux = c[1].number_input("Taux annuel (%)", 0.0, 30.0, prerempli("ra_t", 5.0), 0.1, key="ra_t") / 100
+        duree = c[2].number_input("Durée totale (mois)", 12, 360, prerempli("ra_d", 240), key="ra_d")
         c2 = st.columns(4)
         ecoules = c2[0].number_input("Échéances déjà payées", 0, 359, 60, key="ra_e")
-        montant = c2[1].number_input("Montant remboursé par avance (DH)", 0.0, value=100_000.0, step=10_000.0, key="ra_m")
+        montant = c2[1].number_input("Montant remboursé par avance (DH)", 0.0, value=prerempli("ra_m", 100_000.0),
+                                       step=10_000.0, key="ra_m")
         indem = c2[2].number_input("Indemnité du contrat (mois d'intérêts)", 0.0, 12.0, 1.0, 0.5, key="ra_i",
                                    help="Lisez la clause de remboursement anticipé de votre contrat ; la loi n° 31-08 "
                                         "encadre cette indemnité pour les crédits aux consommateurs.")

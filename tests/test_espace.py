@@ -1891,6 +1891,48 @@ def test_orientation_preremplit_la_simulation_avec_les_chiffres_de_la_question(t
     assert at.number_input(key="pf_pv").value == 1_600_000 and at.number_input(key="pf_aa").value == 2010
 
 
+def test_orientation_preremplit_solde_de_tout_compte_et_remboursement_anticipe(tmp_path, monkeypatch):
+    """Séance du 19/12/2026 : salaire, ancienneté et motif du départ ; capital, taux, durée (en mois) et montant
+    remboursé par avance sont repris de la question et préremplissent les deux simulations."""
+    from streamlit.testing.v1 import AppTest
+    from ia_aissa.orientation_simulations import extraire_valeurs, orienter, reponse_orientation
+    stc, ra = "Solde de tout compte", "Remboursement anticipé d'un crédit"
+    q1 = "chhal nakhod ila khrejt mn lkhdma b démission, salaire 9000, 6 ans"
+    assert orienter(q1)[0] == stc
+    assert extraire_valeurs(stc, q1) == {"stc_s": 9_000, "stc_a": 6, "stc_m": "Démission"}
+    assert extraire_valeurs(stc, "salaire 10 000 DH, licencié pour faute grave après 3,5 ans d'ancienneté") == \
+        {"stc_s": 10_000, "stc_a": 3.5, "stc_m": "Faute grave"}
+    assert extraire_valeurs(stc, "solde de tout compte, 2 ans ou 3 ans ?") == {}          # deux durées : on n'y touche pas
+    q2 = "remboursement anticipé de mon crédit de 600 000 DH à 4,5 % sur 20 ans, rembourser 150 000 par avance"
+    assert extraire_valeurs(ra, q2) == {"ra_c": 600_000, "ra_m": 150_000, "ra_t": 4.5, "ra_d": 240}
+    assert extraire_valeurs(ra, "bghit nkhles lkredi kamel, kredi 300.000 b 6% f 120 mois") == \
+        {"ra_c": 300_000, "ra_t": 6, "ra_d": 120}
+    assert "taux 4,5 %, durée 240 mois" in reponse_orientation(q2)[0]
+    assert "ancienneté 6 ans, motif démission" in reponse_orientation(q1)[0]
+    monkeypatch.setenv("MEMOIRE_URL", f"sqlite:///{tmp_path / 'm.db'}")
+
+    def page():
+        import streamlit as st
+        from ia_aissa.espace_simulations import afficher, naviguer
+        from ia_aissa.partage import memoire
+        if st.session_state.pop("ouvrir", None):
+            naviguer(st.session_state["nom"], None, st.session_state["valeurs"])
+        afficher(st.session_state["simulation"], memoire())
+
+    for nom, q in ((stc, q1), (ra, q2)):
+        at = AppTest.from_function(page, default_timeout=300)
+        at.session_state["nom"], at.session_state["valeurs"], at.session_state["ouvrir"] = nom, extraire_valeurs(nom, q), 1
+        at.session_state["simulation"] = nom
+        at.run()
+        assert not at.exception
+        if nom == stc:
+            assert at.number_input(key="stc_s").value == 9_000 and at.number_input(key="stc_a").value == 6
+            assert at.selectbox(key="stc_m").value == "Démission"
+        else:
+            assert at.number_input(key="ra_c").value == 600_000 and at.number_input(key="ra_t").value == 4.5
+            assert at.number_input(key="ra_d").value == 240 and at.number_input(key="ra_m").value == 150_000
+
+
 def test_orientation_paie_tva_seuil_et_amortissement_en_darija():
     """Pistes du 01/12/2026 : une question de calcul (français ou darija) mène à la simulation ; une demande
     d'explication ou le tableau d'amortissement d'un crédit n'est pas détournée."""
