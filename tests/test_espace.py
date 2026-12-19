@@ -1909,6 +1909,11 @@ def test_orientation_preremplit_solde_de_tout_compte_et_remboursement_anticipe(t
         {"ra_c": 300_000, "ra_t": 6, "ra_d": 120}
     assert "taux 4,5 %, durée 240 mois" in reponse_orientation(q2)[0]
     assert "ancienneté 6 ans, motif démission" in reponse_orientation(q1)[0]
+    from ia_aissa.pensee import penser
+    reponse = penser(q1)[0]                       # le calcul rapide (net du salaire) ne passe plus devant la simulation
+    assert reponse.startswith("Pour cela, la bonne simulation est **« Solde de tout compte »**")
+    assert "premier calcul rapide" in reponse
+    assert "la bonne simulation" not in penser("salaire brut 9000 chhal net")[0]
     monkeypatch.setenv("MEMOIRE_URL", f"sqlite:///{tmp_path / 'm.db'}")
 
     def page():

@@ -475,6 +475,13 @@ def penser(texte, memoire=None, conclusion=None, precedente=None, utilisateur=No
     calcul = None if sujet_evolution else calculer(texte)
     if calcul:
         reponse, etapes = calcul
+        from .orientation_simulations import reponse_orientation
+        orientation = reponse_orientation(texte)
+        if orientation and "préremplie avec tes chiffres" in orientation[0]:
+            # « démission, salaire 9000, 6 ans » : le calcul rapide (ici le net du salaire) ne répond qu'à côté ; la
+            # simulation préremplie d'abord (bouton « Ouvrir »), le calcul ensuite en complément.
+            return (orientation[0] + "\n\nEn attendant, un premier calcul rapide : " + reponse,
+                    orientation[1] + ["Je repère aussi des chiffres et un calcul que je sais faire."] + etapes, 0.9)
         return reponse, ["Je repère des chiffres et un calcul que je sais faire."] + etapes, 0.9
 
     from .cgi_2026 import reponse_article
