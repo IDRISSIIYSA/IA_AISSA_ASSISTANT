@@ -243,12 +243,35 @@ def apprentissage(mem, afficher_element):
                      width="stretch")
     st.subheader("❓ Lacunes ouvertes (ce qu'elle ne sait pas encore)")
     st.dataframe(pd.DataFrame(mem.lacunes_ouvertes(50)), hide_index=True, width="stretch")
+    lacunes_non_relues(mem)
     st.subheader("✍️ Corrections apprises")
     corrections = pd.DataFrame(mem.corrections_de())
     if not corrections.empty:
         st.dataframe(corrections.sort_values("id", ascending=False)[["cree_le", "matiere", "question", "bonne_reponse",
                                                                      "source", "apprise"]].head(100),
                      hide_index=True, width="stretch")
+
+
+def lacunes_non_relues(mem):
+    """Les lacunes « proches mais non relues » de la dernière lecture : un concept lu leur ressemblait par les mots,
+    mais la relecture du texte n'y a pas trouvé la réponse ; elles attendent encore un vrai texte."""
+    from .bibliotheque import dernieres_non_relues
+    from .chrono import heure_du_maroc
+    from datetime import datetime
+    d = dernieres_non_relues(mem)
+    if not d:
+        return
+    quand = heure_du_maroc(datetime.fromisoformat(d["quand"]).timestamp()).strftime("%d/%m/%Y %H:%M")
+    with st.expander(f"🔎 Proches mais non relues — dernière lecture ({len(d['lacunes'])})"):
+        st.caption(f"Lecture « {d['source']} » du {quand} (heure du Maroc) : ces questions ressemblaient par les mots à "
+                   "un concept lu, mais la relecture du texte n'y a pas trouvé la réponse. Elles restent ouvertes.")
+        if d["lacunes"]:
+            st.dataframe(pd.DataFrame(d["lacunes"]).rename(columns={"question": "Question", "concept": "Concept proche",
+                                                                    "proximite": "Proximité"}),
+                         hide_index=True, width="stretch")
+        else:
+            st.write("Aucune : toutes les lacunes proches de cette lecture ont trouvé leur réponse, ou aucune n'était "
+                     "proche.")
 
 
 def mots_darija(mem):

@@ -104,6 +104,36 @@ def test_une_ressemblance_de_mots_ne_ferme_pas_une_lacune_sans_relecture(labo):
     assert not relecture_trouve("c'est quoi la photosynthèse des plantes ?", None, None)
 
 
+def test_administration_montre_les_lacunes_proches_mais_non_relues(labo, tmp_path):
+    """Séance du 20/12/2026 : la dernière lecture garde ses lacunes « proches mais non relues » (source, heure,
+    concept, proximité) ; l'administration les montre, pour voir quelles questions attendent encore un vrai texte."""
+    from streamlit.testing.v1 import AppTest
+    mem = labo
+    assert B.dernieres_non_relues(mem) is None
+    q_vide = "photosynthèse des orchidées carnivores dans les marais salants"
+    mem.ajouter_lacune(q_vide, "sciences", 0.1)
+    B.digerer(mem, {"type": "anthropic", "modele": "x"}, moteur(), "Livre de test", LIVRE, nb_bouchees=1)
+    d = B.dernieres_non_relues(mem)
+    assert d["source"] == "Livre de test" and [x["question"] for x in d["lacunes"]] == [q_vide]
+    assert d["lacunes"][0]["proximite"] >= B.SEUIL_COMBLEMENT and d["lacunes"][0]["concept"]
+
+    def page():
+        import streamlit as st
+        from ia_aissa.espace_admin import lacunes_non_relues
+        from ia_aissa.memoire import Memoire
+        lacunes_non_relues(Memoire(st.session_state["url"]))
+
+    at = AppTest.from_function(page, default_timeout=120)
+    at.session_state["url"] = f"sqlite:///{tmp_path / 'm.db'}"
+    at.run()
+    assert not at.exception
+    assert at.expander[0].label == "🔎 Proches mais non relues — dernière lecture (1)"
+    assert "Livre de test" in at.caption[0].value and at.dataframe[0].value["Question"].tolist() == [q_vide]
+    B.noter_non_relues(mem, "Wikipédia — Volcan", [])                      # lecture suivante : plus rien d'en attente
+    at.run()
+    assert at.expander[0].label.endswith("(0)") and "Aucune" in at.markdown[0].value
+
+
 def test_hors_programme_part_en_exploration(labo, monkeypatch):
     from ia_aissa import autonomie as A
     mem = labo

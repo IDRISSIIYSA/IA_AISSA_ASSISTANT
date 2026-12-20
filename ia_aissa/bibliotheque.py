@@ -214,6 +214,8 @@ def digerer(memoire, moteur, client, source, texte, utilisateur="IA AISSA", nb_b
     concepts = [c for d in digestions for c in d["concepts"]]
     ecartees = []                    # proches d'un concept, mais la relecture n'y trouve pas la réponse : restent ouvertes
     comblees = combler_lacunes(memoire, concepts, texte, ecartees) if combler else []   # repas du jour : sa relecture
+    if combler and concepts:
+        noter_non_relues(memoire, source, ecartees)
     apprises = 0
     for question, matiere, reponse in (exercices_pour_ecole(moteur, client, concepts) if client else []):
         try:
@@ -227,6 +229,26 @@ def digerer(memoire, moteur, client, source, texte, utilisateur="IA AISSA", nb_b
 
 
 SEUIL_COMBLEMENT = 0.3
+CLE_NON_RELUES = "lecture_non_relues"
+
+
+def noter_non_relues(memoire, source, ecartees, quand=None):
+    """Garde, pour l'administration, les lacunes de la dernière lecture qui étaient proches par les mots d'un concept
+    lu mais dont la relecture n'a pas trouvé la réponse : les questions qui attendent encore un vrai texte."""
+    from datetime import datetime, timezone
+    memoire.definir_reglage(CLE_NON_RELUES, json.dumps(
+        {"source": source, "quand": (quand or datetime.now(timezone.utc)).isoformat(),
+         "lacunes": [{"question": e["question"], "concept": e["concept"], "proximite": e["proximite"]}
+                     for e in ecartees[:20]]}, ensure_ascii=False))
+
+
+def dernieres_non_relues(memoire):
+    """{source, quand, lacunes: [{question, concept, proximite}]} de la dernière lecture, ou None."""
+    brut = memoire.reglage(CLE_NON_RELUES)
+    try:
+        return json.loads(brut) if brut else None
+    except ValueError:
+        return None
 
 
 def combler_lacunes(memoire, concepts, texte=None, ecartees=None):
