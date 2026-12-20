@@ -88,6 +88,8 @@ et ne garde que le texte utile (10 000 caractères au plus) ; il ne se déguise 
 
 Sans clé API, l'alien répond quand même avec ses propres cerveaux d'école et analyse les fichiers de contrôle
 de gestion. Chaque échange nourrit sa boucle d'auto-évolution : lacunes, corrections, étude autonome, lectures.
+Une vraie question hors de son programme (« comment se forme un séisme ? ») reste ouverte tant que ses lectures n'y
+répondent pas ; le grand moteur payant ne la revoit qu'une fois par semaine au plus, et une salutation est oubliée.
 
 ## L'école d'IA AISSA (`ia_aissa/ecole.py`)
 

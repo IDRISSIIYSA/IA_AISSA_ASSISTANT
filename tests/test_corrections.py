@@ -133,6 +133,37 @@ def test_etude_autonome_des_lacunes(labo):
     assert {c["source"] for c in mem.croissance()} == {"étude autonome"}
 
 
+def test_lacune_hors_programme_gardee_et_revue_une_fois_par_semaine(tmp_path):
+    """Séance du 20/12/2026 : une vraie question hors programme reste ouverte (relecture, repas du jour) et le moteur
+    payant ne la revoit qu'au bout de 7 jours ; une salutation est fermée ; rien à étudier : aucun appel au moteur."""
+    import json
+    from datetime import datetime, timedelta, timezone
+    from types import SimpleNamespace as NS
+    from ia_aissa import autonomie as A
+    mem = Memoire(f"sqlite:///{tmp_path / 'm.db'}")
+    mem.ajouter_lacune("comment se forme un séisme sous la mer", "sciences", 0.1)
+    mem.ajouter_lacune("salut toi comment tu vas", "langues", 0.1)
+    appels = []
+
+    def moteur(**kw):
+        lignes = kw["messages"][0]["content"].split("Questions :\n")[1].split("\n\n")[0].splitlines()
+        appels.append(len(lignes))
+        sortie = [{"id": int(l.split(". ", 1)[0]), "matiere": None, "reponse": None,
+                   "a_chercher": "séisme" in l} for l in lignes]
+        return NS(content=[NS(type="text", text=json.dumps(sortie))])
+
+    client, t = NS(messages=NS(create=moteur)), datetime(2026, 12, 20, 1, tzinfo=timezone.utc)
+    bilan = A.etudier_seule(mem, {"type": "anthropic", "modele": "x"}, client, explorer=False, quand=t)
+    assert (bilan["hors_programme"], bilan["gardees"]) == (2, 1)
+    assert [l["question"] for l in mem.lacunes_ouvertes()] == ["comment se forme un séisme sous la mer"]
+    assert A.lacunes_a_etudier(mem, quand=t + timedelta(days=6)) == []
+    assert A.etudier_seule(mem, {"type": "anthropic", "modele": "x"}, client, explorer=False,
+                           quand=t + timedelta(days=6))["etudiees"] == 0 and appels == [2]   # pas de nouvel appel
+    assert len(A.lacunes_a_etudier(mem, quand=t + timedelta(days=7))) == 1                    # une semaine après
+    mem.resoudre_lacune(mem.lacunes_ouvertes()[0]["id"])                 # la relecture y répond : marque oubliée
+    assert A.lacunes_a_etudier(mem, quand=t) == [] and mem.reglages(A.CLE_ETUDE) == {}
+
+
 def test_croissance_par_famille_de_sciences(labo):
     from ia_aissa import croissance
     mem, _ = labo

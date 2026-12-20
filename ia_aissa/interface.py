@@ -21,7 +21,7 @@ from . import coffre
 from .acces import verifier_acces
 from .assistant import (MOTEURS, NIVEAUX, ClientParesseux, client_moteur, converser_moteur, meta_conscience,
                         profil_conversation)
-from .autonomie import SEUIL_ETUDE, etudier_seule, noter_si_lacune
+from .autonomie import SEUIL_ETUDE, etudier_seule, lacunes_a_etudier, noter_si_lacune
 from .avatar import avatar, extrait_bulle
 from .reseaux import Paresseux
 from .bibliotheque import ErreurBroutage, brouter_fichier, brouter_lien, chercher, digerer, visible_par
@@ -1174,7 +1174,8 @@ def apprendre_de_l_echange(r, utilisateur, question, texte):
                 en_arriere_plan("revision", reviser_tout, mem)   # réentraîner ses cerveaux, sans faire attendre
             # Étude autonome avec un grand moteur seulement : un petit modèle local, lent et moins sûr, lui
             # apprendrait des erreurs (elle apprend alors par ses lectures, sa rumination et ses examens)
-            if r["cle_api"] and not r["config"].get("local") and len(mem.lacunes_ouvertes(SEUIL_ETUDE)) >= SEUIL_ETUDE:
+            if r["cle_api"] and not r["config"].get("local") and \
+                    len(lacunes_a_etudier(mem, SEUIL_ETUDE)) >= SEUIL_ETUDE:   # hors programme : 1 fois par semaine
                 etude_en_arriere_plan(mem, r["moteur"], r["config"], r["cle_api"])
 
     if SYNCHRONE:

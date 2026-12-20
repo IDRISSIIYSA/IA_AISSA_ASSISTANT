@@ -10,12 +10,17 @@
 
 import json
 import re
+from datetime import datetime, timedelta, timezone
 
 from .corrections import ORIENTATION, corriger, reviser_tout
 from .ecole import PAR_CLE, SEUIL_CONFIANCE, repondre_automatiquement
 
 SEUIL_ETUDE = 3                 # nombre de lacunes à partir duquel IA AISSA étudie d'elle-même
 MATIERES_ETUDIABLES = [m for m in PAR_CLE.values() if m.texte and m.cle not in (ORIENTATION, "langues")]
+# Une vraie question hors programme (« comment se forme un séisme ? ») reste ouverte jusqu'à ce que la relecture de la
+# bibliothèque y réponde ; le moteur payant ne la revoit qu'une fois par semaine au plus (séance du 20/12/2026).
+CLE_ETUDE = "etude_lacune:"
+DELAI_ETUDE = timedelta(days=7)
 
 
 def noter_si_lacune(memoire, question, propositions=None):
@@ -38,9 +43,12 @@ def consigne_etude(lacunes):
         "Tu aides IA AISSA, une petite IA marocaine, à apprendre. Pour chaque question ci-dessous, indique la "
         "matière de son programme qui permet d'y répondre et la bonne réponse, en recopiant EXACTEMENT un des "
         "libellés proposés. Si aucune matière ne convient (salutation, question générale, hors programme), "
-        "mets null. Ne devine pas : en cas de doute, mets null.\n\n"
+        "mets null. Ne devine pas : en cas de doute, mets null. Quand tu mets null, indique dans \"a_chercher\" "
+        "si c'est une vraie question de connaissance qui mérite d'être cherchée dans des lectures (true) ou une "
+        "salutation, une question personnelle ou un message sans objet (false).\n\n"
         f"Programme (clé (nom) : réponses possibles) :\n{programme}\n\nQuestions :\n{questions}\n\n"
-        'Réponds uniquement par un tableau JSON : [{"id": 1, "matiere": "cle" ou null, "reponse": "libellé" ou null}]'
+        'Réponds uniquement par un tableau JSON : [{"id": 1, "matiere": "cle" ou null, "reponse": "libellé" ou null, '
+        '"a_chercher": true ou false}]'
     )
 
 
@@ -69,15 +77,38 @@ def par_progres(memoire, lacunes):
     return sorted(lacunes, key=lambda l: (rang.get(l.get("matiere_devinee"), len(rang)), l["id"]))
 
 
-def etudier_seule(memoire, moteur_config, client, limite=25, explorer=True):
+def _maintenant(quand=None):
+    return quand or datetime.now(timezone.utc)
+
+
+def lacunes_a_etudier(memoire, limite=100, quand=None):
+    """Les lacunes ouvertes que le moteur n'a pas étudiées depuis moins d'une semaine. Les marques des lacunes
+    fermées entre-temps (par la relecture, le repas du jour) sont oubliées."""
+    ouvertes = memoire.lacunes_ouvertes(max(limite, 200))
+    marques = memoire.reglages(CLE_ETUDE)
+    ids = {str(l["id"]) for l in ouvertes}
+    if len(ouvertes) < max(limite, 200):                  # liste complète : on peut nettoyer sans risque
+        for cle in marques:
+            if cle[len(CLE_ETUDE):] not in ids:
+                memoire.supprimer_reglage(cle)
+    seuil = _maintenant(quand) - DELAI_ETUDE
+
+    def libre(l):
+        marque = marques.get(f"{CLE_ETUDE}{l['id']}")
+        return not marque or datetime.fromisoformat(marque) <= seuil
+    return [l for l in ouvertes if libre(l)][:limite]
+
+
+def etudier_seule(memoire, moteur_config, client, limite=25, explorer=True, quand=None):
     """Étudie les lacunes ouvertes, enregistre les corrections et révise. Ce qui sort du programme de l'école
-    n'est pas abandonné : IA AISSA part l'explorer sur Wikipédia et le digère (un sujet par cycle)."""
-    lacunes = par_progres(memoire, memoire.lacunes_ouvertes(limite * 4))[:limite]
+    n'est pas abandonné : IA AISSA part l'explorer sur Wikipédia et le digère (un sujet par cycle), et la question
+    reste ouverte (étudiée de nouveau dans une semaine au plus tôt) tant que la relecture n'y répond pas."""
+    lacunes = par_progres(memoire, lacunes_a_etudier(memoire, limite * 4, quand))[:limite]
     if not lacunes:
-        return {"etudiees": 0, "apprises": 0, "hors_programme": 0, "revisions": []}
+        return {"etudiees": 0, "apprises": 0, "hors_programme": 0, "revisions": [], "gardees": 0}
     reponses = {r.get("id"): r for r in lire_json(demander(moteur_config, client, consigne_etude(lacunes)))
                 if isinstance(r, dict)}
-    apprises = hors_programme = 0
+    apprises = hors_programme = gardees = 0
     a_explorer = []
     for l in lacunes:
         r = reponses.get(l["id"], {})
@@ -85,14 +116,20 @@ def etudier_seule(memoire, moteur_config, client, limite=25, explorer=True):
             try:
                 corriger(memoire, "IA AISSA", r["matiere"], l["question"], r["reponse"], source="étude autonome")
                 apprises += 1
+                memoire.resoudre_lacune(l["id"])
+                continue
             except ValueError:
-                hors_programme += 1
+                pass
+        hors_programme += 1
+        if r.get("a_chercher") is not False and len(l["question"]) >= 12:   # assez précis (pas « bonjour »)
+            a_explorer.append(l["question"])
+        if r.get("a_chercher") is True and len(l["question"]) >= 12:
+            # Une vraie question : ouverte pour la relecture et le repas du jour, revue par le moteur dans 7 jours.
+            memoire.definir_reglage(f"{CLE_ETUDE}{l['id']}", _maintenant(quand).isoformat())
+            gardees += 1
         else:
-            hors_programme += 1
-            if len(l["question"]) >= 12:            # assez précis pour être cherché (pas « bonjour »)
-                a_explorer.append(l["question"])
-        memoire.resoudre_lacune(l["id"])
-    bilan = {"etudiees": len(lacunes), "apprises": apprises, "hors_programme": hors_programme,
+            memoire.resoudre_lacune(l["id"])
+    bilan = {"etudiees": len(lacunes), "apprises": apprises, "hors_programme": hors_programme, "gardees": gardees,
              "revisions": reviser_tout(memoire) if apprises else [], "explorations": []}
     if explorer and a_explorer:
         from .bibliotheque import explorer_lacunes
