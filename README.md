@@ -275,7 +275,9 @@ Elle développe seule ses connaissances et ses compétences, **même sans clé A
   rumine elle-même (mots-clés les plus fréquents et phrases qui les portent), classe par famille de sciences
   avec son propre cerveau, et range les concepts dans sa bibliothèque.
 - **Repas du jour** : chaque jour, une lacune et l'article de Wikipédia qui y répond, puis, si la relecture n'y
-  trouve pas la réponse, un article lié le lendemain. L'administration montre le chemin suivi (titres essayés,
+  trouve pas la réponse, un article lié le lendemain ; quand les articles liés sont épuisés, une autre source ouverte,
+  une fois : les jeux publics de data.gov.ma pour un chiffre marocain, sinon Wikipédia en anglais (arXiv ferme sa
+  recherche aux robots, IA AISSA le respecte). L'administration montre le chemin suivi (titres essayés,
   articles lus, articles liés) et la raison d'un échec (« demain, l'article lié … », « aucun article trouvé »).
 - **Elle s'exerce seule** : après chaque repas, une séance de pratique délibérée dans la matière où elle progresse
   le plus ; le nouveau cerveau n'est adopté que s'il gagne au moins 0,5 point à l'examen (jamais de régression).

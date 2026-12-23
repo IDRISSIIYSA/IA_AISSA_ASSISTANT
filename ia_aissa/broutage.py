@@ -157,6 +157,33 @@ class Brouteur:
         texte = "\n\n".join(f"{t}. {r}" for t, r in articles)[:TAILLE_MAX_PAGE]
         return f"arXiv — {articles[0][0][:80]}", texte
 
+    def wikipedia_anglais(self, sujet):
+        """L'article de Wikipédia en anglais (/wiki/, ouvert aux robots) : plus long et plus souvent présent pour
+        les sciences et les noms propres. (arXiv ferme sa recherche et son API aux robots : non utilisé.)"""
+        source, texte = self.wikipedia(sujet, "en")
+        return source.replace("Wikipédia — ", "Wikipédia en anglais — ", 1), texte
+
+    def donnees_maroc(self, sujet, n=3):
+        """Les descriptions des jeux de data.gov.ma (licence ODbL) qui parlent du sujet : titre, institution, date,
+        description, lien. Les tableaux eux-mêmes sont lus par le repas des données marocaines (donnees_maroc)."""
+        import json
+        from .donnees_maroc import API, PORTAIL
+        try:
+            jeux = json.loads(self.visiter(API, {"q": sujet, "rows": n}))["result"]["results"]
+        except (ValueError, KeyError, TypeError) as e:
+            raise ErreurBroutage(f"Réponse inattendue de data.gov.ma ({type(e).__name__}).") from e
+        if not jeux:
+            raise ErreurBroutage(f"Rien sur data.gov.ma pour « {sujet} ».")
+        fiches = []
+        for j in jeux:
+            institution = (j.get("organization") or {}).get("title", "une institution")
+            note = " ".join((j.get("notes") or "").split())
+            fiches.append(f"{j.get('title', '')}. Publié par {institution} sur data.gov.ma (mis à jour le "
+                          f"{(j.get('metadata_modified') or '')[:10]}, {j.get('license_title') or 'licence non précisée'})."
+                          f" {note} Lien : {PORTAIL}/data/fr/dataset/{j.get('name', '')}")
+        texte = "\n\n".join(fiches)[:TAILLE_MAX_PAGE]
+        return f"data.gov.ma — {jeux[0].get('title', sujet)[:80]}", texte
+
 
 def liens_wikipedia(html, titre_page="", maximum=200):
     """Les titres des articles liés depuis le corps d'une page Wikipédia."""

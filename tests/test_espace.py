@@ -1086,6 +1086,55 @@ def test_repas_du_jour_lendemain_article_lie(tmp_path):
     assert lendemain["raison"] is None
 
 
+def test_repas_du_jour_essaie_une_autre_source_ouverte(tmp_path):
+    """Séance du 23/12/2026 : l'article de Wikipédia n'a pas la réponse ni de lien utile ; le lendemain, une autre
+    source ouverte, une seule fois : data.gov.ma pour un chiffre marocain, sinon Wikipédia en anglais (arXiv ferme sa
+    recherche aux robots)."""
+    import datetime
+    import json
+    from ia_aissa import nourrir
+    from ia_aissa.bibliotheque import ErreurBroutage
+    from ia_aissa.memoire import Memoire
+    assert nourrir.autre_source("taux de chômage au Maroc en 2024")[0] == "data.gov.ma"
+    assert nourrir.autre_source("combien d'habitants au Maroc")[0] == "data.gov.ma"
+    assert nourrir.autre_source("comment se forme un séisme sous la mer")[0] == "Wikipédia en anglais"
+
+    class FauxBrouteur:
+        def __init__(self):
+            self.anglais = []
+
+        def wikipedia_et_liens(self, titre):
+            if titre != "Séisme":
+                raise ErreurBroutage("absent")
+            return "Wikipédia — Séisme", "Un séisme est une secousse du sol ressentie par les habitants. " * 20, []
+
+        def wikipedia_anglais(self, sujet):
+            self.anglais.append(sujet)
+            if sujet != "Séisme":
+                raise ErreurBroutage("absent")
+            return ("Wikipédia en anglais — Earthquake",
+                    "Un séisme sous la mer se forme par la rupture d'une faille de subduction entre deux plaques. " * 10)
+
+    mem = Memoire(f"sqlite:///{tmp_path / 'm.db'}")
+    mem.ajouter_lacune("Séisme sous la mer : rupture de faille et subduction", "physique", 0.2)
+    b, jour = FauxBrouteur(), datetime.date(2026, 12, 23)
+    premier = nourrir.nourrir_du_jour(mem, None, None, b, jour)
+    assert premier["source"] == "Wikipédia — Séisme" and not premier["resolue"]
+    assert premier["raison"].endswith("demain, Wikipédia en anglais")
+    lendemain = nourrir.nourrir_du_jour(mem, None, None, b, jour + datetime.timedelta(days=1))
+    assert lendemain["autre_source"] == "Wikipédia en anglais" and lendemain["source"].endswith("Earthquake")
+    assert lendemain["resolue"] and not mem.lacunes_ouvertes() and "Séisme" in b.anglais
+    assert lendemain["chemin"][0] == "article « Séisme » (lu, sans la réponse)"
+    # un chiffre marocain, mais ce brouteur ne sait pas lire data.gov.ma : marqué essayé, jamais redemandé
+    mem.ajouter_lacune("taux de chômage au Maroc en 2025", "economie", 0.2)
+    id_ = mem.lacunes_ouvertes()[0]["id"]
+    mem.definir_reglage(f"{nourrir.PREFIXE_SUITE}{id_}", json.dumps({"depuis": "Chômage", "liens": [],
+                                                                    "essayes": [], "epuise": True}))
+    troisieme = nourrir.nourrir_du_jour(mem, None, None, b, jour + datetime.timedelta(days=2))
+    assert "autre_source" not in troisieme
+    assert json.loads(mem.reglage(f"{nourrir.PREFIXE_SUITE}{id_}"))["autre_source"] == "data.gov.ma"
+
+
 def test_voix_fabriquee_apres_l_affichage(tmp_path, monkeypatch):
     """En ligne, la page n'attend jamais la voix : elle est fabriquée en arrière-plan et lue à la relance suivante."""
     import time

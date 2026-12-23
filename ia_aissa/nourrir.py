@@ -23,6 +23,22 @@ moi peux veux sais sait connais svp stp merci bonjour salut est-ce qu'est que'es
 dyal had bghit construit construire calcule calculer explique expliquer parle parler signifie veut faut existe
 définition définis c'est qu'est-ce""".split())
 _EN_COURS = threading.Lock()
+# Séance du 23/12/2026 : quand Wikipédia et ses articles liés n'ont pas la réponse, une autre source ouverte, une fois :
+# les jeux de données publics de data.gov.ma (ODbL) pour un chiffre marocain, sinon Wikipédia en anglais (articles
+# /wiki/). arXiv était prévu pour les sciences, mais son robots.txt ferme aux robots sa recherche et export.arxiv.org
+# (vérifié le 23/12/2026) : IA AISSA respecte cette règle. Le chiffre marocain se reconnaît à ses mots.
+CHIFFRES_MAROC = re.compile(r"(maroc|marocain|hcp|bank al.?maghrib|\bbam\b|cnss|المغرب).{0,60}(taux|chiffre|nombre|"
+                            r"combien|chhal|statisti|population|habitants|ch[ôo]mage|inflation|pib|prix|[ée]volution|"
+                            r"donn[ée]es|emploi|salaire|export|import)|(taux|chiffre|nombre|combien|chhal|statisti|"
+                            r"population|habitants|ch[ôo]mage|inflation|pib|prix|emploi).{0,60}(maroc|marocain|hcp|"
+                            r"المغرب)", re.I)
+
+
+def autre_source(question):
+    """(nom, méthode du brouteur) de la source ouverte à essayer quand Wikipédia en français n'a pas suffi."""
+    if CHIFFRES_MAROC.search(question or ""):
+        return "data.gov.ma", "donnees_maroc"
+    return "Wikipédia en anglais", "wikipedia_anglais"
 
 
 def titres_candidats(question, n=4):
@@ -129,6 +145,40 @@ def nourrir_du_jour(memoire, moteur_config=None, client=None, brouteur=None, auj
                          "resolue": resolue, "moteur_utilise": False, "essais": essais[-5:],
                          "article_lie": f"lié depuis « {suite['depuis']} »", "chemin": chemin, "raison": raison})
 
+    # 1 bis. Une lacune dont Wikipédia et ses articles liés n'ont pas la réponse : une autre source ouverte, une fois
+    for cle, brut in sorted(memoire.reglages(PREFIXE_SUITE).items()):
+        suite = json.loads(brut)
+        lacune = ouvertes.get(int(cle[len(PREFIXE_SUITE):]))
+        if lacune is None or suite["liens"] or "autre_source" in suite:
+            continue
+        trouvee = autre_source(lacune["question"])
+        suite["autre_source"] = trouvee[0] if trouvee else None
+        memoire.definir_reglage(cle, json.dumps(suite, ensure_ascii=False))
+        if not trouvee or not hasattr(brouteur, trouvee[1]):
+            continue
+        nom, methode = trouvee
+        candidats = titres_candidats(lacune["question"], 3) or [lacune["question"]]
+        sujets = [" ".join(candidats[:2])] if methode == "donnees_maroc" else candidats   # une recherche, ou 3 titres
+        deja_lus = [f"article « {suite['depuis']} » (lu, sans la réponse)"] + \
+            [f"article lié « {t} » (lu, sans la réponse)" for t in suite.get("essayes", [])]
+        source = None
+        for sujet in sujets:
+            try:
+                source, texte = getattr(brouteur, methode)(sujet)
+                break
+            except (ErreurBroutage, Exception) as e:
+                essais.append(f"{nom} « {sujet} » : {str(e)[:80]}")
+        if source is None:
+            continue
+        bilan, resolue = manger(lacune, source, texte)
+        chemin = deja_lus + [f"{nom} « {sujet} » : " + ("réponse retrouvée ✅" if resolue else
+                                                        "lu, la relecture ne retrouve pas la réponse")]
+        raison = None if resolue else (f"ni Wikipédia ni {nom} ne contiennent la réponse : la lacune attend un texte "
+                                       "donné (livre, document) ou une question plus précise")
+        return conclure({"date": jour, "lacune": lacune["question"], "source": source, "concepts": bilan["concepts"],
+                         "resolue": resolue, "moteur_utilise": False, "essais": essais[-5:],
+                         "autre_source": nom, "chemin": chemin, "raison": raison})
+
     # 2. Sinon, une lacune nouvelle (celles dont les articles liés sont épuisés passent après les autres)
     epuisees = {int(k[len(PREFIXE_SUITE):]) for k, v in memoire.reglages(PREFIXE_SUITE).items()
                 if json.loads(v).get("epuise")}
@@ -163,12 +213,14 @@ def nourrir_du_jour(memoire, moteur_config=None, client=None, brouteur=None, auj
             chemin.append(f"article « {titre} » : " + ("réponse retrouvée ✅" if resolue else
                                                         "lu, la relecture ne retrouve pas la réponse"))
             suivants = liens_utiles(question, liens) if not resolue and liens else []
-            if suivants:                       # demain : un article lié, choisi d'après les mots de la question
-                memoire.definir_reglage(f"{PREFIXE_SUITE}{lacune['id']}", json.dumps(
-                    {"depuis": titre, "liens": suivants, "essayes": [], "epuise": False}, ensure_ascii=False))
+            if not resolue:                    # demain : un article lié, choisi d'après les mots de la question,
+                memoire.definir_reglage(f"{PREFIXE_SUITE}{lacune['id']}", json.dumps(   # sinon une autre source
+                    {"depuis": titre, "liens": suivants, "essayes": [], "epuise": not suivants}, ensure_ascii=False))
+            ailleurs = autre_source(question)
             raison = None if resolue else (f"pas encore la réponse ; demain, l'article lié « {suivants[0]} »"
                                            if suivants else "l'article ne contient pas la réponse et n'a pas de "
-                                           "lien utile : la lacune attend une autre source")
+                                           "lien utile : " + (f"demain, {ailleurs[0]}" if ailleurs else
+                                                              "la lacune attend une autre source"))
             return conclure({"date": jour, "lacune": question, "source": source, "concepts": bilan["concepts"],
                              "resolue": resolue, "moteur_utilise": moteur_utilise, "essais": essais[-5:],
                              "chemin": chemin[-8:], "raison": raison})
