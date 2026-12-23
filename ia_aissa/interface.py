@@ -311,7 +311,7 @@ def _dire_mixte(texte, langue, attente=ATTENTE_VOIX_S, ecriture_arabe=None, vite
 
 
 _VOIX_EN_COURS = {}                # jeton → {"audio", "fini", "debut"} : voix fabriquées après l'affichage
-ATTENTE_MAX_VOIX_S = 12           # au-delà, la voix du navigateur lit la réponse
+from .temps_voix import ATTENTE_MAX_VOIX_S  # noqa: E402  (12 s : au-delà, la voix du navigateur lit la réponse)
 
 
 def lancer_voix(texte, langue, vitesse=0):
@@ -327,15 +327,20 @@ def lancer_voix(texte, langue, vitesse=0):
     debut, suite = premiere_phrase(texte)
 
     def fabriquer():
+        from . import temps_voix
         try:
             if suite:                   # la première phrase d'abord : lue pendant que la suite se fabrique
                 etat["premiere"] = _dire_mixte(debut, langue, attente=ATTENTE_MAX_VOIX_S, vitesse=vitesse)
+            if etat["premiere"]:        # premier son prêt : c'est ce temps-là que le visiteur attend
+                temps_voix.noter(time.time() - etat["debut"], langue)
             if etat["premiere"]:        # la suite a aussi tout le temps que dure la première phrase
                 from .parole import duree_mp3
                 etat["audio"] = _dire_mixte(suite, langue, attente=ATTENTE_MAX_VOIX_S + duree_mp3(etat["premiere"]),
                                             vitesse=vitesse)
             else:                       # une seule phrase, ou la première a échoué : tout d'un bloc
                 etat["audio"] = _dire_mixte(texte, langue, attente=ATTENTE_MAX_VOIX_S, vitesse=vitesse)
+                ecoule = time.time() - etat["debut"]
+                temps_voix.noter(ecoule if etat["audio"] and ecoule <= ATTENTE_MAX_VOIX_S + 1 else None, langue)
         finally:
             etat["fini"] = True
     threading.Thread(target=fabriquer, daemon=True, name="ia-aissa-voix").start()

@@ -2155,6 +2155,35 @@ def test_la_suite_a_le_temps_que_dure_la_premiere_phrase(monkeypatch):
     I._VOIX_EN_COURS.pop(jeton, None)
 
 
+def test_temps_d_arrivee_de_la_voix_mesure_et_resume(monkeypatch):
+    """Séance du 23/12/2026 : chaque voix lancée note son temps jusqu'au premier son (ou « manquée ») ; l'administration
+    résume le jour (moyenne, médiane, pire cas, manquées) pour régler ATTENTE_MAX_VOIX_S d'après les vrais temps."""
+    import time
+    from datetime import datetime, timezone
+    import ia_aissa.interface as I
+    from ia_aissa import temps_voix as V
+    monkeypatch.setattr(V, "MESURES", V.deque(maxlen=500))
+    monkeypatch.setattr(I, "SYNCHRONE", False)
+    monkeypatch.setattr(I, "_dire_mixte", lambda texte, langue, **k: b"P" * 1440)
+    jeton = I.lancer_voix("Une seule phrase courte.", "Français")
+    debut = time.time()
+    while not I._VOIX_EN_COURS[jeton]["fini"] and time.time() - debut < 5:
+        time.sleep(0.05)
+    I._VOIX_EN_COURS.pop(jeton, None)
+    assert len(V.MESURES) == 1 and V.MESURES[0][1] < 2 and V.MESURES[0][2] == "Français"
+    V.MESURES.clear()
+    midi = datetime(2026, 12, 23, 12, tzinfo=timezone.utc).timestamp()
+    for s in (2.0, 3.0, 4.0, 10.0, None):
+        V.noter(s, "Darija", midi)
+    V.noter(1.0, "Français", midi - 86_400)                                  # la veille : pas compté aujourd'hui
+    r = V.resume_du_jour(midi, attente_max=12)
+    assert (r["nombre"], r["arrivees"], r["manquees"], r["moyenne"], r["mediane"], r["pire"], r["au_dela"]) == \
+        (5, 4, 1, 4.8, 4.0, 10.0, 1)
+    texte = V.phrase(r, 12)
+    assert "5 voix demandée(s), 4 arrivée(s)" in texte and "pire cas 10.0 s" in texte and "allonger" in texte
+    assert V.phrase(None, 12).startswith("Pas encore de voix") and I.ATTENTE_MAX_VOIX_S == V.ATTENTE_MAX_VOIX_S
+
+
 def test_donnees_maroc_relit_une_fois_les_tableaux_de_l_ancien_format(tmp_path):
     """Les tableaux lus avant le format « dernier chiffre publié » sont relus une fois, en plus de la rotation."""
     import datetime

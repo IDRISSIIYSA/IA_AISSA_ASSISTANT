@@ -176,6 +176,9 @@ def temps_d_ouverture():
             st.caption("Pré-chauffage en arrière-plan au démarrage (le visiteur ne l'attend pas) : " + " · ".join(
                 f"{m.replace('edge_tts', 'voix edge-tts')} {'échec' if s is None else f'{s:.1f} s'}"
                 for m, s in PRECHAUFFAGE.items()) + ".")
+        from . import temps_voix as V
+        st.caption("🔊 Voix neuronale (du lancement au premier son) — " + V.phrase(
+            V.resume_du_jour(attente_max=V.ATTENTE_MAX_VOIX_S), V.ATTENTE_MAX_VOIX_S))
         if len(t):
             st.dataframe(t, hide_index=True, width="stretch")
             if "Part du grand moteur" in t:
