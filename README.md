@@ -519,7 +519,8 @@ un autre terme, IA AISSA ne répond par son cerveau d'école que s'il est sûr �
 - Voix : la parole est transcrite par Whisper sur le serveur ; les réponses sont dites par des voix
   neuronales (dont marocaines `ar-MA`, via edge-tts) ou, à défaut, par les voix du navigateur.
   La voix se fabrique après l'affichage de la réponse : sous l'alien, « 🔊 La voix arrive… » le dit (avec le temps
-  restant au plus, après 4 s), jusqu'à ce qu'elle soit lue ; au-delà de 12 s, la voix du navigateur prend le relais.
+  restant au plus, après 4 s), jusqu'à ce qu'elle soit lue ; au-delà de 12 s, la voix du navigateur prend le relais
+  (ou tout de suite avec le bouton « ⏹ Ne pas attendre »).
   L'administration (Santé → Temps d'ouverture) montre, pour le jour, le temps moyen, médian et le pire cas jusqu'au
   premier son, et les voix manquées, pour régler ce délai d'après les vrais temps.
   Une réponse de plusieurs phrases commence par la première, fabriquée et lue seule pendant que la suite se

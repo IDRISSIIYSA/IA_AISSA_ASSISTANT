@@ -168,7 +168,7 @@ marocains (taux, lois) sur des sources fiables avant de les encoder, et noter le
 - [x] Repas du jour : quand une lacune a épuisé ses articles liés, essayer une autre source ouverte (arXiv pour les sciences, data.gov.ma pour les chiffres marocains) au lieu de l'attendre indéfiniment (fait le 23/12/2026 : data.gov.ma pour un chiffre marocain, sinon Wikipédia en anglais ; arXiv écarté : son robots.txt ferme /api, /search et export.arxiv.org aux robots)
 - [x] Repas du jour : dans l'administration, un bouton « Oublier cette lacune » pour celles qu'aucune source ouverte ne pourra résoudre (questions personnelles, salutations) (fait le 23/12/2026 : autonomie.oublier_lacune ; la lacune est fermée, pas effacée, l'oubli noté avec qui et quand)
 - [x] Voix : mesurer en ligne combien de temps la voix met à arriver (moyenne et pire cas du jour) et l'afficher dans l'administration, pour régler ATTENTE_MAX_VOIX_S (12 s) d'après les vrais temps (fait le 23/12/2026 : temps_voix.py, mesures en mémoire du serveur, ligne « 🔊 Voix neuronale » dans Temps d'ouverture)
-- [ ] Voix : un bouton « ⏹ Ne pas attendre » à côté de l'indicateur, pour passer tout de suite à la voix du navigateur
+- [x] Voix : un bouton « ⏹ Ne pas attendre » à côté de l'indicateur, pour passer tout de suite à la voix du navigateur (fait le 23/12/2026 : interface.ne_pas_attendre)
 - [ ] Voix : passer la suite à l'alien sans recharger son cadre (composant qui garde une file de sons), pour supprimer le petit blanc entre la première phrase et la suite
 - [ ] Voix : quand la suite n'arrive pas à temps, la faire lire par la voix du navigateur (la suite seulement, pas la première phrase déjà dite)
 
@@ -260,3 +260,4 @@ marocains (taux, lois) sur des sources fiables avant de les encoder, et noter le
 - [ ] Administration : pouvoir rouvrir une lacune oubliée par erreur (liste des oubliées avec un bouton « Rouvrir »)
 - [ ] Voix (à lire par Aissa) : après quelques jours de visites, lire la ligne « 🔊 Voix neuronale » de l'administration (Santé → Temps d'ouverture) et décider si ATTENTE_MAX_VOIX_S (12 s) doit changer
 - [ ] Voix : garder chaque soir, avec le résumé des temps d'ouverture (chrono.tendance), le résumé du jour des voix, pour suivre la tendance d'un jour à l'autre malgré les redémarrages
+- [ ] Voix : compter dans le résumé du jour (temps_voix) les clics sur « ⏹ Ne pas attendre » et le temps écoulé au moment du clic, pour savoir combien de temps les visiteurs acceptent vraiment d'attendre

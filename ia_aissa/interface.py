@@ -358,6 +358,16 @@ def indicateur_voix(ecoule_s):
     return f"🔊 La voix arrive… ({ecoule} s ; au plus {max(1, ATTENTE_MAX_VOIX_S - ecoule)} s encore)"
 
 
+def ne_pas_attendre(parole, jeton):
+    """« ⏹ Ne pas attendre » : la voix du navigateur lit tout de suite (audio vide, lecture demandée) ; la voix neuronale
+    finit de se fabriquer en arrière-plan (son temps reste mesuré) mais n'est plus lue pour cette réponse."""
+    parole.update(audio=None, nouveau=True)
+    parole.pop("voix_jeton", None)
+    etat = _VOIX_EN_COURS.pop(jeton, None)
+    if etat is not None:
+        etat["abandonnee"] = True
+
+
 @st.fragment(run_every=1.0)
 def attendre_la_voix():
     """Relance légère, chaque seconde, jusqu'à ce que la voix soit prête : alors la page se relance pour la lire
@@ -385,7 +395,12 @@ def attendre_la_voix():
         _VOIX_EN_COURS.pop(jeton, None)
         st.rerun()
     if etat and not etat["fini"] and maintenant - etat["debut"] < ATTENTE_MAX_VOIX_S:
-        st.caption(indicateur_voix(maintenant - etat["debut"]))      # sous l'alien, le temps de la fabrication
+        c1, c2 = st.columns([3, 1], vertical_alignment="center")
+        c1.caption(indicateur_voix(maintenant - etat["debut"]))      # sous l'alien, le temps de la fabrication
+        if c2.button("⏹ Ne pas attendre", key=f"ne_pas_attendre_{jeton}",
+                     help="La voix du navigateur lit la réponse tout de suite, sans attendre la voix neuronale."):
+            ne_pas_attendre(parole, jeton)
+            st.rerun()                  # toute la page : l'alien se redessine et la voix du navigateur lit
         return
     parole.update(audio=(etat or {}).get("audio"), nouveau=True)
     parole.pop("voix_jeton", None)

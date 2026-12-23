@@ -1168,6 +1168,35 @@ def test_voix_fabriquee_apres_l_affichage(tmp_path, monkeypatch):
     I._VOIX_GARDEES.clear()
 
 
+def test_bouton_ne_pas_attendre_la_voix(tmp_path, monkeypatch):
+    """Séance du 23/12/2026 : à côté de « 🔊 La voix arrive… », le bouton « ⏹ Ne pas attendre » fait lire la réponse
+    tout de suite par la voix du navigateur ; la voix neuronale, finie plus tard, n'est plus lue pour cette réponse."""
+    import time
+    from streamlit.testing.v1 import AppTest
+    import ia_aissa.interface as I
+    monkeypatch.setenv("MEMOIRE_URL", f"sqlite:///{tmp_path / 'm.db'}")
+    monkeypatch.setattr(I, "SYNCHRONE", False)
+    monkeypatch.setattr(I, "_PANNE_VOIX", {"echecs": 0, "jusqu_a": 0.0})
+    I._VOIX_GARDEES.clear()
+
+    def lente(texte, langue):
+        time.sleep(3)
+        return b"ID3-voix"
+    monkeypatch.setattr(I, "synthetiser", lente)
+    at = AppTest.from_file(str(RACINE / "controle_gestion_ia.py"), default_timeout=300).run()
+    at.chat_input[0].set_value("TVA sur 1000 dh").run()
+    jeton = at.session_state["parole"]["voix_jeton"]
+    bouton = [b for b in at.button if b.label == "⏹ Ne pas attendre"]
+    assert len(bouton) == 1
+    bouton[0].click().run()
+    assert not at.exception
+    parole = at.session_state["parole"]
+    assert "voix_jeton" not in parole and parole["audio"] is None and jeton not in I._VOIX_EN_COURS
+    assert not any(b.label == "⏹ Ne pas attendre" for b in at.button)
+    assert not any("La voix arrive" in c.value for c in at.caption)
+    I._VOIX_GARDEES.clear()
+
+
 def test_donnees_maroc_dernier_chiffre_publie_en_premier(tmp_path):
     """Une série qui commence en 2012 (ACAPS) : la réponse annonce d'abord le dernier chiffre publié."""
     import openpyxl
