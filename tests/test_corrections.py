@@ -164,6 +164,40 @@ def test_lacune_hors_programme_gardee_et_revue_une_fois_par_semaine(tmp_path):
     assert A.lacunes_a_etudier(mem, quand=t) == [] and mem.reglages(A.CLE_ETUDE) == {}
 
 
+def test_oublier_une_lacune_depuis_l_administration(tmp_path):
+    """Séance du 23/12/2026 : « Oublier cette lacune » ferme la question (rien n'est effacé), note qui et quand, et
+    retire ses marques d'étude et de repas ; l'étude et le repas du jour ne la revoient plus."""
+    import json
+    from streamlit.testing.v1 import AppTest
+    from ia_aissa import autonomie as A
+    from ia_aissa.nourrir import PREFIXE_SUITE
+    url = f"sqlite:///{tmp_path / 'm.db'}"
+    mem = Memoire(url)
+    mem.ajouter_lacune("tu te souviens de ma tante Fatima ?", "langues", 0.1)
+    mem.ajouter_lacune("comment se forme un séisme sous la mer", "sciences", 0.1)
+    perso = mem.lacunes_ouvertes()[0]["id"]
+    mem.definir_reglage(f"{PREFIXE_SUITE}{perso}", json.dumps({"depuis": "Tante", "liens": [], "epuise": True}))
+    mem.definir_reglage(f"{A.CLE_ETUDE}{perso}", "2026-12-20T00:00:00+00:00")
+
+    def page():
+        import streamlit as st
+        from ia_aissa.espace_admin import oublier_des_lacunes
+        from ia_aissa.memoire import Memoire
+        oublier_des_lacunes(Memoire(st.session_state["url"]))
+
+    at = AppTest.from_function(page, default_timeout=120)
+    at.session_state["url"] = url
+    at.run()
+    assert not at.exception and at.selectbox(key="lacune_a_oublier").value["id"] == perso
+    at.button(key="oublier_lacune").click().run()
+    assert not at.exception
+    assert [l["question"] for l in mem.lacunes_ouvertes()] == ["comment se forme un séisme sous la mer"]
+    assert A.lacunes_oubliees(mem)[perso]["qui"] == "Aissa" and "1 lacune(s) oubliée(s)" in at.caption[0].value
+    assert mem.reglage(f"{PREFIXE_SUITE}{perso}") is None and mem.reglage(f"{A.CLE_ETUDE}{perso}") is None
+    assert mem.compter_lacunes() == (2, 1)                              # fermée, pas effacée
+    assert not A.oublier_lacune(mem, perso)                             # déjà fermée : rien à faire
+
+
 def test_croissance_par_famille_de_sciences(labo):
     from ia_aissa import croissance
     mem, _ = labo

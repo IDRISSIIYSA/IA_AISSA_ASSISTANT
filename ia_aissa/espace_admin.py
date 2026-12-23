@@ -243,6 +243,7 @@ def apprentissage(mem, afficher_element):
                      width="stretch")
     st.subheader("❓ Lacunes ouvertes (ce qu'elle ne sait pas encore)")
     st.dataframe(pd.DataFrame(mem.lacunes_ouvertes(50)), hide_index=True, width="stretch")
+    oublier_des_lacunes(mem)
     lacunes_non_relues(mem)
     st.subheader("✍️ Corrections apprises")
     corrections = pd.DataFrame(mem.corrections_de())
@@ -250,6 +251,24 @@ def apprentissage(mem, afficher_element):
         st.dataframe(corrections.sort_values("id", ascending=False)[["cree_le", "matiere", "question", "bonne_reponse",
                                                                      "source", "apprise"]].head(100),
                      hide_index=True, width="stretch")
+
+
+def oublier_des_lacunes(mem):
+    """« Oublier cette lacune » : pour les questions qu'aucune source ouverte ne pourra résoudre (questions
+    personnelles, salutations). La lacune est fermée, pas effacée, et l'oubli est noté."""
+    from .autonomie import lacunes_oubliees, oublier_lacune
+    ouvertes = mem.lacunes_ouvertes(50)
+    if ouvertes:
+        c1, c2 = st.columns([4, 1])
+        choix = c1.selectbox("Lacune à oublier", ouvertes, format_func=lambda l: f"{l['id']} · {l['question'][:90]}",
+                             key="lacune_a_oublier", help="Une question personnelle ou une salutation, qu'aucune "
+                             "lecture ne pourra résoudre : elle n'est plus étudiée ni nourrie (rien n'est effacé).")
+        if c2.button("Oublier cette lacune", key="oublier_lacune") and choix:
+            if oublier_lacune(mem, choix["id"], st.session_state.get("utilisateur", "Aissa")):
+                st.rerun()                             # le tableau et la liste se redessinent sans elle
+    oubliees = lacunes_oubliees(mem)
+    if oubliees:
+        st.caption(f"{len(oubliees)} lacune(s) oubliée(s) depuis l'administration (fermées, pas effacées).")
 
 
 def lacunes_non_relues(mem):

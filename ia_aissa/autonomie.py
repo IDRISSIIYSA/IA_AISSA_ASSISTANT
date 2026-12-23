@@ -77,6 +77,29 @@ def par_progres(memoire, lacunes):
     return sorted(lacunes, key=lambda l: (rang.get(l.get("matiere_devinee"), len(rang)), l["id"]))
 
 
+CLE_OUBLIEE = "lacune_oubliee:"
+
+
+def oublier_lacune(memoire, lacune_id, qui="Aissa", quand=None):
+    """« Oublier cette lacune » (administration) : une question qu'aucune source ouverte ne pourra résoudre
+    (question personnelle, salutation) n'est plus étudiée ni nourrie. Rien n'est effacé : la lacune est fermée et
+    l'oubli noté (qui, quand) ; ses marques d'étude et de repas sont retirées. Renvoie True si elle était ouverte."""
+    from .nourrir import PREFIXE_SUITE
+    if not any(l["id"] == lacune_id for l in memoire.lacunes_ouvertes(1000)):
+        return False
+    memoire.resoudre_lacune(lacune_id)
+    memoire.definir_reglage(f"{CLE_OUBLIEE}{lacune_id}", json.dumps(
+        {"qui": qui, "quand": _maintenant(quand).isoformat()}, ensure_ascii=False))
+    for cle in (f"{CLE_ETUDE}{lacune_id}", f"{PREFIXE_SUITE}{lacune_id}"):
+        memoire.supprimer_reglage(cle)
+    return True
+
+
+def lacunes_oubliees(memoire):
+    """{id de la lacune: {qui, quand}} des lacunes oubliées depuis l'administration."""
+    return {int(k[len(CLE_OUBLIEE):]): json.loads(v) for k, v in memoire.reglages(CLE_OUBLIEE).items()}
+
+
 def _maintenant(quand=None):
     return quand or datetime.now(timezone.utc)
 
