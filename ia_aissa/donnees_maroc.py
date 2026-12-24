@@ -157,6 +157,16 @@ def ressource_donnees(jeu):
     return None
 
 
+MAX_SANS_XLSX = 60              # jeux sans fichier lisible gardés dans le bilan (le compte, lui, est entier)
+
+
+def sans_xlsx(sigle, jeu):
+    """Un jeu du catalogue sans fichier XLSX : son titre et les formats proposés (« XLS, PDF »), pour savoir ce qui
+    manque."""
+    formats = sorted({(r.get("format") or "?").upper() for r in jeu.get("resources", [])}) or ["aucun fichier"]
+    return {"institution": sigle, "titre": jeu.get("title") or jeu.get("name", "?"), "formats": ", ".join(formats)}
+
+
 def a_reformater_de(memoire, lus):
     """Les jeux lus avant le format actuel des phrases, à relire une fois (la liste est établie à la première
     semaine du nouveau format, puis vidée au fil des relectures)."""
@@ -178,7 +188,8 @@ def repas_donnees_maroc(memoire, brouteur=None, aujourdhui=None, forcer=False, m
     if brouteur is None:
         from .broutage import Brouteur
         brouteur = Brouteur()
-    bilan = {"date": aujourdhui.isoformat(), "catalogues": {}, "tableaux": [], "refus": []}
+    bilan = {"date": aujourdhui.isoformat(), "catalogues": {}, "tableaux": [], "refus": [], "sans_xlsx": [],
+             "nb_sans_xlsx": 0}
     memoire.garder_passages("IA AISSA", "Sources officielles marocaines à consulter directement",
                             [f"{nom} : je ne recopie pas ses publications ({raison}) ; consultez-les à la source : {lien}."
                              for nom, (lien, raison) in SOURCES_NON_LUES.items()])
@@ -195,6 +206,9 @@ def repas_donnees_maroc(memoire, brouteur=None, aujourdhui=None, forcer=False, m
                                 [fiche(sigle, j) for j in jeux])
         bilan["catalogues"][sigle] = len(jeux)
         lisibles = [j for j in jeux if ressource_donnees(j)]
+        illisibles = [j for j in jeux if not ressource_donnees(j)]      # ancien XLS, PDF… : signalés à l'administration
+        bilan["nb_sans_xlsx"] += len(illisibles)
+        bilan["sans_xlsx"] += [sans_xlsx(sigle, j) for j in illisibles][:MAX_SANS_XLSX - len(bilan["sans_xlsx"])]
         a_lire.append((sigle, sorted(lisibles, key=lambda j: ordre_de_lecture(j, lus))))
     choisis = []                                    # les thèmes les plus demandés, en alternant les institutions
     while len(choisis) < max_tableaux and any(jeux for _, jeux in a_lire):

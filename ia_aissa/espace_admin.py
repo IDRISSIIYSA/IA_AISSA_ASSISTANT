@@ -274,6 +274,15 @@ def oublier_des_lacunes(mem):
         st.caption(f"{len(oubliees)} lacune(s) oubliée(s) depuis l'administration (fermées, pas effacées).")
 
 
+def jeux_sans_xlsx(bilan):
+    """Les jeux du catalogue data.gov.ma qu'il ne peut pas lire (pas de fichier XLSX : ancien XLS, PDF…)."""
+    with st.expander(f"📄 Jeux du catalogue sans fichier XLSX, donc non lus ({bilan['nb_sans_xlsx']})"):
+        st.dataframe(pd.DataFrame([{"Institution": j["institution"], "Jeu": j["titre"], "Formats proposés": j["formats"]}
+                                   for j in bilan["sans_xlsx"]]), hide_index=True, width="stretch")
+        if bilan["nb_sans_xlsx"] > len(bilan["sans_xlsx"]):
+            st.caption(f"Les {len(bilan['sans_xlsx'])} premiers sur {bilan['nb_sans_xlsx']}.")
+
+
 def lacunes_non_relues(mem):
     """Les lacunes « proches mais non relues » de la dernière lecture : un concept lu leur ressemblait par les mots,
     mais la relecture du texte n'y a pas trouvé la réponse ; elles attendent encore un vrai texte."""
@@ -639,6 +648,8 @@ def repas_du_jour_admin(mem):
                       if d.get("couverture") else "")
                    + (f" Remis au format « dernier chiffre publié » : {d['reformates']} cette fois, "
                       f"{d['a_reformater']} encore à relire." if d.get("reformates") or d.get("a_reformater") else ""))
+        if d.get("nb_sans_xlsx"):
+            jeux_sans_xlsx(d)
     derniere = mem.reglage("donnees_ouvertes:derniere")
     if derniere:
         d = json.loads(derniere)

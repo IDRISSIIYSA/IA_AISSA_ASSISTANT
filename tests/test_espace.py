@@ -2269,6 +2269,51 @@ def test_temps_d_arrivee_de_la_voix_mesure_et_resume(monkeypatch):
     assert V.phrase(None, 12).startswith("Pas encore de voix") and I.ATTENTE_MAX_VOIX_S == V.ATTENTE_MAX_VOIX_S
 
 
+def test_donnees_maroc_signale_les_jeux_sans_fichier_xlsx(tmp_path):
+    """Séance du 24/12/2026 : les jeux du catalogue sans XLSX (ancien XLS, PDF, aucun fichier) sont comptés et
+    nommés dans le bilan, et l'administration les montre."""
+    import datetime
+    import json
+    import openpyxl
+    from streamlit.testing.v1 import AppTest
+    from ia_aissa import donnees_maroc as D
+    from ia_aissa.memoire import Memoire
+
+    class FauxBrouteur:
+        def visiter(self, url, params=None):
+            if params["fq"] != "organization:haut-commissariat-au-plan":
+                return json.dumps({"result": {"results": []}})
+            return json.dumps({"result": {"results": [
+                {"name": "lisible", "title": "Population", "resources": [{"format": "XLSX", "url": "https://x/a.xlsx"}]},
+                {"name": "vieux", "title": "Emploi 2010", "resources": [{"format": "xls", "url": "https://x/b.xls"},
+                                                                       {"format": "PDF", "url": "https://x/b.pdf"}]},
+                {"name": "meta", "title": "Prix", "resources": [{"format": "XLSX", "url": "https://x/metadata.xlsx"}]},
+                {"name": "vide", "title": "Logement", "resources": []}]}})
+
+        def telecharger(self, url, chemin, max_octets=None):
+            w = openpyxl.Workbook()
+            w.active.append(["Région", "Milieu", 2025, 2024])
+            w.active.append(["Ensemble", "Total", 10, 9])
+            w.save(chemin)
+
+    mem = Memoire(f"sqlite:///{tmp_path / 'm.db'}")
+    bilan = D.repas_donnees_maroc(mem, FauxBrouteur(), datetime.date(2026, 12, 24))
+    assert bilan["nb_sans_xlsx"] == 3 and len(bilan["tableaux"]) == 1
+    assert {"institution": "HCP", "titre": "Emploi 2010", "formats": "PDF, XLS"} in bilan["sans_xlsx"]
+    assert {"institution": "HCP", "titre": "Logement", "formats": "aucun fichier"} in bilan["sans_xlsx"]
+
+    def page():
+        import streamlit as st
+        from ia_aissa.espace_admin import jeux_sans_xlsx
+        jeux_sans_xlsx(st.session_state["bilan"])
+    at = AppTest.from_function(page, default_timeout=60)    # le premier import de pandas peut être lent
+    at.session_state["bilan"] = {**bilan, "nb_sans_xlsx": 70}
+    at.run()
+    assert not at.exception
+    assert at.expander[0].label == "📄 Jeux du catalogue sans fichier XLSX, donc non lus (70)"
+    assert "Les 3 premiers sur 70." in [c.value for c in at.caption]
+
+
 def test_donnees_maroc_relit_une_fois_les_tableaux_de_l_ancien_format(tmp_path):
     """Les tableaux lus avant le format « dernier chiffre publié » sont relus une fois, en plus de la rotation."""
     import datetime
