@@ -2309,6 +2309,15 @@ def test_donnees_maroc_relit_une_fois_les_tableaux_de_l_ancien_format(tmp_path):
     b.lus.clear()
     D.repas_donnees_maroc(mem, b, datetime.date(2026, 12, 10), max_tableaux=1)
     assert b.lus == ["jeu4.xlsx"]                                       # une seule fois
+    from ia_aissa.lecture import comparaison_annees, repondre_par_lecture
+    date = [t for t in textes if "Population 1" in t and "dernier chiffre" in t][0]   # séance du 24/12/2026
+    assert date.endswith("avant : 9 (2024) (lu le 03/12/2026).")       # la date de lecture, à la fin de la ligne
+    assert "de 2024 à 2025 : +1" in comparaison_annees(date, "population 1 en 2025 par rapport à 2024")
+    reponse = repondre_par_lecture("population 4 ensemble total", mem)["reponse"]
+    assert "avant : 9 (2024) (lu le 10/12/2026)" in reponse          # la ligne entière, jusqu'à sa date de lecture
+    from ia_aissa.lecture import phrases_utiles
+    assert phrases_utiles("Le taux est fixé par la loi ; il change chaque année selon le budget voté.", "taux")[0] \
+        == "Le taux est fixé par la loi ;"                               # une phrase ordinaire : toujours coupée
 
 
 def test_heure_du_maroc_dans_le_chat_et_date_du_jour_marocaine():

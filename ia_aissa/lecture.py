@@ -338,7 +338,9 @@ def phrases_utiles(passage, question, n=3):
     """Les phrases du passage qui portent le plus de mots de la question (sans répétition)."""
     q = set(jetons(question))
     phrases, vues = [], set()
-    for p in re.split(r"(?<=[.;!?])\s+", passage):
+    # une ligne de tableau (« … : 12,9 (2025) ; avant : 13,3 (2024) ; … ») reste entière : pas de coupe avant
+    # « avant : » ou une autre valeur
+    for p in re.split(r"(?<=[.!?])\s+|(?<=;)\s+(?!avant :|-?\d)", passage):
         cle = "".join(p.split()).lower()                  # même phrase, espaces près (extraction PDF)
         if len(p.strip()) > 25 and cle not in vues:
             vues.add(cle)

@@ -187,10 +187,10 @@ marocains (taux, lois) sur des sources fiables avant de les encoder, et noter le
 - [x] Contrôle de gestion à partir de données brutes, agent méta-intelligent (Sutton × Dalio × GEB)
 - [x] École de 64 matières, orientation automatique, apprentissage par les corrections, étude autonome des lacunes
 - [x] Assistante (Claude, GPT-4o, MiniMax), voix, langues, mémoire, visage d'alien, reconnaissance des visages
-- [ ] Données marocaines : dater chaque passage de tableau de sa lecture (« lu le 03/12/2026 ») pour que la réponse dise d'où et de quand vient le chiffre
+- [x] Données marocaines : dater chaque passage de tableau de sa lecture (« lu le 03/12/2026 ») pour que la réponse dise d'où et de quand vient le chiffre (fait le 24/12/2026 : tableau_en_phrases(lu_le=) ; les anciennes lignes reçoivent leur date à leur prochaine relecture par la rotation)
 - [ ] Données marocaines : signaler dans l'administration les jeux du catalogue sans fichier XLSX (ancien XLS illisible) pour savoir ce qui manque
 - [ ] Données marocaines : dire aussi la tendance sur cinq ans (« en baisse depuis 2021 ») quand les cinq dernières années vont dans le même sens
-- [ ] Lecture : la réponse coupe la ligne de tableau après le premier « ; » (« 12,9 (2025) ; » sans « avant : 13,3 (2024) ») : garder la ligne entière quand c'est une ligne de tableau
+- [x] Lecture : la réponse coupe la ligne de tableau après le premier « ; » (« 12,9 (2025) ; » sans « avant : 13,3 (2024) ») : garder la ligne entière quand c'est une ligne de tableau (fait le 24/12/2026 : phrases_utiles ne coupe plus avant « avant : » ni avant une valeur)
 - [ ] Données marocaines : comparer une région à l'ensemble du pays (« Casablanca par rapport à la moyenne nationale ») avec la ligne « Ensemble, Total » du même tableau
 - [ ] Contrôle de gestion : une série stable bruitée est couverte à 80-90 % seulement par la tendance sur 12 périodes : essayer la moyenne des 12 dernières périodes comme troisième méthode rejouée, et garder la meilleure
 - [ ] Contrôle de gestion : après une rupture, garder la saisonnalité estimée sur tout l'historique (le nouveau niveau seul est trop court pour la mesurer)
@@ -264,3 +264,4 @@ marocains (taux, lois) sur des sources fiables avant de les encoder, et noter le
 - [ ] Voix : découper aussi la suite en morceaux de deux ou trois phrases, confiés un à un à la file de sons de l'alien dès qu'ils sont prêts, pour qu'une longue réponse commence sa suite plus tôt
 - [ ] Tests : la suite complète approche 6 minutes ; marquer les tests AppTest les plus lents (voix, pages complètes) et les regrouper pour garder une marge sous la limite de 10 minutes des séances
 - [ ] Voix : compter dans le résumé du jour (temps_voix) les suites lues par la voix du navigateur faute d'être arrivées à temps, à côté des voix manquées
+- [ ] Données marocaines : prévenir dans la réponse quand la date de lecture d'une ligne a plus de six mois (« chiffre lu il y a 7 mois : il a peut-être été mis à jour »)

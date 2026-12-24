@@ -85,10 +85,13 @@ def date_de(entete):
     return int(m.group(1)), int(t.group(1)) if t else 0
 
 
-def tableau_en_phrases(chemin, sigle, titre, max_lignes=MAX_LIGNES):
+def tableau_en_phrases(chemin, sigle, titre, max_lignes=MAX_LIGNES, lu_le=None):
     """Un tableau Excel en phrases : « titre — dimensions : valeur (colonne) ; … ». Repère tout seul la ligne de titre
     et la ligne d'en-têtes (la première ligne d'au moins trois cellules). Au-delà de max_lignes, seules les lignes
-    d'ensemble (« Total », « National ») sont encore gardées."""
+    d'ensemble (« Total », « National ») sont encore gardées.
+    lu_le (une date) : chaque phrase finit par « (lu le 24/12/2026) », pour que la réponse dise de quand vient le
+    chiffre (la source est déjà dans le titre du passage)."""
+    quand = f" (lu le {lu_le:%d/%m/%Y})" if lu_le else ""
     from .lecture import agregation
     import openpyxl
     import warnings
@@ -124,7 +127,7 @@ def tableau_en_phrases(chemin, sigle, titre, max_lignes=MAX_LIGNES):
                               f"{nombre_fr(v)} ({e})" if e else nombre_fr(v) for e, v in reste)))
             else:
                 detail = " ; ".join(f"{nombre_fr(v)} ({e})" if e else nombre_fr(v) for e, v in valeurs[:6])
-            phrase = f"{sigle} — {intitule} — {', '.join(etiquettes) or 'ensemble'} : {detail}."
+            phrase = f"{sigle} — {intitule} — {', '.join(etiquettes) or 'ensemble'} : {detail}{quand}."
             if len(phrases) < max_lignes:
                 phrases.append(phrase)
             elif agregation(phrase) == 1:                # au-delà de la limite : seulement les lignes d'ensemble
@@ -214,7 +217,7 @@ def repas_donnees_maroc(memoire, brouteur=None, aujourdhui=None, forcer=False, m
         os.close(descripteur)
         try:
             brouteur.telecharger(url, chemin, max_octets=MAX_OCTETS)
-            phrases = tableau_en_phrases(chemin, sigle, jeu["title"])
+            phrases = tableau_en_phrases(chemin, sigle, jeu["title"], lu_le=aujourdhui)
         except Exception as e:                      # fichier trop gros, refusé ou illisible : on passe au suivant
             bilan["refus"].append(f"{jeu['title'][:60]} : {str(e)[:80]}")
             continue
