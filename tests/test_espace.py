@@ -2154,10 +2154,17 @@ def test_premiere_phrase_lue_pendant_que_la_suite_se_fabrique(tmp_path, monkeypa
     assert not any("La voix arrive" in c.value for c in at.caption)                 # l'alien parle déjà
     while not etat["fini"] and time.time() - debut < 20:
         time.sleep(0.1)
-    time.sleep(max(0.0, etat["fin_premiere"] - time.time()) + 0.1)
-    at.run()                                                         # première dite : la suite est lue
+    at.run()        # suite prête : confiée à la file de sons de l'alien (séance du 24/12/2026), sans recharger son cadre
+    assert not at.exception
     parole = at.session_state["parole"]
-    assert b"S" in parole["audio"] and b"P" not in parole["audio"]                   # la suite seule, sans redite
+    assert parole["audio"] == etat["premiere"] and parole.get("voix_jeton") == jeton  # l'alien n'est pas redessiné
+    from ia_aissa.avatar import passer_son
+    assert passer_son(etat["audio"]) in [f.proto.srcdoc for f in at.get("iframe")]
+    assert "ajouterSon" in passer_son(b"S") and "window.ajouterSon" in I.avatar("Bonjour", b"P")
+    time.sleep(3.1)
+    at.run()                                                         # rangé : « Écouter » relira toute la réponse
+    parole = at.session_state["parole"]
+    assert parole["audio"] == etat["premiere"] + etat["audio"] and not parole["nouveau"]
     assert "voix_jeton" not in parole and jeton not in I._VOIX_EN_COURS and len(fabriques) >= 2
     I._VOIX_GARDEES.clear()
 

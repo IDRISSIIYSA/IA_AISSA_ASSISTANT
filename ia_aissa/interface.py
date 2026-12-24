@@ -386,9 +386,18 @@ def attendre_la_voix():
         parole.update(audio=etat["premiere"], nouveau=True)
         st.rerun()
     if etat and etat.get("premiere_lue"):
-        # la suite n'est lancée qu'une fois la première phrase dite (le lecteur de l'alien ne joue qu'un son)
-        if maintenant < etat["fin_premiere"] or (not etat["fini"]
-                                                 and maintenant < etat["fin_premiere"] + ATTENTE_MAX_VOIX_S + 1):
+        if etat["fini"] and etat["audio"]:
+            # la suite est prête : confiée à la file de sons de l'alien, qui l'enchaîne à la fin de la première
+            # phrase ; pas de relance de la page, donc le cadre de l'alien n'est pas rechargé (pas de blanc)
+            from .avatar import passer_son
+            etat.setdefault("suite_passee", maintenant)
+            st.iframe(passer_son(etat["audio"]), height=1)
+            if maintenant - etat["suite_passee"] >= 3:   # le petit cadre a eu le temps d'agir : on range
+                parole["audio"] = etat["premiere"] + etat["audio"]   # « Écouter » relira toute la réponse
+                parole.pop("voix_jeton", None)
+                _VOIX_EN_COURS.pop(jeton, None)
+            return
+        if not etat["fini"] and maintenant < etat["fin_premiere"] + ATTENTE_MAX_VOIX_S + 1:
             return
         parole.update(audio=etat["audio"], nouveau=bool(etat["audio"]))   # suite manquée : on ne relit pas tout
         parole.pop("voix_jeton", None)

@@ -524,7 +524,8 @@ un autre terme, IA AISSA ne répond par son cerveau d'école que s'il est sûr �
   L'administration (Santé → Temps d'ouverture) montre, pour le jour, le temps moyen, médian et le pire cas jusqu'au
   premier son, et les voix manquées, pour régler ce délai d'après les vrais temps.
   Une réponse de plusieurs phrases commence par la première, fabriquée et lue seule pendant que la suite se
-  fabrique ; la suite est lancée quand la première est dite (durée tirée de la taille du MP3).
+  fabrique ; dès qu'elle est prête, la suite est confiée à la file de sons de l'alien, qui l'enchaîne à la fin de la
+  première phrase sans recharger son cadre (donc sans blanc entre les deux).
 
 ## Mémoire des conversations (`ia_aissa/memoire.py`)
 

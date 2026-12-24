@@ -217,6 +217,19 @@ def sans_markdown(texte):
     return "\n".join(lignes)
 
 
+def passer_son(audio):
+    """Un cadre minuscule qui confie un son à l'alien (sa file de sons) sans recharger le cadre de l'alien : la suite
+    d'une réponse s'enchaîne à la première phrase sans blanc. Les cadres de la page sont de la même origine."""
+    son = f"data:audio/mpeg;base64,{base64.b64encode(audio).decode()}"
+    return f"""<script>
+(() => {{ const son = {js(son)};
+  const cadres = window.parent.frames;            // pas itérable par for…of : par l'indice
+  for (let i = 0; i < cadres.length; i++) {{
+    try {{ const f = cadres[i]; if (f !== window && f.ajouterSon) {{ f.ajouterSon(son); return; }} }} catch (e) {{}} }}
+}})();
+</script>"""
+
+
 def avatar(texte="", audio=None, code_voix="fr-FR", image=None, type_image="image/png", lecture_auto=True,
            bulle=True, etat="normal", indicateur=None, en_3d=True, rendu="3d", en_haut=False, vitesse=0):
     """Le visage d'IA AISSA qui dit `texte` : avec l'audio MP3 fourni, sinon avec la voix du navigateur.
@@ -255,12 +268,20 @@ const TEXTE = {js(sans_markdown(texte))}, VOIX = {js(code_voix)}, SON = {js(son)
       VITESSE = {js(facteur_vitesse(vitesse))};   // voix du navigateur : même vitesse
 const alien = document.getElementById('alien'), bouton = document.getElementById('ecouter');
 const parle = oui => {{ alien.classList.toggle('parle', oui); window.alienParle = oui; }};
+// File de sons : la suite d'une réponse (passer_son) s'enchaîne à la fin de la première phrase, sans recharger ce
+// cadre, donc sans blanc entre les deux.
+const file = []; let enCours = null;
+function jouer(src) {{
+  const a = new Audio(src); enCours = a;
+  a.onplay = () => parle(true); a.onpause = () => parle(false);
+  a.onended = () => {{ enCours = null; if (file.length) jouer(file.shift()).catch(() => {{}}); else parle(false); }};
+  return a.play();
+}}
+window.ajouterSon = src => {{
+  if (enCours && !enCours.paused && !enCours.ended) file.push(src); else jouer(src).catch(() => {{}});
+}};
 function dire() {{
-  if (SON) {{
-    const a = new Audio(SON);
-    a.onplay = () => parle(true); a.onended = a.onpause = () => parle(false);
-    return a.play();
-  }}
+  if (SON) {{ file.length = 0; if (enCours) enCours.pause(); return jouer(SON); }}
   if (!TEXTE) return Promise.resolve();
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(TEXTE); u.lang = VOIX; u.rate = VITESSE;
