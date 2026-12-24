@@ -525,7 +525,8 @@ un autre terme, IA AISSA ne répond par son cerveau d'école que s'il est sûr �
   premier son, et les voix manquées, pour régler ce délai d'après les vrais temps.
   Une réponse de plusieurs phrases commence par la première, fabriquée et lue seule pendant que la suite se
   fabrique ; dès qu'elle est prête, la suite est confiée à la file de sons de l'alien, qui l'enchaîne à la fin de la
-  première phrase sans recharger son cadre (donc sans blanc entre les deux).
+  première phrase sans recharger son cadre (donc sans blanc entre les deux). Si la voix de la suite n'arrive pas à
+  temps, c'est le texte de la suite seul que la voix du navigateur lit, sans redire la première phrase.
 
 ## Mémoire des conversations (`ia_aissa/memoire.py`)
 

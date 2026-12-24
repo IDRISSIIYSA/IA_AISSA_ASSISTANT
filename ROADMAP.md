@@ -170,7 +170,7 @@ marocains (taux, lois) sur des sources fiables avant de les encoder, et noter le
 - [x] Voix : mesurer en ligne combien de temps la voix met à arriver (moyenne et pire cas du jour) et l'afficher dans l'administration, pour régler ATTENTE_MAX_VOIX_S (12 s) d'après les vrais temps (fait le 23/12/2026 : temps_voix.py, mesures en mémoire du serveur, ligne « 🔊 Voix neuronale » dans Temps d'ouverture)
 - [x] Voix : un bouton « ⏹ Ne pas attendre » à côté de l'indicateur, pour passer tout de suite à la voix du navigateur (fait le 23/12/2026 : interface.ne_pas_attendre)
 - [x] Voix : passer la suite à l'alien sans recharger son cadre (composant qui garde une file de sons), pour supprimer le petit blanc entre la première phrase et la suite (fait le 24/12/2026 : window.ajouterSon dans l'alien, avatar.passer_son ; vérifié dans Chromium)
-- [ ] Voix : quand la suite n'arrive pas à temps, la faire lire par la voix du navigateur (la suite seulement, pas la première phrase déjà dite)
+- [x] Voix : quand la suite n'arrive pas à temps, la faire lire par la voix du navigateur (la suite seulement, pas la première phrase déjà dite) (fait le 24/12/2026 : « texte: » dans la file de sons de l'alien ; vérifié dans Chromium)
 
 ## Fait
 - [x] Registre des taux et seuils (SMIG, CNSS, AMO, frais professionnels, cotisation minimale…) avec texte légal, source, date de vérification ; mises à jour par l'administrateur appliquées aussitôt à toutes les simulations, historique et annulation ; alertes de nouvelle loi de finances ; simulation « Choisir son statut » ; interrupteur « 🔊 Lecture » et voix choisie selon la vraie langue de la réponse
@@ -263,3 +263,4 @@ marocains (taux, lois) sur des sources fiables avant de les encoder, et noter le
 - [ ] Voix : compter dans le résumé du jour (temps_voix) les clics sur « ⏹ Ne pas attendre » et le temps écoulé au moment du clic, pour savoir combien de temps les visiteurs acceptent vraiment d'attendre
 - [ ] Voix : découper aussi la suite en morceaux de deux ou trois phrases, confiés un à un à la file de sons de l'alien dès qu'ils sont prêts, pour qu'une longue réponse commence sa suite plus tôt
 - [ ] Tests : la suite complète approche 6 minutes ; marquer les tests AppTest les plus lents (voix, pages complètes) et les regrouper pour garder une marge sous la limite de 10 minutes des séances
+- [ ] Voix : compter dans le résumé du jour (temps_voix) les suites lues par la voix du navigateur faute d'être arrivées à temps, à côté des voix manquées

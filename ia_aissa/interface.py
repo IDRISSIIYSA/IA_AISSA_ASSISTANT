@@ -325,6 +325,7 @@ def lancer_voix(texte, langue, vitesse=0):
     jeton = uuid.uuid4().hex
     etat = _VOIX_EN_COURS[jeton] = {"audio": None, "fini": False, "debut": time.time(), "premiere": None}
     debut, suite = premiere_phrase(texte)
+    etat["suite_texte"] = suite         # lue par la voix du navigateur si sa voix neuronale arrive trop tard
 
     def fabriquer():
         from . import temps_voix
@@ -386,23 +387,24 @@ def attendre_la_voix():
         parole.update(audio=etat["premiere"], nouveau=True)
         st.rerun()
     if etat and etat.get("premiere_lue"):
-        if etat["fini"] and etat["audio"]:
-            # la suite est prête : confiée à la file de sons de l'alien, qui l'enchaîne à la fin de la première
-            # phrase ; pas de relance de la page, donc le cadre de l'alien n'est pas rechargé (pas de blanc)
-            from .avatar import passer_son
-            etat.setdefault("suite_passee", maintenant)
-            st.iframe(passer_son(etat["audio"]), height=1)
-            if maintenant - etat["suite_passee"] >= 3:   # le petit cadre a eu le temps d'agir : on range
+        prete = etat["fini"] and etat["audio"]
+        trop_tard = not prete and (etat["fini"] or maintenant >= etat["fin_premiere"] + ATTENTE_MAX_VOIX_S + 1)
+        if not (prete or trop_tard or etat.get("suite_passee")):
+            return
+        # La suite est confiée à la file de sons de l'alien, qui l'enchaîne à la fin de la première phrase ; pas de
+        # relance de la page, donc son cadre n'est pas rechargé (pas de blanc). Prête : sa voix neuronale ; trop tard
+        # (séance du 24/12/2026) : son texte, lu par la voix du navigateur, sans relire la première phrase.
+        from .avatar import passer_son
+        if "suite_passee" not in etat:
+            etat.update(suite_passee=maintenant, suite_neuronale=bool(prete))
+        st.iframe(passer_son(etat["audio"]) if etat["suite_neuronale"] else
+                  passer_son(texte=etat.get("suite_texte", "")), height=1)
+        if maintenant - etat["suite_passee"] >= 3:       # le petit cadre a eu le temps d'agir : on range
+            if etat["suite_neuronale"]:
                 parole["audio"] = etat["premiere"] + etat["audio"]   # « Écouter » relira toute la réponse
-                parole.pop("voix_jeton", None)
-                _VOIX_EN_COURS.pop(jeton, None)
-            return
-        if not etat["fini"] and maintenant < etat["fin_premiere"] + ATTENTE_MAX_VOIX_S + 1:
-            return
-        parole.update(audio=etat["audio"], nouveau=bool(etat["audio"]))   # suite manquée : on ne relit pas tout
-        parole.pop("voix_jeton", None)
-        _VOIX_EN_COURS.pop(jeton, None)
-        st.rerun()
+            parole.pop("voix_jeton", None)
+            _VOIX_EN_COURS.pop(jeton, None)
+        return
     if etat and not etat["fini"] and maintenant - etat["debut"] < ATTENTE_MAX_VOIX_S:
         c1, c2 = st.columns([3, 1], vertical_alignment="center")
         c1.caption(indicateur_voix(maintenant - etat["debut"]))      # sous l'alien, le temps de la fabrication

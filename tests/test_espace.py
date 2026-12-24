@@ -2169,6 +2169,55 @@ def test_premiere_phrase_lue_pendant_que_la_suite_se_fabrique(tmp_path, monkeypa
     I._VOIX_GARDEES.clear()
 
 
+def test_suite_trop_tardive_lue_par_la_voix_du_navigateur(tmp_path, monkeypatch):
+    """Séance du 24/12/2026 : la première phrase est dite, mais la voix neuronale de la suite n'arrive pas à temps ;
+    le texte de la suite seul (pas la première phrase) est confié à l'alien, lu par la voix du navigateur."""
+    import time
+    from streamlit.testing.v1 import AppTest
+    import ia_aissa.interface as I
+    import ia_aissa.parole as P
+    from ia_aissa.avatar import passer_son
+    monkeypatch.setenv("MEMOIRE_URL", f"sqlite:///{tmp_path / 'm.db'}")
+    monkeypatch.setattr(I, "SYNCHRONE", False)
+    monkeypatch.setattr(I, "_PANNE_VOIX", {"echecs": 0, "jusqu_a": 0.0})
+    monkeypatch.setattr(I, "ATTENTE_MAX_VOIX_S", 3)                    # attente raccourcie pour le test
+    I._VOIX_GARDEES.clear()
+    coupe, vraie_coupe = {}, P.premiere_phrase
+
+    def couper(texte):
+        coupe["debut"], coupe["suite"] = vraie_coupe(texte)
+        return coupe["debut"], coupe["suite"]
+    monkeypatch.setattr(P, "premiere_phrase", couper)
+
+    def synthese(texte, langue):
+        if coupe.get("suite") and texte in coupe["suite"]:
+            time.sleep(8)                                            # la suite : bien trop lente
+            return b"S" * 144
+        return b"P" * 144                                            # le salut et la première phrase : tout de suite
+    monkeypatch.setattr(I, "synthetiser", synthese)
+    at = AppTest.from_file(str(RACINE / "controle_gestion_ia.py"), default_timeout=300).run()
+    at.chat_input[0].set_value("cotisation minimale 2021 sur 2 000 000 dh").run()
+    jeton = at.session_state["parole"]["voix_jeton"]
+    etat = I._VOIX_EN_COURS[jeton]
+    debut = time.time()
+    while not etat["premiere"] and time.time() - debut < 10:
+        time.sleep(0.05)
+    at.run()                                                         # la première phrase est lue
+    while time.time() < etat["fin_premiere"] + I.ATTENTE_MAX_VOIX_S + 1.2 and not etat["fini"]:
+        time.sleep(0.1)
+    at.run()                                                         # trop tard : le texte de la suite
+    assert not at.exception and etat.get("suite_neuronale") is False
+    cadres = [f.proto.srcdoc for f in at.get("iframe")]
+    assert passer_son(texte=etat["suite_texte"]) in cadres and etat["suite_texte"] == coupe["suite"]
+    assert coupe["debut"] not in etat["suite_texte"]                                   # sans relire le début
+    assert '"texte:' in passer_son(texte="La suite.") and "speechSynthesis" in I.avatar("Bonjour", b"P")
+    time.sleep(3.1)
+    at.run()
+    parole = at.session_state["parole"]
+    assert "voix_jeton" not in parole and parole["audio"] == etat["premiere"] and jeton not in I._VOIX_EN_COURS
+    I._VOIX_GARDEES.clear()
+
+
 def test_la_suite_a_le_temps_que_dure_la_premiere_phrase(monkeypatch):
     """En ligne, une suite longue dépassait les 12 s de fabrication et n'était jamais lue : elle a désormais en plus
     tout le temps que dure la première phrase."""

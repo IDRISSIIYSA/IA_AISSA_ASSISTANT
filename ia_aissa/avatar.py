@@ -217,10 +217,11 @@ def sans_markdown(texte):
     return "\n".join(lignes)
 
 
-def passer_son(audio):
+def passer_son(audio=None, texte=None):
     """Un cadre minuscule qui confie un son à l'alien (sa file de sons) sans recharger le cadre de l'alien : la suite
-    d'une réponse s'enchaîne à la première phrase sans blanc. Les cadres de la page sont de la même origine."""
-    son = f"data:audio/mpeg;base64,{base64.b64encode(audio).decode()}"
+    d'une réponse s'enchaîne à la première phrase sans blanc. Les cadres de la page sont de la même origine.
+    texte : à la place d'un son, un texte que la voix du navigateur lira (la suite arrivée trop tard)."""
+    son = f"data:audio/mpeg;base64,{base64.b64encode(audio).decode()}" if audio else "texte:" + sans_markdown(texte or "")
     return f"""<script>
 (() => {{ const son = {js(son)};
   const cadres = window.parent.frames;            // pas itérable par for…of : par l'indice
@@ -270,11 +271,21 @@ const alien = document.getElementById('alien'), bouton = document.getElementById
 const parle = oui => {{ alien.classList.toggle('parle', oui); window.alienParle = oui; }};
 // File de sons : la suite d'une réponse (passer_son) s'enchaîne à la fin de la première phrase, sans recharger ce
 // cadre, donc sans blanc entre les deux.
+// Un texte (« texte: … ») est lu par la voix du navigateur : la suite arrivée trop tard, sans relire le début.
 const file = []; let enCours = null;
+const suivant = () => {{ enCours = null; if (file.length) jouer(file.shift()).catch(() => {{}}); else parle(false); }};
 function jouer(src) {{
+  if (src.startsWith('texte:')) {{
+    const u = new SpeechSynthesisUtterance(src.slice(6)); u.lang = VOIX; u.rate = VITESSE;
+    const v = choisirVoix(VOIX); if (v) u.voice = v;
+    enCours = {{ paused: false, ended: false, pause: () => speechSynthesis.cancel() }};
+    u.onstart = () => parle(true); u.onend = u.onerror = () => {{ enCours.ended = true; suivant(); }};
+    speechSynthesis.speak(u);
+    return Promise.resolve();
+  }}
   const a = new Audio(src); enCours = a;
   a.onplay = () => parle(true); a.onpause = () => parle(false);
-  a.onended = () => {{ enCours = null; if (file.length) jouer(file.shift()).catch(() => {{}}); else parle(false); }};
+  a.onended = suivant;
   return a.play();
 }}
 window.ajouterSon = src => {{
