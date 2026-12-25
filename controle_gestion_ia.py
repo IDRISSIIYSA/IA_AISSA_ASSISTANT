@@ -91,10 +91,11 @@ FENETRE_TENDANCE = 12          # la tendance suit les 12 dernières périodes : 
 MIN_HISTOIRE_TEST = 6          # périodes minimum avant de rejouer une prévision pour mesurer la couverture
 
 
-def prevision_un_pas(y, z=1.96, fenetre=FENETRE_TENDANCE, pas=1):
+def prevision_un_pas(y, z=1.96, fenetre=FENETRE_TENDANCE, pas=1, methode="tendance"):
     """Prévision de la valeur à `pas` périodes d'avance (1 = la suivante) et marge de l'intervalle : saisonnalité
     mensuelle estimée sur tout l'historique (dès 24 périodes), tendance linéaire sur les `fenetre` dernières périodes
-    désaisonnalisées. La marge s'élargit avec le pas (incertitude sur la pente)."""
+    désaisonnalisées. La marge s'élargit avec le pas (incertitude sur la pente).
+    methode = "moyenne" : la moyenne des `fenetre` dernières périodes désaisonnalisées, sans pente (série stable)."""
     y = np.asarray(y, dtype=float)
     n = len(y)
     t = np.arange(n, dtype=float)
@@ -106,13 +107,44 @@ def prevision_un_pas(y, z=1.96, fenetre=FENETRE_TENDANCE, pas=1):
     corrige = y - saison[t.astype(int) % 12]
     w = min(n, fenetre)
     tw, yw = t[-w:], corrige[-w:]
+    cible = n - 1 + pas
+    if methode == "moyenne":
+        ecart_type = float(yw.std(ddof=1)) if w > 1 else 0.0
+        return float(yw.mean() + saison[cible % 12]), float(z * ecart_type * np.sqrt(1 + 1 / w))
     pente, origine = np.polyfit(tw, yw, 1)
     residus = yw - (origine + pente * tw)
     ecart_type = float(np.sqrt((residus ** 2).sum() / max(1, w - 2)))
-    cible = n - 1 + pas
     prevision = origine + pente * cible + saison[cible % 12]
     marge = z * ecart_type * np.sqrt(1 + 1 / w + (cible - tw.mean()) ** 2 / max(1e-9, ((tw - tw.mean()) ** 2).sum()))
     return float(prevision), float(marge)
+
+
+# Les méthodes rejouées sur le passé : (fenêtre, méthode de prevision_un_pas) ; None = tout l'historique
+METHODES = {"tendance récente (12 périodes)": (FENETRE_TENDANCE, "tendance"),
+            "droite sur tout l'historique": (None, "tendance"),
+            "moyenne des 12 dernières périodes": (FENETRE_TENDANCE, "moyenne")}
+
+
+def erreurs_par_methode(y, debut=MIN_HISTOIRE_TEST, pas=1):
+    """Erreur absolue moyenne de chaque méthode (METHODES), en rejouant le passé avec les seules périodes d'avant.
+    Renvoie ({méthode: erreur}, essais) ; ({}, 0) si l'historique est trop court."""
+    y = np.asarray(y, dtype=float)
+    erreurs = {nom: [] for nom in METHODES}
+    for k in range(debut, len(y) - pas + 1):
+        for nom, (fenetre, methode) in METHODES.items():
+            prevision = prevision_un_pas(y[:k], fenetre=fenetre or k, pas=pas, methode=methode)[0]
+            erreurs[nom].append(abs(y[k + pas - 1] - prevision))
+    essais = len(erreurs[next(iter(METHODES))])
+    return ({nom: float(np.mean(e)) for nom, e in erreurs.items()} if essais else {}), essais
+
+
+def meilleure_methode(y):
+    """La méthode qui a le moins erré sur le passé (la tendance récente à égalité, ou si l'historique est trop
+    court) : (nom, fenêtre, méthode, {erreurs}, essais)."""
+    erreurs, essais = erreurs_par_methode(y)
+    nom = min(erreurs, key=lambda m: (erreurs[m], list(METHODES).index(m))) if essais else next(iter(METHODES))
+    fenetre, methode = METHODES[nom]
+    return nom, fenetre or len(y), methode, erreurs, essais
 
 
 def erreurs_rejouees(y, debut=MIN_HISTOIRE_TEST):
@@ -210,36 +242,38 @@ def prevoir_trimestre(df, z=1.96, horizon=3):
             derniere = pd.Period(str(groupe["periode"].iloc[-1]), freq="M")
         except (ValueError, TypeError):
             derniere = None
-        recente, globale, essais = erreurs_rejouees(y)
-        meilleure = ("—" if not essais else "tendance récente (12 périodes)" if recente <= globale
-                     else "droite sur tout l'historique")
-        fenetre = len(y) if meilleure.startswith("droite") else FENETRE_TENDANCE   # la méthode qui a le moins erré
+        nom, fenetre, methode, erreurs, essais = meilleure_methode(y)   # la méthode qui a le moins erré
+        meilleure = nom if essais else "—"
+        recente = erreurs.get("tendance récente (12 périodes)")
+        globale = erreurs.get("droite sur tout l'historique")
+        moyenne = erreurs.get("moyenne des 12 dernières périodes")
         marge_avant = 0.0
         for h in range(1, horizon + 1):
-            prevision, marge = prevision_un_pas(y, z, fenetre=fenetre, pas=h)
-            couverture, essais_h, rapports = couverture_reelle(y, z, pas=h, fenetre=fenetre)
+            prevision, marge = prevision_un_pas(y, z, fenetre=fenetre, pas=h, methode=methode)
+            couverture, essais_h, rapports = couverture_reelle(y, z, pas=h, fenetre=fenetre, methode=methode)
             facteur = facteur_elargissement(couverture, essais_h, rapports)   # même règle que pour le mois suivant
             marge = max(marge * facteur, marge_avant)          # l'incertitude ne rétrécit jamais avec le pas
             marge_avant = marge
             lignes.append((str(derniere + h) if derniere is not None else f"+{h}", centre, h, round(prevision, 2),
                            round(prevision - marge, 2), round(prevision + marge, 2),
-                           round(recente, 2) if essais else None, round(globale, 2) if essais else None, meilleure,
+                           round(recente, 2) if essais else None, round(globale, 2) if essais else None,
+                           round(moyenne, 2) if essais else None, meilleure,
                            (f"{couverture:.0%} sur {essais_h} essai(s)"
                             + (f" — intervalle élargi ×{facteur:.2f}" if facteur > 1 else ""))
                            + rupture if essais_h else "historique trop court" + rupture))
     return pd.DataFrame(lignes, columns=["periode", "centre", "pas", "prevision", "bas_95", "haut_95",
-                                         "erreur_recente", "erreur_historique", "meilleure_methode",
+                                         "erreur_recente", "erreur_historique", "erreur_moyenne", "meilleure_methode",
                                          "couverture_reelle"])
 
 
-def couverture_reelle(y, z=1.96, pas=1, fenetre=FENETRE_TENDANCE):
+def couverture_reelle(y, z=1.96, pas=1, fenetre=FENETRE_TENDANCE, methode="tendance"):
     """Rejoue le passé : chaque période (après MIN_HISTOIRE_TEST) est prévue `pas` périodes à l'avance avec les
     seules périodes d'avant. Renvoie (part des réalisés tombés dans l'intervalle, nombre d'essais,
     rapports |erreur| / marge)."""
     y = np.asarray(y, dtype=float)
     rapports = []
     for k in range(MIN_HISTOIRE_TEST, len(y) - pas + 1):
-        prevision, marge = prevision_un_pas(y[:k], z, fenetre=min(fenetre, k), pas=pas)
+        prevision, marge = prevision_un_pas(y[:k], z, fenetre=min(fenetre, k), pas=pas, methode=methode)
         reel = y[k + pas - 1]
         rapports.append(abs(reel - prevision) / marge if marge > 0 else (0.0 if reel == prevision else np.inf))
     if not rapports:
@@ -268,8 +302,9 @@ def prevoir(df, z=1.96):
             continue
         y, rupture = depuis_la_rupture(y, groupe["periode"].tolist())
         n = len(y)
-        prevision, marge = prevision_un_pas(y, z)
-        couverture, essais, rapports = couverture_reelle(y, z)
+        nom, fenetre, methode, _, _ = meilleure_methode(y)        # séance du 25/12/2026 : la méthode qui erre le moins
+        prevision, marge = prevision_un_pas(y, z, fenetre=fenetre, methode=methode)
+        couverture, essais, rapports = couverture_reelle(y, z, fenetre=fenetre, methode=methode)
         elargi = ""
         facteur = facteur_elargissement(couverture, essais, rapports)
         if facteur > 1:

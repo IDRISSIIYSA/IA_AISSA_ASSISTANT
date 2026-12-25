@@ -151,9 +151,16 @@ def test_prevision_du_trimestre_et_methode_qui_erre_le_moins():
     assert largeurs[0] < largeurs[1] < largeurs[2]                         # l'incertitude grandit à chaque pas
     assert d["meilleure_methode"].iloc[0].startswith("tendance récente") and d["prevision"].iloc[2] > d["prevision"].iloc[0]
     s = t[t["centre"] == "Stable"].iloc[0]
-    assert s["erreur_historique"] <= s["erreur_recente"] and s["meilleure_methode"].startswith("droite")
+    assert s["erreur_historique"] <= s["erreur_recente"]
+    # séance du 25/12/2026 : sur cette série stable bruitée, la moyenne des 12 dernières périodes erre encore moins
+    assert s["erreur_moyenne"] < s["erreur_historique"] and s["meilleure_methode"] == "moyenne des 12 dernières périodes"
     recente, globale, essais = cg.erreurs_rejouees(derive)
     assert essais == 30 and recente < globale
+    assert cg.meilleure_methode(derive)[0] == "tendance récente (12 périodes)"   # une dérive : pas la moyenne
+    prevision, marge = cg.prevision_un_pas(np.array([10.0, 12, 14, 12]), methode="moyenne")
+    assert prevision == 12 and abs(marge - 1.96 * np.std([10, 12, 14, 12], ddof=1) * np.sqrt(1.25)) < 1e-9
+    stable_p = cg.prevoir(df[df["centre"] == "Stable"])
+    assert stable_p["bas_95"].iloc[0] < 100_000 < stable_p["haut_95"].iloc[0]
 
 
 def test_prevision_du_trimestre_elargie_d_apres_la_couverture_reelle():
