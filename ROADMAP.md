@@ -189,7 +189,7 @@ marocains (taux, lois) sur des sources fiables avant de les encoder, et noter le
 - [x] Assistante (Claude, GPT-4o, MiniMax), voix, langues, mémoire, visage d'alien, reconnaissance des visages
 - [x] Données marocaines : dater chaque passage de tableau de sa lecture (« lu le 03/12/2026 ») pour que la réponse dise d'où et de quand vient le chiffre (fait le 24/12/2026 : tableau_en_phrases(lu_le=) ; les anciennes lignes reçoivent leur date à leur prochaine relecture par la rotation)
 - [x] Données marocaines : signaler dans l'administration les jeux du catalogue sans fichier XLSX (ancien XLS illisible) pour savoir ce qui manque (fait le 24/12/2026 : bilan « sans_xlsx », tableau repliable dans l'administration)
-- [ ] Données marocaines : dire aussi la tendance sur cinq ans (« en baisse depuis 2021 ») quand les cinq dernières années vont dans le même sens
+- [x] Données marocaines : dire aussi la tendance sur cinq ans (« en baisse depuis 2021 ») quand les cinq dernières années vont dans le même sens (fait le 25/12/2026 : lecture.tendance_sur_cinq_ans, ajoutée après l'évolution sur un an)
 - [x] Lecture : la réponse coupe la ligne de tableau après le premier « ; » (« 12,9 (2025) ; » sans « avant : 13,3 (2024) ») : garder la ligne entière quand c'est une ligne de tableau (fait le 24/12/2026 : phrases_utiles ne coupe plus avant « avant : » ni avant une valeur)
 - [ ] Données marocaines : comparer une région à l'ensemble du pays (« Casablanca par rapport à la moyenne nationale ») avec la ligne « Ensemble, Total » du même tableau
 - [ ] Contrôle de gestion : une série stable bruitée est couverte à 80-90 % seulement par la tendance sur 12 périodes : essayer la moyenne des 12 dernières périodes comme troisième méthode rejouée, et garder la meilleure
@@ -266,3 +266,4 @@ marocains (taux, lois) sur des sources fiables avant de les encoder, et noter le
 - [ ] Voix : compter dans le résumé du jour (temps_voix) les suites lues par la voix du navigateur faute d'être arrivées à temps, à côté des voix manquées
 - [ ] Données marocaines : prévenir dans la réponse quand la date de lecture d'une ligne a plus de six mois (« chiffre lu il y a 7 mois : il a peut-être été mis à jour »)
 - [ ] Données marocaines : pour les jeux qui n'ont qu'un fichier CSV (pas de XLSX), les lire aussi (module csv de Python, même découpage en phrases que tableau_en_phrases)
+- [ ] Données marocaines : quand la question demande « depuis quand » ou « tendance », dire la tendance la plus longue disponible (« en baisse depuis 2019, six ans de suite ») au lieu de s'arrêter à cinq ans

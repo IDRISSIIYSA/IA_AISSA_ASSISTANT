@@ -2269,6 +2269,24 @@ def test_temps_d_arrivee_de_la_voix_mesure_et_resume(monkeypatch):
     assert V.phrase(None, 12).startswith("Pas encore de voix") and I.ATTENTE_MAX_VOIX_S == V.ATTENTE_MAX_VOIX_S
 
 
+def test_tendance_sur_cinq_ans_quand_les_annees_vont_dans_le_meme_sens():
+    """Séance du 25/12/2026 : cinq années de suite dans le même sens → « (en baisse depuis 2021) » ; un sens qui
+    change, une année stable ou manquante → rien."""
+    from ia_aissa.lecture import evolution_sur_un_an
+    baisse = ("HCP — Taux de chômage (%) — Ensemble, Total : dernier chiffre publié : 12,9 (2025) ; avant : 13,3 (2024) ; "
+              "13,6 (2023) ; 14 (2022) ; 14,2 (2021) ; 11 (2020) (lu le 24/12/2026).")
+    assert evolution_sur_un_an(baisse, "taux de chômage") == \
+        " → **-0,4 point(s) par rapport à 2024** (en baisse depuis 2021)"
+    hausse = "CNSS — Salariés — Total : dernier chiffre publié : 5 (2025) ; avant : 4 (2024) ; 3 (2023) ; 2 (2022) ; 1 (2021)."
+    assert evolution_sur_un_an(hausse, "salariés").endswith("(en hausse depuis 2021)")
+    trimestres = ("HCP — Chômage (%) — Total : dernier chiffre publié : 12 (T4-2025) ; avant : 13 (T4-2024) ; 14 (T4-2023) ; "
+                  "15 (T4-2022) ; 16 (T4-2021) ; 9 (T3-2025).")
+    assert evolution_sur_un_an(trimestres, "chômage").endswith("(en baisse depuis T4-2021)")
+    for autre in ["13 (2023) ; 14 (2022) ; 12 (2021)", "13,3 (2023) ; 14 (2022) ; 14,2 (2021)", "13,6 (2023) ; 14,2 (2021)"]:
+        ligne = f"HCP — Taux (%) — Total : dernier chiffre publié : 12,9 (2025) ; avant : 13,3 (2024) ; {autre}."
+        assert evolution_sur_un_an(ligne, "taux") == " → **-0,4 point(s) par rapport à 2024**", autre
+
+
 def test_donnees_maroc_signale_les_jeux_sans_fichier_xlsx(tmp_path):
     """Séance du 24/12/2026 : les jeux du catalogue sans XLSX (ancien XLS, PDF, aucun fichier) sont comptés et
     nommés dans le bilan, et l'administration les montre."""

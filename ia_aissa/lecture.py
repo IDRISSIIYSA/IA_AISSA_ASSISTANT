@@ -417,7 +417,23 @@ def evolution_sur_un_an(texte, question):
     if precedente not in valeurs:
         return ""
     nombre = lambda brut: float(re.sub(r"[   ]", "", brut).replace(",", "."))
-    return (f" → **{_ecart(nombre(valeurs[precedente]), nombre(m.group(1)), texte)} par rapport à {precedente}**")
+    return (f" → **{_ecart(nombre(valeurs[precedente]), nombre(m.group(1)), texte)} par rapport à {precedente}**"
+            + tendance_sur_cinq_ans(periode, {p: nombre(v) for v, p in _VALEUR_DATEE.findall(texte)}))
+
+
+def tendance_sur_cinq_ans(periode, valeurs, ans=5):
+    """« (en baisse depuis 2021) » quand les cinq dernières années (le même trimestre pour une série trimestrielle),
+    sans trou, vont toutes dans le même sens ; rien sinon (une année manquante ou stable, un sens qui change)."""
+    fin = int(periode[-4:])
+    serie = [valeurs.get(periode[:-4] + str(a)) for a in range(fin - ans + 1, fin + 1)]
+    if None in serie:
+        return ""
+    ecarts = [b - a for a, b in zip(serie, serie[1:])]
+    if all(e > 0 for e in ecarts):
+        return f" (en hausse depuis {periode[:-4]}{fin - ans + 1})"
+    if all(e < 0 for e in ecarts):
+        return f" (en baisse depuis {periode[:-4]}{fin - ans + 1})"
+    return ""
 
 
 def nomme_une_partie(question, par_source):
