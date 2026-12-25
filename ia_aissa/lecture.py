@@ -443,6 +443,11 @@ def nomme_une_partie(question, par_source):
                and not avertissement_partiel(r["texte"], question) for r in par_source.values())
 
 
+# « par rapport à la moyenne nationale », « comparé au pays » : la région nommée face à la ligne d'ensemble
+FACE_AU_PAYS = re.compile(r"\bnationale?s?\b|\b(?:ensemble|reste|moyenne|total) du (?:pays|maroc)\b|\btout le (?:pays|maroc)\b"
+                          r"|\bniveau national\b|\b(?:au|du|le) pays\b", re.I)
+
+
 def comparaison_regions(resultats, question):
     """« chômage Casablanca contre Fès en 2025 » : deux lignes du même tableau, chacune pour une région (ou une
     catégorie) nommée dans la question, comparées la même année (celle demandée, sinon la plus récente des deux).
@@ -451,9 +456,13 @@ def comparaison_regions(resultats, question):
     ordre_q = jetons(question)
     annees = set(re.findall(r"(?<![\d.,])((?:19|20)\d\d)(?![\d.,])", question))
     par_source = collections.defaultdict(dict)
+    face_au_pays = bool(FACE_AU_PAYS.search(question))
     for r in resultats:
         etiquettes = re.findall(r" — ([^—:]+) : ", r["texte"])
         if not etiquettes:
+            continue
+        if face_au_pays and agregation(r["texte"]) == 1:       # la ligne « Ensemble, Total » du même tableau
+            par_source[r["source"]].setdefault("l'ensemble du pays", r)
             continue
         nommees = [e.strip() for e in etiquettes[-1].split(",") if e.strip().lower() not in ENSEMBLES
                    and e.strip() not in ("", "-") and set(jetons(e)) and set(jetons(e)) <= q]
@@ -462,7 +471,8 @@ def comparaison_regions(resultats, question):
     for source, lignes in par_source.items():
         if len(lignes) < 2:
             continue
-        rang = lambda e: min((ordre_q.index(j) for j in jetons(e) if j in ordre_q), default=99)
+        rang = lambda e: (min((ordre_q.index(j) for j in jetons(e) if j in ordre_q), default=99)
+                          if e != "l'ensemble du pays" else 100)          # le pays en second : « Casablanca … par rapport à »
         (a, ra), (b, rb) = sorted(lignes.items(), key=lambda x: rang(x[0]))[:2]
         va = {p: v for v, p in _VALEUR_DATEE.findall(ra["texte"])}
         vb = {p: v for v, p in _VALEUR_DATEE.findall(rb["texte"])}
@@ -524,7 +534,8 @@ def repondre_par_lecture(question, memoire, utilisateur=None, n=6, strict=False)
     Renvoie None si rien d'assez proche n'a été lu."""
     if memoire is None:
         return None
-    resultats = retenus(index(memoire, utilisateur).chercher(question, n=n * 30), strict)  # lignes d'un même tableau
+    trouves = index(memoire, utilisateur).chercher(question, n=n * 30)
+    resultats = retenus(trouves, strict)                  # lignes d'un même tableau
     if not resultats:
         return None
     par_source = {}
@@ -542,7 +553,9 @@ def repondre_par_lecture(question, memoire, utilisateur=None, n=6, strict=False)
     choisis = (sorted(par_source.values(), key=lambda r: (agregation(r["texte"]) == 1 and nomme_une_partie(question, par_source),
                                                     -agregation(r["texte"]), r["source"]))[:n]
                if len(par_source) > 1 else list(par_source.values()))
-    regions = comparaison_regions(resultats, question)
+    sources = {r["source"] for r in resultats}           # la ligne d'ensemble des mêmes tableaux, même moins proche
+    ensembles = [r for r in trouves if r["source"] in sources and r not in resultats and agregation(r["texte"]) == 1]
+    regions = comparaison_regions(resultats + ensembles, question)
     lignes = ([regions] if regions else []) + [f"**{r['source']}** (passage {r['numero'] + 1}) : « {' '.join(phrases_utiles(r['texte'], question))} »"
               + (comparaison_annees(r["texte"], question) or evolution_sur_un_an(r["texte"], question))
               + avertissement_partiel(r["texte"], question)

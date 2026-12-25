@@ -1325,6 +1325,13 @@ def test_donnees_maroc_comparer_deux_regions_la_meme_annee(tmp_path):
                                                                              mem)["reponse"]
     assert "contre" not in repondre_par_lecture("chômage Casablanca contre Fès en 2019", mem)["reponse"]   # année absente
     assert "contre" not in repondre_par_lecture("taux de chômage à Casablanca", mem)["reponse"]          # une seule région
+    # séance du 25/12/2026 : une région face à la ligne « Ensemble, Total » du même tableau
+    r = repondre_par_lecture("chômage à Casablanca par rapport à la moyenne nationale", mem)["reponse"]
+    assert r.startswith("**HCP — Taux de chômage par région** : Casablanca 17,7 contre l'ensemble du pays 12,9 (2025) → "
+                        "**Casablanca : +4,8 point(s) par rapport à l'ensemble du pays**")
+    assert "Fès 15,5 contre l'ensemble du pays 13,3 (2024)" in \
+        repondre_par_lecture("taux de chômage à Fès comparé au niveau national en 2024", mem)["reponse"]
+    assert "Casablanca 17,7 contre Fès 15" in repondre_par_lecture("chômage Casablanca contre Fès en 2025", mem)["reponse"]
 
 
 def test_taches_de_fond_repoussees_apres_le_demarrage(monkeypatch):
