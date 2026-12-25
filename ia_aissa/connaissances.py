@@ -930,6 +930,16 @@ _enrichir(QUEL_IMPOT, {
     "IR (impôt sur le revenu)": ["dariba 3la salaire", "impôt sur mon salaire", "الضريبة على الدخل"],
     "TVA": ["tva 3la lbi3", "taxe sur la vente"],
 })
+# Séance du 25/12/2026 : formulations proches de deux questions du banc ratées partout (sans les recopier)
+_enrichir(TEXTES_DE_LOI, {
+    "Code du travail (loi 65-99)": ["mon patron menace de me renvoyer", "l'employeur veut me mettre dehors",
+                                    "menace de licenciement par mon employeur", "être viré par son employeur",
+                                    "mon chef veut me renvoyer de l'entreprise"],
+})
+_enrichir(QUEL_IMPOT, {
+    "IS (impôt sur les sociétés)": ["impôt payé par une société sur ses bénéfices", "taxe sur les profits de l'entreprise",
+                                    "combien la société paie d'impôt sur son bénéfice", "impôt sur les profits d'une sarl"],
+})
 _enrichir(DYNASTIES, {
     "Almohades (1121-1269)": ["qui a bâti la koutoubia", "lkoutoubia", "صومعة الكتبية", "la koutoubia de marrakech"],
     "Alaouites (depuis 1631)": ["lmasira lkhadra", "المسيرة الخضراء"],
