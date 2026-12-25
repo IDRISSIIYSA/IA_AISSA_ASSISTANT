@@ -250,7 +250,8 @@ L'agent de contrôle de gestion ne se contente plus de décider : il sait quand 
   centre, la méthode (tendance des 12 dernières périodes, droite sur tout l'historique, ou moyenne des 12 dernières périodes pour une série stable) qui a le moins erré sur son passé ; la prévision du mois suivant suit la même méthode. Comme pour le mois suivant, la couverture
   de l'intervalle est rejouée à 1, 2 et 3 pas : trop étroit sur le passé, il est élargi (colonne « couverture_reelle »).
 - **Ruptures de niveau** : un changement brutal et durable (pas une dérive lente ni la saisonnalité) est signalé avec
-  la période où il a commencé, le niveau avant et après. Les prévisions partent alors du nouveau niveau seulement.
+  la période où il a commencé, le niveau avant et après. Les prévisions partent alors du nouveau niveau seulement,
+  mais gardent la saisonnalité mesurée sur tout l'historique quand elle est réelle (le nouveau niveau seul est trop court).
 
 ## Penser avec son propre cerveau (`ia_aissa/pensee.py`)
 

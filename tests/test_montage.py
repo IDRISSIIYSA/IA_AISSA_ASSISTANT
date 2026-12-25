@@ -221,3 +221,30 @@ def test_rupture_de_niveau_signalee_avec_sa_periode():
     df = pd.DataFrame({"periode": periodes, "centre": "Usine", "reel": saut})
     t = cg.ruptures(df)
     assert t.iloc[0]["a_partir_de"] == "2024-09" and t.iloc[0]["variation"] == "+30%"
+
+
+def test_saisonnalite_de_tout_l_historique_gardee_apres_une_rupture():
+    """Séance du 25/12/2026 : une série saisonnière qui saute de niveau 8 périodes avant la fin. Le nouveau niveau seul
+    est trop court pour mesurer la saison : elle est prise sur tout l'historique (chaque côté ramené à son niveau)."""
+    import numpy as np
+    import pandas as pd
+    import controle_gestion_ia as cg
+    rng = np.random.default_rng(0)
+    t = np.arange(36)
+    y = 100 + 10 * np.sin(2 * np.pi * t / 12) + rng.normal(0, 1, 36)
+    y[28:] += 40
+    df = pd.DataFrame({"periode": [str(p) for p in pd.period_range("2023-01", periods=36, freq="M")],
+                       "centre": "Saison", "reel": y})
+    coupe, mention, saison = cg.depuis_la_rupture_et_saison(y)
+    assert len(coupe) == 8 and "rupture" in mention
+    vraie = 10 * np.sin(2 * np.pi * (np.arange(12) + 28) / 12)          # décalée pour la série coupée
+    assert np.abs(saison - vraie).max() < 2
+    vrai = 140 + 10 * np.sin(2 * np.pi * np.array([36, 37, 38]) / 12)
+    tr = cg.prevoir_trimestre(df)
+    assert np.abs(tr["prevision"].to_numpy() - vrai).max() < 3          # sans la saison : environ 7 d'erreur
+    p = cg.prevoir(df).iloc[0]
+    assert p["saisonnalite"] == "oui (tout l'historique, malgré la rupture)" and abs(p["prevision"] - vrai[0]) < 3
+    assert cg.depuis_la_rupture_et_saison(y[:20])[2] is None             # moins de 24 périodes : pas de saison
+    assert cg.depuis_la_rupture_et_saison(100 + rng.normal(0, 1, 36))[2] is None   # sans rupture : rien à reprendre
+    sans_saison = np.r_[np.full(20, 100.0), np.full(20, 300.0)] + rng.normal(0, 1, 40)
+    assert cg.depuis_la_rupture_et_saison(sans_saison)[2] is None       # rupture sans saison : pas de bruit ajouté

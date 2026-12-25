@@ -91,19 +91,24 @@ FENETRE_TENDANCE = 12          # la tendance suit les 12 dernières périodes : 
 MIN_HISTOIRE_TEST = 6          # périodes minimum avant de rejouer une prévision pour mesurer la couverture
 
 
-def prevision_un_pas(y, z=1.96, fenetre=FENETRE_TENDANCE, pas=1, methode="tendance"):
+def prevision_un_pas(y, z=1.96, fenetre=FENETRE_TENDANCE, pas=1, methode="tendance", saison=None):
     """Prévision de la valeur à `pas` périodes d'avance (1 = la suivante) et marge de l'intervalle : saisonnalité
     mensuelle estimée sur tout l'historique (dès 24 périodes), tendance linéaire sur les `fenetre` dernières périodes
     désaisonnalisées. La marge s'élargit avec le pas (incertitude sur la pente).
-    methode = "moyenne" : la moyenne des `fenetre` dernières périodes désaisonnalisées, sans pente (série stable)."""
+    methode = "moyenne" : la moyenne des `fenetre` dernières périodes désaisonnalisées, sans pente (série stable).
+    saison : 12 coefficients déjà estimés (indice = position dans y modulo 12), par exemple sur tout l'historique
+    après une rupture ; sinon estimés ici."""
     y = np.asarray(y, dtype=float)
     n = len(y)
     t = np.arange(n, dtype=float)
-    saison = np.zeros(12)
-    if n >= 24:
+    if saison is not None:
+        saison = np.asarray(saison, dtype=float)
+    elif n >= 24:
         pente, origine = np.polyfit(t, y, 1)
         residus = y - (origine + pente * t)
         saison = np.array([residus[t % 12 == m].mean() for m in range(12)])
+    else:
+        saison = np.zeros(12)
     corrige = y - saison[t.astype(int) % 12]
     w = min(n, fenetre)
     tw, yw = t[-w:], corrige[-w:]
@@ -125,23 +130,23 @@ METHODES = {"tendance récente (12 périodes)": (FENETRE_TENDANCE, "tendance"),
             "moyenne des 12 dernières périodes": (FENETRE_TENDANCE, "moyenne")}
 
 
-def erreurs_par_methode(y, debut=MIN_HISTOIRE_TEST, pas=1):
+def erreurs_par_methode(y, debut=MIN_HISTOIRE_TEST, pas=1, saison=None):
     """Erreur absolue moyenne de chaque méthode (METHODES), en rejouant le passé avec les seules périodes d'avant.
     Renvoie ({méthode: erreur}, essais) ; ({}, 0) si l'historique est trop court."""
     y = np.asarray(y, dtype=float)
     erreurs = {nom: [] for nom in METHODES}
     for k in range(debut, len(y) - pas + 1):
         for nom, (fenetre, methode) in METHODES.items():
-            prevision = prevision_un_pas(y[:k], fenetre=fenetre or k, pas=pas, methode=methode)[0]
+            prevision = prevision_un_pas(y[:k], fenetre=fenetre or k, pas=pas, methode=methode, saison=saison)[0]
             erreurs[nom].append(abs(y[k + pas - 1] - prevision))
     essais = len(erreurs[next(iter(METHODES))])
     return ({nom: float(np.mean(e)) for nom, e in erreurs.items()} if essais else {}), essais
 
 
-def meilleure_methode(y):
+def meilleure_methode(y, saison=None):
     """La méthode qui a le moins erré sur le passé (la tendance récente à égalité, ou si l'historique est trop
     court) : (nom, fenêtre, méthode, {erreurs}, essais)."""
-    erreurs, essais = erreurs_par_methode(y)
+    erreurs, essais = erreurs_par_methode(y, saison=saison)
     nom = min(erreurs, key=lambda m: (erreurs[m], list(METHODES).index(m))) if essais else next(iter(METHODES))
     fenetre, methode = METHODES[nom]
     return nom, fenetre or len(y), methode, erreurs, essais
@@ -217,6 +222,39 @@ def ruptures(df):
                                          "nettete"])
 
 
+SEUIL_SAISON_F = 4.0           # écart des moyennes des mois, rapporté à celui du bruit seul : au-dessus, une vraie saison
+
+
+def saison_apres_rupture(y, k):
+    """La saisonnalité mesurée sur tout l'historique malgré une rupture en k (chaque côté ramené à son propre
+    niveau, pour que le saut ne passe pas pour une saison), décalée pour la série coupée y[k:] ; None si
+    l'historique a moins de 24 périodes (trop court pour la mesurer)."""
+    y = np.asarray(y, dtype=float)
+    n = len(y)
+    if n < 24:
+        return None
+    t = np.arange(n, dtype=float)
+    residus = np.empty(n)
+    for debut, fin in ((0, k), (k, n)):        # chaque côté est plat (detecter_rupture l'exige) : son propre niveau
+        residus[debut:fin] = y[debut:fin] - y[debut:fin].mean()   # une droite sur 8 périodes mangerait la saison
+    mois = t.astype(int) % 12
+    saison = np.array([residus[mois == m].mean() for m in range(12)])
+    # une saison réelle : les moyennes des mois s'écartent bien plus que le bruit seul ne le ferait (sinon, reprise
+    # sur tout l'historique, elle ne ferait qu'ajouter ce bruit à la prévision)
+    bruit = float(((residus - saison[mois]) ** 2).sum() / max(1, n - 12 - 2))
+    if saison.var(ddof=1) <= SEUIL_SAISON_F * bruit / (n / 12):
+        return None
+    return np.roll(saison, -k)                      # indice = position dans y[k:] modulo 12
+
+
+def depuis_la_rupture_et_saison(y, periodes=None):
+    """depuis_la_rupture, plus la saisonnalité de tout l'historique décalée pour la série coupée (None sans
+    rupture : la série entière la mesure elle-même)."""
+    y = np.asarray(y, dtype=float)
+    coupe, mention = depuis_la_rupture(y, periodes)
+    return coupe, mention, (saison_apres_rupture(y, len(y) - len(coupe)) if mention else None)
+
+
 def depuis_la_rupture(y, periodes=None):
     """Après une rupture de niveau, les seules périodes du nouveau niveau (celles d'avant faussent la tendance et
     l'intervalle) : (série à prévoir, mention « prévu depuis la rupture de … » ou "")."""
@@ -237,20 +275,21 @@ def prevoir_trimestre(df, z=1.96, horizon=3):
         y = groupe["reel"].to_numpy(dtype=float)
         if len(y) < 3:
             continue
-        y, rupture = depuis_la_rupture(y, groupe["periode"].tolist())
+        y, rupture, saison = depuis_la_rupture_et_saison(y, groupe["periode"].tolist())   # saison : tout l'historique
         try:
             derniere = pd.Period(str(groupe["periode"].iloc[-1]), freq="M")
         except (ValueError, TypeError):
             derniere = None
-        nom, fenetre, methode, erreurs, essais = meilleure_methode(y)   # la méthode qui a le moins erré
+        nom, fenetre, methode, erreurs, essais = meilleure_methode(y, saison)   # la méthode qui a le moins erré
         meilleure = nom if essais else "—"
         recente = erreurs.get("tendance récente (12 périodes)")
         globale = erreurs.get("droite sur tout l'historique")
         moyenne = erreurs.get("moyenne des 12 dernières périodes")
         marge_avant = 0.0
         for h in range(1, horizon + 1):
-            prevision, marge = prevision_un_pas(y, z, fenetre=fenetre, pas=h, methode=methode)
-            couverture, essais_h, rapports = couverture_reelle(y, z, pas=h, fenetre=fenetre, methode=methode)
+            prevision, marge = prevision_un_pas(y, z, fenetre=fenetre, pas=h, methode=methode, saison=saison)
+            couverture, essais_h, rapports = couverture_reelle(y, z, pas=h, fenetre=fenetre, methode=methode,
+                                                               saison=saison)
             facteur = facteur_elargissement(couverture, essais_h, rapports)   # même règle que pour le mois suivant
             marge = max(marge * facteur, marge_avant)          # l'incertitude ne rétrécit jamais avec le pas
             marge_avant = marge
@@ -266,14 +305,14 @@ def prevoir_trimestre(df, z=1.96, horizon=3):
                                          "couverture_reelle"])
 
 
-def couverture_reelle(y, z=1.96, pas=1, fenetre=FENETRE_TENDANCE, methode="tendance"):
+def couverture_reelle(y, z=1.96, pas=1, fenetre=FENETRE_TENDANCE, methode="tendance", saison=None):
     """Rejoue le passé : chaque période (après MIN_HISTOIRE_TEST) est prévue `pas` périodes à l'avance avec les
     seules périodes d'avant. Renvoie (part des réalisés tombés dans l'intervalle, nombre d'essais,
     rapports |erreur| / marge)."""
     y = np.asarray(y, dtype=float)
     rapports = []
     for k in range(MIN_HISTOIRE_TEST, len(y) - pas + 1):
-        prevision, marge = prevision_un_pas(y[:k], z, fenetre=min(fenetre, k), pas=pas, methode=methode)
+        prevision, marge = prevision_un_pas(y[:k], z, fenetre=min(fenetre, k), pas=pas, methode=methode, saison=saison)
         reel = y[k + pas - 1]
         rapports.append(abs(reel - prevision) / marge if marge > 0 else (0.0 if reel == prevision else np.inf))
     if not rapports:
@@ -300,11 +339,11 @@ def prevoir(df, z=1.96):
         y = groupe["reel"].to_numpy(dtype=float)
         if len(y) < 3:
             continue
-        y, rupture = depuis_la_rupture(y, groupe["periode"].tolist())
+        y, rupture, saison = depuis_la_rupture_et_saison(y, groupe["periode"].tolist())   # saison : tout l'historique
         n = len(y)
-        nom, fenetre, methode, _, _ = meilleure_methode(y)        # séance du 25/12/2026 : la méthode qui erre le moins
-        prevision, marge = prevision_un_pas(y, z, fenetre=fenetre, methode=methode)
-        couverture, essais, rapports = couverture_reelle(y, z, fenetre=fenetre, methode=methode)
+        nom, fenetre, methode, _, _ = meilleure_methode(y, saison)   # séance du 25/12/2026 : la méthode qui erre le moins
+        prevision, marge = prevision_un_pas(y, z, fenetre=fenetre, methode=methode, saison=saison)
+        couverture, essais, rapports = couverture_reelle(y, z, fenetre=fenetre, methode=methode, saison=saison)
         elargi = ""
         facteur = facteur_elargissement(couverture, essais, rapports)
         if facteur > 1:
@@ -315,7 +354,8 @@ def prevoir(df, z=1.96):
         except (ValueError, TypeError):
             suivante = "suivante"
         lignes.append((suivante, centre, round(prevision, 2), round(prevision - marge, 2), round(prevision + marge, 2),
-                       "oui" if n >= 24 else "non (moins de 24 périodes)",
+                       "oui" if n >= 24 else "oui (tout l'historique, malgré la rupture)" if saison is not None
+                       else "non (moins de 24 périodes)",
                        (f"{couverture:.0%} sur {essais} essai(s){elargi}" if essais else "historique trop court")
                        + rupture))
     return pd.DataFrame(lignes, columns=["periode", "centre", "prevision", "bas_95", "haut_95", "saisonnalite",
