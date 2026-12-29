@@ -578,8 +578,10 @@ def penser(texte, memoire=None, conclusion=None, precedente=None, utilisateur=No
     if memoire is not None:
         from .bibliotheque import chercher
         cles = {x for x in mots(texte) if x not in VIDES and len(x) > 3}
+        from .lecture import une_seule_famille
         lectures = [l for l in chercher(memoire, texte, n=2, utilisateur=utilisateur) if l["pertinence"] >= 0.4      # proche ET un vrai mot commun
-                    and cles & {x for x in mots(f"{l['concept']} {l['explication']}") if len(x) > 3}]
+                    and cles & {x for x in mots(f"{l['concept']} {l['explication']}") if len(x) > 3}
+                    and not une_seule_famille(texte, f"{l['concept']} {l['explication']}")]   # pas un seul mot commun
         if lectures:
             etapes.append(f"Ma bibliothèque : {len(lectures)} concept(s) proche(s) dans mes lectures.")
 

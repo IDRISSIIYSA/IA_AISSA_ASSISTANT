@@ -2596,6 +2596,7 @@ def test_scenarios_nommes_et_gardes_d_une_visite_a_l_autre(tmp_path, monkeypatch
 def test_une_lecture_qui_n_a_qu_un_mot_commun_ne_repond_pas(tmp_path):
     """Séance du 29/12/2026 : « l'employeur peut-il renvoyer un employé sans motif » ne reçoit plus un passage sur les
     pourboires qui ne partage que la famille « employ- » ; les cerveaux reprennent la main (Code du travail)."""
+    import json
     from ia_aissa.lecture import repondre_par_lecture, une_seule_famille
     from ia_aissa.memoire import Memoire
     from ia_aissa.pensee import penser
@@ -2611,3 +2612,10 @@ def test_une_lecture_qui_n_a_qu_un_mot_commun_ne_repond_pas(tmp_path):
     # deux familles en commun : la lecture répond toujours
     assert repondre_par_lecture("indemnités de déplacement de l'employé", mem) is not None
     assert not une_seule_famille("pourboires", "rien")                     # question d'une ou deux familles : pas jugée
+    # le bloc « 📚 » de la bibliothèque suit la même règle (vu en ligne le 29/12/2026 : « Employeur : … le voyageur,
+    # représentant et placier lié à un seul employeur … »)
+    mem.garder_digestion("IA AISSA", "Code général des impôts — exemple", "fiscalite",
+                         json.dumps([{"nom": "Employeur", "explication": "Le représentant lié à un seul employeur peut "
+                                                                         "demander à être imposé suivant le barème."}]),
+                         "", 0.9)
+    assert "représentant" not in penser(question, mem)[0]

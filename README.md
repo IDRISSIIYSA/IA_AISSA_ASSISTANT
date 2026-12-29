@@ -314,7 +314,7 @@ base de données. Pour une question, un index BM25 (inversé et compact : enviro
 (« D'après mes lectures : **CGI_2026.pdf** … »). Plusieurs éditions (CGI 2021, CGI 2026) : un extrait par document
 pour comparer, filtré sur les années de la question. Ses lectures passent avant les connaissances écrites dans son
 code, qui sont signalées « connaissance intégrée ». Un passage qui ne partage qu'une famille de mots avec une
-question d'au moins trois (« employeur » et « employé » : une seule) ne compte pas comme réponse : les cerveaux reprennent la main. Les livres déposés par l'administrateur sont lus en entier
+question d'au moins trois (« employeur » et « employé » : une seule) ne compte pas comme réponse : les cerveaux reprennent la main (même règle pour les concepts « 📚 » de la bibliothèque ajoutés sous une réponse). Les livres déposés par l'administrateur sont lus en entier
 (jusqu'à 3 000 pages) et deviennent un savoir commun, jamais oublié.
 
 **Tester ses apprentissages** (Administration → 📈 Apprentissage → 🧪) : l'examen de lecture tire 20 phrases de ses
