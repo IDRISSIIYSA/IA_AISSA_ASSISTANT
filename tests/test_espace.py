@@ -2591,3 +2591,23 @@ def test_scenarios_nommes_et_gardes_d_une_visite_a_l_autre(tmp_path, monkeypatch
         assert charger_scenarios(memoire(), "Visiteur test", "Crédit (échéancier)") == []
     finally:
         memoire.clear()
+
+
+def test_une_lecture_qui_n_a_qu_un_mot_commun_ne_repond_pas(tmp_path):
+    """Séance du 29/12/2026 : « l'employeur peut-il renvoyer un employé sans motif » ne reçoit plus un passage sur les
+    pourboires qui ne partage que la famille « employ- » ; les cerveaux reprennent la main (Code du travail)."""
+    from ia_aissa.lecture import repondre_par_lecture, une_seule_famille
+    from ia_aissa.memoire import Memoire
+    from ia_aissa.pensee import penser
+    mem = Memoire(f"sqlite:///{tmp_path / 'm.db'}")
+    mem.garder_passages("IA AISSA", "Code général des impôts — exemple", [
+        "Sont exonérés les pourboires que l'employé reçoit de la clientèle sans passer par la paie de l'employeur ; "
+        "les indemnités de déplacement versées par l'employeur sont également exonérées dans la limite des frais réels."])
+    question = "l'employeur peut-il renvoyer un employé sans motif"
+    assert une_seule_famille(question, mem.passages()[0]["texte"])
+    assert repondre_par_lecture(question, mem) is None
+    reponse = penser(question, mem)[0]
+    assert "pourboires" not in reponse and "Code du travail" in reponse
+    # deux familles en commun : la lecture répond toujours
+    assert repondre_par_lecture("indemnités de déplacement de l'employé", mem) is not None
+    assert not une_seule_famille("pourboires", "rien")                     # question d'une ou deux familles : pas jugée

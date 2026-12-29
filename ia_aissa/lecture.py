@@ -505,11 +505,25 @@ def avertissement_partiel(texte, question):
 SEUIL_LECTURE = 0.45            # part des mots de la question retrouvés dans le meilleur passage
 
 
-def retenus(resultats, strict=False):
+def familles(texte):
+    """Les familles de mots d'un texte (cinq premières lettres) : « employeur » et « employé » n'en font qu'une."""
+    return {x[:5] for x in jetons(texte) if not x.startswith("<")}
+
+
+def une_seule_famille(question, texte):
+    """Une question d'au moins trois familles de mots dont le passage n'en partage qu'une (« l'employeur peut-il
+    renvoyer un employé sans motif » et un passage sur les pourboires de l'employé) : un mot commun n'est pas une
+    réponse (séance du 29/12/2026)."""
+    q = familles(question)
+    return len(q) >= 3 and len(q & familles(texte)) <= 1
+
+
+def retenus(resultats, strict=False, question=None):
     """Les passages assez proches pour répondre : assez de mots de la question retrouvés, dont au moins deux vrais
-    mots entiers (pas une racine seule)."""
+    mots entiers (pas une racine seule) et, si la question est donnée, au moins deux familles de mots."""
     seuil = 0.6 if strict else SEUIL_LECTURE
-    return [r for r in resultats if r["mots_trouves"] >= seuil and r["part_entiers"] >= seuil and r["mots_entiers"] >= 2]
+    return [r for r in resultats if r["mots_trouves"] >= seuil and r["part_entiers"] >= seuil and r["mots_entiers"] >= 2
+            and not (question and une_seule_famille(question, r["texte"]))]
 
 
 def relecture_trouve(question, memoire=None, texte=None, utilisateur=None):
@@ -519,7 +533,7 @@ def relecture_trouve(question, memoire=None, texte=None, utilisateur=None):
     if texte:
         lignes = [{"id": i + 1, "utilisateur": utilisateur or "IA AISSA", "source": "lecture en cours", "numero": i,
                    "texte": p} for i, p in enumerate(decouper(texte))]
-        if lignes and retenus(Index(lignes).chercher(question, n=5)):
+        if lignes and retenus(Index(lignes).chercher(question, n=5), question=question):
             return True
     if memoire is None or not (hasattr(memoire, "iter_passages") or hasattr(memoire, "passages")):
         return False
@@ -535,7 +549,7 @@ def repondre_par_lecture(question, memoire, utilisateur=None, n=6, strict=False)
     if memoire is None:
         return None
     trouves = index(memoire, utilisateur).chercher(question, n=n * 30)
-    resultats = retenus(trouves, strict)                  # lignes d'un même tableau
+    resultats = retenus(trouves, strict, question)        # lignes d'un même tableau
     if not resultats:
         return None
     par_source = {}

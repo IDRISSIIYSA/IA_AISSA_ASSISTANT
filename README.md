@@ -313,7 +313,8 @@ Chaque livre ou document lu (CGI, codes, cours…) est gardé **mot pour mot**, 
 base de données. Pour une question, un index BM25 (inversé et compact : environ 90 Mo pour 40 000 passages) retrouve les passages (bâti une fois, puis enrichi des seuls nouveaux passages ; avec la base persistante, gardé sur disque en fichier numpy compressé dans le dossier temporaire du serveur et relu en moins d'une seconde après un redémarrage, puis rattrapé des passages ajoutés ou supprimés), elle cite les phrases exactes et le document
 (« D'après mes lectures : **CGI_2026.pdf** … »). Plusieurs éditions (CGI 2021, CGI 2026) : un extrait par document
 pour comparer, filtré sur les années de la question. Ses lectures passent avant les connaissances écrites dans son
-code, qui sont signalées « connaissance intégrée ». Les livres déposés par l'administrateur sont lus en entier
+code, qui sont signalées « connaissance intégrée ». Un passage qui ne partage qu'une famille de mots avec une
+question d'au moins trois (« employeur » et « employé » : une seule) ne compte pas comme réponse : les cerveaux reprennent la main. Les livres déposés par l'administrateur sont lus en entier
 (jusqu'à 3 000 pages) et deviennent un savoir commun, jamais oublié.
 
 **Tester ses apprentissages** (Administration → 📈 Apprentissage → 🧪) : l'examen de lecture tire 20 phrases de ses
