@@ -1111,6 +1111,13 @@ def traiter(r, utilisateur, texte, fichiers):
         reponse, elements = reponse_rappel(mem, utilisateur)
         return reponse, elements, [{"outil": "pensee_propre", "entree": "échéances du profil"}], "comptable", "normal"
     if voulu == "prononciation":
+        from .langues import phrase_choisie
+        choisie = phrase_choisie(texte)
+        if choisie:                     # « apprends-moi à dire : … » : la phrase de l'élève, notée et suivie
+            phrase, langue = choisie
+            return (f"Ta phrase, en {langue} : écoute-moi, puis répète. Je te note sur 100 et je suis tes progrès.",
+                    [{"type": "atelier", "langue": langue, "phrase": phrase, "suivi": True, "sens": "Ta phrase",
+                      "arabe": ECRITURE_ARABE.get(phrase) if langue == "Darija" else None}], [], "savant", "normal")
         langue = next((l for l in LANGUES if l.lower() in texte.lower()), "Darija")
         if langue == "Darija":          # phrases du quotidien professionnel, score suivi dans le temps
             essais = [x for x in suivi_prononciation(mem, utilisateur) if x["langue"] == langue]

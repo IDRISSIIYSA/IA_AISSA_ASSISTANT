@@ -357,6 +357,36 @@ def detecter_langue(texte, defaut="Français"):
     return meilleure if scores[meilleure] > 0 else defaut
 
 
+# « apprends-moi à dire : … », « comment prononcer « … » » : la phrase de l'élève, marquée par « : » ou des guillemets
+# (sans marque, « apprends-moi à dire bonjour en anglais » demande une traduction, pas un atelier)
+_PHRASE_CHOISIE = _re.compile(
+    r"(?:apprends?[- ]moi à (?:dire|prononcer)|comment (?:dire|prononcer|on prononce)|aide[- ]moi à prononcer|"
+    r"je veux (?:dire|prononcer)|kifach ngoul)\s*(?:en ([a-zà-ÿ]+)\s*)?"
+    r"(?::\s*[«\"“]?\s*(?P<a>.+?)|[«\"“]\s*(?P<b>.+?))\s*[»\"”]?\s*[?.!]?\s*$", _re.I | _re.S)
+NOMS_DE_LANGUES = {"darija": "Darija", "arabe": "Arabe", "français": "Français", "francais": "Français",
+                   "anglais": "English", "english": "English", "espagnol": "Español"}
+LONGUEUR_MAX_PHRASE = 200      # une phrase à travailler, pas un texte entier
+
+
+def phrase_choisie(texte):
+    """La phrase que l'élève veut travailler (« apprends-moi à dire : wach kayn chi bank 9rib ? ») et sa langue :
+    celle qu'il nomme (« … à dire en anglais : … »), sinon le darija s'il y en a les marques (3, 7, 9 dans un mot,
+    « dyal », « wach »…), sinon la langue reconnue. None sans phrase marquée."""
+    m = _PHRASE_CHOISIE.search(texte or "")
+    if not m:
+        return None
+    phrase = (m.group("a") or m.group("b") or "").strip(" «»\"“”")
+    if not _re.search(r"\w", phrase) or len(phrase) > LONGUEUR_MAX_PHRASE:
+        return None
+    nommee = NOMS_DE_LANGUES.get((m.group(1) or "").lower())
+    if nommee:
+        return phrase, nommee
+    mots = _re.findall(r"[a-zà-ÿ0-9']+", phrase.lower())
+    if any(x in MOTS["Darija"] or (_re.search(r"[379]", x) and _re.search(r"[a-z]", x)) for x in mots):
+        return phrase, "Darija"
+    return phrase, detecter_langue(phrase)
+
+
 PART_MIN_VOIX_PHRASE = 0.3     # part des mots caractéristiques pour dire qu'une phrase est en français ou en anglais
 
 

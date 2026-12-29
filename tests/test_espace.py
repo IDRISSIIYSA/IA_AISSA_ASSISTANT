@@ -2619,3 +2619,31 @@ def test_une_lecture_qui_n_a_qu_un_mot_commun_ne_repond_pas(tmp_path):
                                                                          "demander à être imposé suivant le barème."}]),
                          "", 0.9)
     assert "représentant" not in penser(question, mem)[0]
+
+
+def test_l_eleve_choisit_sa_phrase_a_travailler(tmp_path, monkeypatch):
+    """Séance du 29/12/2026 : « apprends-moi à dire : … » ouvre l'atelier noté sur la phrase de l'élève, dans la langue
+    nommée ou reconnue, lue par voix_de_la_phrase ; sans « : » ni guillemets, rien ne change (une traduction)."""
+    from streamlit.testing.v1 import AppTest
+    from ia_aissa.espace import intention
+    from ia_aissa.langues import phrase_choisie, voix_de_la_phrase
+    assert phrase_choisie("apprends-moi à dire : wach kayn chi bank 9rib ?") == ("wach kayn chi bank 9rib", "Darija")
+    assert phrase_choisie("Apprends-moi à dire en anglais : I would like to open an account") == \
+        ("I would like to open an account", "English")
+    assert phrase_choisie("comment prononcer « مرحبا بكم في المكتب »") == ("مرحبا بكم في المكتب", "Arabe")
+    assert phrase_choisie("je veux dire : bonjour, je voudrais payer ma facture") == \
+        ("bonjour, je voudrais payer ma facture", "Français")
+    for sans in ["apprends-moi à dire bonjour en anglais", "apprends-moi à parler darija", "apprends-moi à dire :",
+                 "apprends-moi à dire : " + "x " * 150]:
+        assert phrase_choisie(sans) is None, sans
+    for texte in ["je veux dire : 3afak 3tini lfactura", "comment dire « thank you very much »", "kifach ngoul shukran"]:
+        assert intention(texte) == "prononciation", texte
+    assert voix_de_la_phrase("I would like to open an account", "English") == "en-US"
+    monkeypatch.setenv("MEMOIRE_URL", f"sqlite:///{tmp_path / 'm.db'}")
+    at = AppTest.from_file(str(RACINE / "controle_gestion_ia.py"), default_timeout=300).run()
+    at.chat_input[0].set_value("apprends-moi à dire : wach kayn chi bank 9rib ?").run()
+    assert not at.exception
+    dernier = at.session_state["affichage"][-1]
+    atelier = [e for e in dernier.get("elements", []) if e.get("type") == "atelier"]
+    assert atelier and atelier[0]["phrase"] == "wach kayn chi bank 9rib" and atelier[0]["langue"] == "Darija"
+    assert atelier[0]["suivi"] and dernier["texte"].startswith("Ta phrase, en Darija")
