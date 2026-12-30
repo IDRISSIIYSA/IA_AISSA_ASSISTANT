@@ -228,3 +228,17 @@ def test_comptabilite_telephone_et_materiel_de_bureau():
     for question, attendu in [("achat d'un iphone pour le directeur commercial", "2352"), ("شريت تيليفون", "2352"),
                               ("facture du téléphone portable", "6145"), ("achat d'ordinateurs", "2355")]:
         assert repondre("comptabilite", question)[0]["reponse"].startswith(attendu), question
+
+
+def test_moyenne_par_theme_de_l_atelier():
+    """Séance du 30/12/2026 : la moyenne des derniers essais de chaque thème, le plus faible d'abord ; les phrases hors
+    thème (série de mots difficiles, phrase de l'élève) ne comptent pas, et la phrase du chat redonne bien le thème."""
+    from ia_aissa.langues import DU_THEME, THEMES_ATELIER, moyennes_par_theme, phrases_du_theme, theme_atelier
+    banque, douane = phrases_du_theme("banque"), phrases_du_theme("douane")
+    essais = ([{"phrase": banque[0][0], "score": 20}] + [{"phrase": banque[i % 7][0], "score": 72} for i in range(10)]
+              + [{"phrase": douane[0][0], "score": 40}, {"phrase": douane[1][0], "score": 50},
+                 {"phrase": "Ta phrase à toi", "score": 0}])
+    assert moyennes_par_theme(essais) == [("douane", 45.0, 2), ("banque", 72.0, 10)]   # les 10 derniers seulement
+    assert moyennes_par_theme([]) == []
+    assert set(DU_THEME) == set(THEMES_ATELIER)
+    assert all(theme_atelier(f"apprends-moi le darija {DU_THEME[t]}") == t for t in THEMES_ATELIER)

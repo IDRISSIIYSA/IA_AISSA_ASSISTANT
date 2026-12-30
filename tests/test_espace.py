@@ -2647,3 +2647,26 @@ def test_l_eleve_choisit_sa_phrase_a_travailler(tmp_path, monkeypatch):
     atelier = [e for e in dernier.get("elements", []) if e.get("type") == "atelier"]
     assert atelier and atelier[0]["phrase"] == "wach kayn chi bank 9rib" and atelier[0]["langue"] == "Darija"
     assert atelier[0]["suivi"] and dernier["texte"].startswith("Ta phrase, en Darija")
+
+
+def test_atelier_affiche_la_moyenne_par_theme(tmp_path, monkeypatch):
+    """Séance du 30/12/2026 : sous l'atelier noté, la moyenne par thème et le thème à travailler."""
+    import json
+    from streamlit.testing.v1 import AppTest
+    from ia_aissa.langues import phrases_du_theme
+    from ia_aissa.memoire import Memoire
+    from ia_aissa import partage
+    monkeypatch.setenv("MEMOIRE_URL", f"sqlite:///{tmp_path / 'm.db'}")
+    partage.memoire.clear()             # mémoire mise en cache par un test précédent : l'appli lira bien celle-ci
+    mem = Memoire(f"sqlite:///{tmp_path / 'm.db'}")
+    for i, (theme, score) in enumerate([("banque", 70), ("banque", 74), ("douane", 45)]):
+        mem.definir_reglage(f"prononciation:Aissa:{1_700_000_000_000 + i}", json.dumps(
+            {"langue": "Darija", "score": score, "phrase": phrases_du_theme(theme)[i % 2][0]}))
+    at = AppTest.from_file(str(RACINE / "controle_gestion_ia.py"), default_timeout=300)
+    at.session_state["utilisateur"] = at.session_state["authentifie"] = "Aissa"
+    at.run()
+    at.chat_input[0].set_value("apprends-moi le darija").run()
+    assert not at.exception
+    ligne = [c.value for c in at.caption if c.value.startswith("Par thème")]
+    assert ligne == ["Par thème (derniers essais) : douane 45/100 (1 essai) · banque 72/100 (2 essais) — à travailler : "
+                     "douane (« apprends-moi le darija de la douane »)."]

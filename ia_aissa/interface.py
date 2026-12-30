@@ -873,6 +873,12 @@ def afficher_element(e, cle):
             if difficiles:
                 st.caption("Vos mots difficiles : " + ", ".join(f"{m} ({n}×)" for m, n in difficiles)
                            + " — demandez « mes mots difficiles » pour une série rien qu'avec eux.")
+            from .langues import DU_THEME, moyennes_par_theme
+            themes = moyennes_par_theme(essais)
+            if len(themes) > 1:                    # plusieurs thèmes essayés : lequel travailler
+                st.caption("Par thème (derniers essais) : " + " · ".join(
+                    f"{t} {m:.0f}/100 ({n} essai{'s' if n > 1 else ''})" for t, m, n in themes)
+                           + f" — à travailler : {themes[0][0]} (« apprends-moi le darija {DU_THEME[themes[0][0]]} »).")
             if len(scores) > 1:
                 st.line_chart(pd.DataFrame({"Score": scores}, index=pd.RangeIndex(1, len(scores) + 1, name="Essai")),
                               y_label="Score / 100")

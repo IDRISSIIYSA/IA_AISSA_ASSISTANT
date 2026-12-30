@@ -147,6 +147,24 @@ def phrases_du_theme(theme):
     return PHRASES_PRO_DARIJA[debut:fin]
 
 
+DU_THEME = {"bureau": "du bureau", "banque": "de la banque", "administration": "de l'administration",
+            "douane": "de la douane"}   # « apprends-moi le darija de la douane »
+ESSAIS_PAR_THEME = 10          # la moyenne d'un thème porte sur ses 10 derniers essais : le niveau d'aujourd'hui
+
+
+def moyennes_par_theme(essais, recents=ESSAIS_PAR_THEME):
+    """La moyenne des derniers essais de chaque thème de l'atelier : [(thème, moyenne, nombre d'essais)], le plus
+    faible d'abord (celui à travailler). Les thèmes jamais essayés et les phrases hors thème (série de mots
+    difficiles, phrase de l'élève) ne comptent pas."""
+    theme_de = {p: t for t in THEMES_ATELIER for p, _ in phrases_du_theme(t)}
+    par_theme = {}
+    for e in essais:
+        if e.get("phrase") in theme_de:
+            par_theme.setdefault(theme_de[e["phrase"]], []).append(e["score"])
+    moyennes = [(t, sum(s[-recents:]) / len(s[-recents:]), len(s[-recents:])) for t, s in par_theme.items()]
+    return sorted(moyennes, key=lambda x: (x[1], x[0]))
+
+
 def phrase_a_travailler(essais, phrases=None, rng=None):
     """Répétition espacée : la phrase dont le score récent (moyenne des 2 derniers essais) est le plus faible ; une
     phrase jamais essayée compte pour SCORE_INCONNU ; la phrase qui vient d'être essayée attend son tour.
