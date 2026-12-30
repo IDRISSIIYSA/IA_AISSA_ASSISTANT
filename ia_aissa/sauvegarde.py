@@ -526,6 +526,39 @@ def noter_bibliotheque(memoire, aujourdhui=None, index_mo=None):
     return point
 
 
+JOURS_ALERTE_SEUIL = 30        # seuil prévu à moins de 30 jours : avertissement jaune dans l'administration
+
+
+def jours_avant_seuil(points, seuil=SEUIL_PASSAGES, fenetre_jours=30):
+    """Nombre de jours avant le seuil de passages au rythme récent (même calcul que prevision_seuil) : 0 s'il est
+    déjà atteint, None sans prévision (trop peu de jours, ou bibliothèque qui ne grandit pas)."""
+    import statistics
+    if not points:
+        return None
+    if points[-1]["passages"] >= seuil:
+        return 0
+    dernier = date.fromisoformat(points[-1]["jour"])
+    recents = [p for p in points if (dernier - date.fromisoformat(p["jour"])).days < fenetre_jours]
+    if len(recents) < 3:
+        return None
+    jours = [(date.fromisoformat(p["jour"]) - dernier).days for p in recents]
+    pente, origine = statistics.linear_regression(jours, [p["passages"] for p in recents])
+    return round((seuil - origine) / pente) if pente > 0 else None
+
+
+def avertissement_seuil(points, seuil=SEUIL_PASSAGES, alerte=JOURS_ALERTE_SEUIL):
+    """L'avertissement à montrer quand le seuil est atteint ou prévu à moins de `alerte` jours, sinon None."""
+    jours = jours_avant_seuil(points, seuil)
+    nombre = f"{seuil:,}".replace(",", " ")
+    if jours is None or jours >= alerte:
+        return None
+    if jours <= 0:
+        return (f"⚠️ Mémoire du serveur : le seuil de {nombre} passages est atteint. Pensez à borner la bibliothèque "
+                "(voir « Santé du serveur »).")
+    return (f"⚠️ Mémoire du serveur : au rythme actuel, le seuil de {nombre} passages sera atteint dans {jours} jour"
+            f"{'s' if jours > 1 else ''}. Pensez à borner la bibliothèque avant (voir « Santé du serveur »).")
+
+
 def prevision_seuil(points, seuil=SEUIL_PASSAGES, fenetre_jours=30):
     """Date à laquelle le seuil de passages serait atteint au rythme des `fenetre_jours` derniers jours (droite des
     moindres carrés, au moins 3 jours), ou un message s'il est déjà dépassé ou si la bibliothèque ne grandit pas."""

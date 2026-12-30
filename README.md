@@ -458,7 +458,7 @@ toutes les tables (JSON compressé ; restauration dans une base vide en ligne de
 montre (avec la courbe heure par heure de la mémoire sur 14 jours et une alerte quand elle monte vers la saturation ;
 l'alerte allumée, IA AISSA libère d'abord seule les cerveaux les moins utilisés, puis l'index de lecture, avant tout redémarrage)
 mémoire, disque, modules chargés, index de lecture (passages et mémoire estimée) et passages gardés (lus
-sur le web ou donnés) ; au-delà de 60 000 passages, un avertissement apparaît (rien n'est oublié sans décision). Un point par jour (passages,
+sur le web ou donnés) ; au-delà de 60 000 passages, un avertissement apparaît (rien n'est oublié sans décision), et dès que ce seuil est prévu à moins de 30 jours au rythme récent, un avertissement jaune le dit en haut du tableau de bord. Un point par jour (passages,
 mémoire de l'index) trace la croissance de la bibliothèque et la date prévue du seuil, au rythme des 30 derniers jours. Sur un serveur dédié, deploy/sauvegarde.sh fait chaque
 nuit un pg_dump (30 jours gardés).
 Sauvegarde automatique hebdomadaire vers un stockage objet compatible S3 (AWS S3, Neon Object Storage, R2…) : ajoutez

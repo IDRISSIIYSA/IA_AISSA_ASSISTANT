@@ -129,7 +129,13 @@ def tableau_de_bord(mem):
                            "Cause": p.get("cause") or "", "Recopié (conversations, messages)":
                            ", ".join(map(str, p["recopie"])) if isinstance(p.get("recopie"), list)
                            else str(p.get("recopie") or "")} for p in pannes], hide_index=True, width="stretch")
-    with st.expander("🩺 Santé du serveur", expanded=etat_serveur[0].startswith("⚠️") or bool(tendance_memoire)):
+    from .sauvegarde import avertissement_seuil
+    jours_biblio = courbe_bibliotheque(mem)          # lue une fois : avertissement et courbe
+    alerte_seuil = avertissement_seuil(jours_biblio)
+    if alerte_seuil:                                  # seuil prévu à moins de 30 jours : visible sans ouvrir la Santé
+        st.warning(alerte_seuil)
+    with st.expander("🩺 Santé du serveur", expanded=etat_serveur[0].startswith("⚠️") or bool(tendance_memoire)
+                     or bool(alerte_seuil)):
         st.markdown("\n".join(f"- {l}" for l in etat_serveur))
         if len(points) > 1:
             courbe = pd.DataFrame(points)
@@ -138,7 +144,7 @@ def tableau_de_bord(mem):
                        "(une chute du processus = un redémarrage).")
             st.line_chart(courbe.set_index("heure")[["processus_mo", "libre_mo"]].rename(
                 columns={"processus_mo": "Processus", "libre_mo": "Libre sur le serveur"}))
-        jours = courbe_bibliotheque(mem)
+        jours = jours_biblio
         if jours:
             prevision = prevision_seuil(jours)
             st.caption("Bibliothèque, un point par jour : passages en mémoire (dont lus seule sur le web) et mémoire de "

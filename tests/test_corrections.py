@@ -1322,6 +1322,15 @@ def test_bibliotheque_un_point_par_jour_et_date_du_seuil(tmp_path):
     assert SV.prevision_seuil(points[:2]) is None                                  # trop peu de jours
     assert "ne grandit pas" in SV.prevision_seuil([{**p, "passages": 50_000} for p in points])
     assert "déjà atteint" in SV.prevision_seuil([{**points[-1], "passages": 61_000}])
+    # séance du 30/12/2026 : avertissement jaune quand le seuil est prévu à moins de 30 jours (ici 6 jours)
+    assert SV.jours_avant_seuil(points) == 6 and SV.jours_avant_seuil(points[:2]) is None
+    assert SV.avertissement_seuil(points) == ("⚠️ Mémoire du serveur : au rythme actuel, le seuil de 60 000 passages "
+                                              "sera atteint dans 6 jours. Pensez à borner la bibliothèque avant (voir "
+                                              "« Santé du serveur »).")
+    lent = [{**p, "passages": 10_000 + 100 * i} for i, p in enumerate(points)]         # 496 jours : pas d'alerte
+    assert SV.jours_avant_seuil(lent) > 30 and SV.avertissement_seuil(lent) is None
+    assert "est atteint" in SV.avertissement_seuil([{**points[-1], "passages": 61_000}])
+    assert SV.avertissement_seuil([{**p, "passages": 50_000} for p in points]) is None   # ne grandit pas
 
 
 def test_stockage_garde_8_sauvegardes_et_relecture_mensuelle(tmp_path):
@@ -1395,3 +1404,27 @@ def test_alerte_memoire_libere_d_abord_ce_qui_se_reconstruit(tmp_path, monkeypat
     assert c["gagne_mo"] == 80 and SV.derniere_liberation(mem) == c
     assert "index de lecture (440 → 360 Mo)" in SV.phrase_liberation(c) and "80 Mo rendus" in SV.phrase_liberation(c)
     assert "redémarrage conseillé" in SV.phrase_liberation({"t": 1_800_030_000, "etapes": [], "gagne_mo": 0})
+
+
+def test_tableau_de_bord_avertit_du_seuil_proche(tmp_path, monkeypatch):
+    """Séance du 30/12/2026 : le tableau de bord montre l'avertissement jaune quand le seuil de passages est prévu à
+    moins de 30 jours, et ouvre « Santé du serveur »."""
+    import datetime
+    from streamlit.testing.v1 import AppTest
+    from ia_aissa import sauvegarde as SV
+    jour = datetime.date(2026, 12, 9)
+    points = [{"jour": (jour + datetime.timedelta(days=i)).isoformat(), "passages": 50_000 + 1_000 * i, "web": 0,
+               "index_mo": None} for i in range(5)]
+    monkeypatch.setattr(SV, "courbe_bibliotheque", lambda mem: points)
+    monkeypatch.setenv("URL_TEST_SEUIL", f"sqlite:///{tmp_path / 'm.db'}")
+
+    def page():
+        import os
+        from ia_aissa.espace_admin import tableau_de_bord
+        from ia_aissa.memoire import Memoire
+        tableau_de_bord(Memoire(os.environ["URL_TEST_SEUIL"]))
+    at = AppTest.from_function(page, default_timeout=120).run()
+    assert not at.exception
+    assert any("sera atteint dans 6 jours" in w.value for w in at.warning)
+    sante = [e for e in at.expander if e.label == "🩺 Santé du serveur"]
+    assert sante and sante[0].proto.expanded
