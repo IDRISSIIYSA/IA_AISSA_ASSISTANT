@@ -1417,6 +1417,8 @@ def test_tableau_de_bord_avertit_du_seuil_proche(tmp_path, monkeypatch):
                "index_mo": None} for i in range(5)]
     monkeypatch.setattr(SV, "courbe_bibliotheque", lambda mem: points)
     monkeypatch.setenv("URL_TEST_SEUIL", f"sqlite:///{tmp_path / 'm.db'}")
+    from ia_aissa import lecture
+    monkeypatch.setattr(lecture, "DEMARRAGE_INDEX", {"mode": "relu", "duree_s": 0.8, "passages": 40_000, "chemin": None})
 
     def page():
         import os
@@ -1428,3 +1430,5 @@ def test_tableau_de_bord_avertit_du_seuil_proche(tmp_path, monkeypatch):
     assert any("sera atteint dans 6 jours" in w.value for w in at.warning)
     sante = [e for e in at.expander if e.label == "🩺 Santé du serveur"]
     assert sante and sante[0].proto.expanded
+    assert any("Index de lecture au démarrage : relu du disque en 0,8 s (40 000 passages" in m.value
+               for m in sante[0].markdown)                                    # séance du 30/12/2026

@@ -136,7 +136,9 @@ def tableau_de_bord(mem):
         st.warning(alerte_seuil)
     with st.expander("🩺 Santé du serveur", expanded=etat_serveur[0].startswith("⚠️") or bool(tendance_memoire)
                      or bool(alerte_seuil)):
-        st.markdown("\n".join(f"- {l}" for l in etat_serveur))
+        from .lecture import ligne_index_au_demarrage
+        index_demarrage = ligne_index_au_demarrage()
+        st.markdown("\n".join(f"- {l}" for l in etat_serveur + ([index_demarrage] if index_demarrage else [])))
         if len(points) > 1:
             courbe = pd.DataFrame(points)
             courbe["heure"] = pd.to_datetime(courbe["t"], unit="s")

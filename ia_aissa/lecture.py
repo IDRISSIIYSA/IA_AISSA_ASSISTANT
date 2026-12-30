@@ -237,6 +237,32 @@ class Index:
 
 _INDEX = {}
 _VERROU_INDEX = threading.Lock()
+# Au démarrage du processus, comment l'index a été obtenu (relu du disque ou rebâti), noté une seule fois : affiché
+# dans « Santé du serveur » (séance du 30/12/2026)
+DEMARRAGE_INDEX = {}
+
+
+def _noter_demarrage(mode, debut, idx, chemin):
+    if not DEMARRAGE_INDEX:
+        DEMARRAGE_INDEX.update(mode=mode, duree_s=round(time.time() - debut, 2), passages=len(idx.meta),
+                               chemin=str(chemin) if chemin else None, quand=time.time())
+
+
+def ligne_index_au_demarrage(etat=None):
+    """« Index de lecture au démarrage : relu du disque en 0,8 s (40 000 passages, fichier de 85 Mo) », ou None si
+    l'index n'a pas encore servi depuis le démarrage. La taille est lue au moment de l'affichage : un index rebâti est
+    sauvé en arrière-plan."""
+    import os
+    etat = DEMARRAGE_INDEX if etat is None else etat
+    if not etat:
+        return None
+    mode = "relu du disque" if etat["mode"] == "relu" else "rebâti (aucun fichier valable sur le disque)"
+    passages = f"{etat['passages']:,}".replace(",", " ")
+    chemin = etat.get("chemin")
+    taille = (f", fichier de {os.path.getsize(chemin) / 1e6:.1f} Mo".replace(".", ",") if chemin and os.path.exists(chemin)
+              else ", pas encore sauvé sur le disque" if chemin else ", sans fichier (pas de base persistante)")
+    duree = f"{etat['duree_s']:.1f}".replace(".", ",")
+    return f"Index de lecture au démarrage : {mode} en {duree} s ({passages} passages{taille})."
 
 
 def liberer_index():
@@ -315,9 +341,11 @@ def index(memoire, utilisateur=None):
         lecteur = memoire.textes_passages if hasattr(memoire, "textes_passages") else None
         chemin, cle_disque = fichier_index(memoire, visibles)
         idx = _INDEX.get("index")
+        debut = time.time()
         if (_INDEX.get("cle") != cle or idx is None) and chemin and lecteur is not None:
             idx = Index.charger(chemin, cle_disque, lecteur=lecteur)   # après un redémarrage : relu en un instant
             if idx is not None:
+                _noter_demarrage("relu", debut, idx, chemin)
                 idx.sauve_a = len(idx.meta)
                 _INDEX.update(cle=cle, signature=None, index=idx)
         if _INDEX.get("cle") == cle and idx is not None and mettre_a_jour(idx, memoire, visibles):
@@ -328,6 +356,7 @@ def index(memoire, utilisateur=None):
         flux = memoire.iter_passages(visibles) if hasattr(memoire, "iter_passages") else memoire.passages(visibles)
         _INDEX.update(cle=cle, signature=None, index=None)  # l'ancien index est libéré avant d'en bâtir un nouveau
         idx = Index(flux, lecteur=lecteur)
+        _noter_demarrage("rebati", debut, idx, chemin)
         _INDEX.update(cle=cle, signature=signature, index=idx)
         if chemin and lecteur is not None:
             _sauver_en_fond(idx, chemin, cle_disque)

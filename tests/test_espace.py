@@ -1384,14 +1384,27 @@ def test_index_garde_sur_disque_relu_apres_redemarrage(tmp_path, monkeypatch):
         mem.garder_passages("IA AISSA", f"Livre {i}", [f"Chapitre {i} : la ville numéro {i} et son souk."])
     mem.garder_passages("IA AISSA", "Maroc", ["Le Maroc a pour capitale Rabat, au bord de l'Atlantique."])
     lecture._INDEX.clear()
+    lecture.DEMARRAGE_INDEX.clear()
     lecture.index(mem)
     chemin, cle = lecture.fichier_index(mem, None)
     assert chemin.startswith(str(tmp_path)) and "sqlite" not in chemin and Path(chemin).exists()
+    # séance du 30/12/2026 : « Santé du serveur » dit comment l'index a été obtenu au démarrage
+    ligne = lecture.ligne_index_au_demarrage()
+    assert ligne.startswith("Index de lecture au démarrage : rebâti (aucun fichier valable sur le disque) en ")
+    assert "(31 passages, fichier de " in ligne and ligne.endswith(" Mo).")
+    lecture.index(mem)
+    assert lecture.ligne_index_au_demarrage() == ligne                         # noté une seule fois par démarrage
     lecture._INDEX.clear()                                                     # redémarrage du serveur
+    lecture.DEMARRAGE_INDEX.clear()
     mem.garder_passages("IA AISSA", "Koutoubia", ["La Koutoubia de Marrakech a été construite par les Almohades."])
     mem.garder_passages("IA AISSA", "Livre 3", ["Chapitre relu sur les tanneries de Fès."])
     idx = lecture.index(mem)
     assert idx.sauve_a == 31 and len(idx) == 32 and len(idx.morts) == 1        # relu (31) puis rattrapé, pas rebâti
+    assert lecture.ligne_index_au_demarrage().startswith("Index de lecture au démarrage : relu du disque en ")
+    assert lecture.ligne_index_au_demarrage({}) is None
+    assert lecture.ligne_index_au_demarrage({"mode": "rebati", "duree_s": 2.5, "passages": 12000, "chemin": None}) == \
+        "Index de lecture au démarrage : rebâti (aucun fichier valable sur le disque) en 2,5 s (12 000 passages, sans " \
+        "fichier (pas de base persistante))."
     neuf = lecture.Index(mem.iter_passages(), lecteur=mem.textes_passages)
     for q in ["capitale du Maroc", "Koutoubia Almohades", "tanneries Fès", "souk numéro 7"]:
         assert [r["id"] for r in idx.chercher(q, n=5)] == [r["id"] for r in neuf.chercher(q, n=5)]

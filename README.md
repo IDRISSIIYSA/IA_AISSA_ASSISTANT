@@ -310,7 +310,7 @@ Avec une clé API, la rumination et l'étude des lacunes passent par le grand mo
 ## Mémoire de lecture : elle répond avec ce qu'elle a lu (`ia_aissa/lecture.py`)
 
 Chaque livre ou document lu (CGI, codes, cours…) est gardé **mot pour mot**, en passages de ~900 caractères, dans la
-base de données. Pour une question, un index BM25 (inversé et compact : environ 90 Mo pour 40 000 passages) retrouve les passages (bâti une fois, puis enrichi des seuls nouveaux passages ; avec la base persistante, gardé sur disque en fichier numpy compressé dans le dossier temporaire du serveur et relu en moins d'une seconde après un redémarrage, puis rattrapé des passages ajoutés ou supprimés), elle cite les phrases exactes et le document
+base de données. Pour une question, un index BM25 (inversé et compact : environ 90 Mo pour 40 000 passages) retrouve les passages (bâti une fois, puis enrichi des seuls nouveaux passages ; avec la base persistante, gardé sur disque en fichier numpy compressé dans le dossier temporaire du serveur et relu en moins d'une seconde après un redémarrage, puis rattrapé des passages ajoutés ou supprimés ; « Santé du serveur » dit s'il a été relu ou rebâti au dernier démarrage, en combien de temps, et la taille du fichier), elle cite les phrases exactes et le document
 (« D'après mes lectures : **CGI_2026.pdf** … »). Plusieurs éditions (CGI 2021, CGI 2026) : un extrait par document
 pour comparer, filtré sur les années de la question. Ses lectures passent avant les connaissances écrites dans son
 code, qui sont signalées « connaissance intégrée ». Un passage qui ne partage qu'une famille de mots avec une
