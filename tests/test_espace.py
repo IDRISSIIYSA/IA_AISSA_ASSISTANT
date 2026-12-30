@@ -2683,3 +2683,43 @@ def test_atelier_affiche_la_moyenne_par_theme(tmp_path, monkeypatch):
     ligne = [c.value for c in at.caption if c.value.startswith("Par thème")]
     assert ligne == ["Par thème (derniers essais) : douane 45/100 (1 essai) · banque 72/100 (2 essais) — à travailler : "
                      "douane (« apprends-moi le darija de la douane »)."]
+
+
+def test_nettoyer_les_fichiers_d_index_inutilises(tmp_path, monkeypatch):
+    """Séance du 30/12/2026 : les fichiers d'index qui n'ont servi depuis 7 jours (autre base, autre visibilité,
+    enregistrement interrompu) sont effacés, une fois par jour ; celui qui sert et les autres fichiers restent."""
+    import os
+    import tempfile
+    import time
+    from ia_aissa import lecture
+    from ia_aissa.memoire import Memoire
+    dossier = tmp_path / "ia_aissa_index"
+    dossier.mkdir()
+    vieux = time.time() - 8 * 86400
+    for nom in ["index_ancienne_base.npz", "index_visiteur_parti.npz", "index_x.npz.123.tmp.npz",
+                "index_recent.npz", "autre_fichier.txt"]:
+        (dossier / nom).write_bytes(b"x")
+    for nom in ["index_ancienne_base.npz", "index_visiteur_parti.npz", "index_x.npz.123.tmp.npz", "autre_fichier.txt"]:
+        os.utime(dossier / nom, (vieux, vieux))
+    assert sorted(lecture.nettoyer_index(str(dossier))) == ["index_ancienne_base.npz", "index_visiteur_parti.npz",
+                                                            "index_x.npz.123.tmp.npz"]
+    assert sorted(os.listdir(dossier)) == ["autre_fichier.txt", "index_recent.npz"]
+    assert lecture.nettoyer_index(str(dossier / "absent")) == []
+    # dans fichier_index : le fichier qui sert est rafraîchi, jamais effacé ; le nettoyage passe une fois par jour
+    monkeypatch.setattr(tempfile, "gettempdir", lambda: str(tmp_path))
+    mem = Memoire(f"sqlite:///{tmp_path / 'm.db'}")
+    mem.persistante = True
+    chemin, _ = lecture.fichier_index(mem, None)
+    open(chemin, "wb").write(b"x")
+    os.utime(chemin, (vieux, vieux))
+    (dossier / "index_oublie.npz").write_bytes(b"x")
+    os.utime(dossier / "index_oublie.npz", (vieux, vieux))
+    lecture._NETTOYAGE.clear()
+    assert lecture.fichier_index(mem, None)[0] == chemin
+    assert os.path.exists(chemin) and time.time() - os.path.getmtime(chemin) < 60
+    assert lecture._NETTOYAGE["effaces"] == ["index_oublie.npz"]
+    (dossier / "index_demain.npz").write_bytes(b"x")
+    os.utime(dossier / "index_demain.npz", (vieux, vieux))
+    lecture.fichier_index(mem, None)
+    assert (dossier / "index_demain.npz").exists()                    # déjà nettoyé aujourd'hui
+    lecture._NETTOYAGE.clear()

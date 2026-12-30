@@ -292,7 +292,46 @@ def fichier_index(memoire, visibles):
         os.makedirs(dossier, exist_ok=True)
     except OSError:
         return None, ""
-    return os.path.join(dossier, f"index_{cle}.npz"), cle
+    chemin = os.path.join(dossier, f"index_{cle}.npz")
+    try:
+        if os.path.exists(chemin):
+            os.utime(chemin)                    # servi aujourd'hui : il ne sera pas effacé par nettoyer_index
+    except OSError:
+        pass
+    aujourd_hui = time.strftime("%Y-%m-%d")
+    if _NETTOYAGE.get("jour") != aujourd_hui:     # une fois par jour et par processus
+        _NETTOYAGE["jour"] = aujourd_hui
+        _NETTOYAGE["effaces"] = nettoyer_index(dossier, garder=chemin)
+    return chemin, cle
+
+
+JOURS_INDEX_INUTILISE = 7
+_NETTOYAGE = {}
+
+
+def nettoyer_index(dossier, garder=None, jours=JOURS_INDEX_INUTILISE, maintenant=None):
+    """Efface du dossier des index les fichiers qui n'ont servi à aucune base ni à aucune visibilité depuis `jours`
+    jours (ancienne adresse de base, visiteur parti) et les restes d'enregistrements interrompus : le dossier
+    temporaire du serveur ne grossit pas sans fin (séance du 30/12/2026). Seuls « index_*.npz » et « *.tmp.npz » de ce
+    dossier sont touchés, jamais `garder`. Renvoie les noms effacés."""
+    import os
+    maintenant = time.time() if maintenant is None else maintenant
+    effaces = []
+    try:
+        noms = os.listdir(dossier)
+    except OSError:
+        return effaces
+    for nom in noms:
+        chemin = os.path.join(dossier, nom)
+        if not (nom.startswith("index_") and nom.endswith(".npz")) or chemin == garder:
+            continue
+        try:
+            if maintenant - os.path.getmtime(chemin) > jours * 86400:
+                os.remove(chemin)
+                effaces.append(nom)
+        except OSError:                          # effacé par un autre processus entre-temps
+            pass
+    return effaces
 
 
 def _sauver_en_fond(idx, chemin, cle):
