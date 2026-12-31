@@ -48,6 +48,36 @@ ARTICLES = {
     "236": "Dégrèvements, remises et modérations", "241": "Restitution en matière de droits d'enregistrement",
     "241 bis": "Restitution en matière d'impôt sur le revenu", "247": "Dates d'effet et dispositions transitoires",
 }
+# Séance du 31/12/2026 : intitulés relus dans le même PDF officiel (CGI 2026, DGI), un par un, pour les articles les
+# plus souvent demandés qui manquaient ; entre parenthèses, l'impôt quand l'intitulé seul est ambigu.
+ARTICLES_VERIFIES_LE_31_12_2026 = {
+    "3": "Personnes exclues du champ d'application (IS)", "5": "Territorialité (IS)", "6": "Exonérations (IS)",
+    "7": "Conditions d'exonération (IS)", "8": "Résultat fiscal (IS)", "9": "Produits imposables (IS)",
+    "11": "Charges non déductibles (IS)", "12": "Déficit reportable (IS)", "24": "Exonérations (IR)",
+    "26": "Détermination du revenu global imposable des personnes physiques membres de groupements",
+    "30": "Définition des revenus professionnels",
+    "31": "Exonérations, abattement et réduction d'impôt (revenus professionnels)",
+    "32": "Régimes de détermination du revenu net professionnel", "38": "Détermination du résultat net simplifié",
+    "40": "Contribution professionnelle unique : détermination de la base imposable",
+    "41": "Contribution professionnelle unique : conditions d'application",
+    "42 ter": "Auto-entrepreneur : conditions d'application", "56": "Définition des revenus salariaux et assimilés",
+    "60": "Abattement forfaitaire (pensions et rentes viagères)",
+    "66": "Définition des revenus et profits de capitaux mobiliers",
+    "67": "Fait générateur de l'impôt (revenus et profits de capitaux mobiliers)",
+    "68": "Exonérations (revenus et profits de capitaux mobiliers)", "90": "Opérations imposables par option (TVA)",
+    "91": "Exonérations sans droit à déduction (TVA)", "92": "Exonérations avec droit à déduction (TVA)",
+    "96": "Détermination de la base imposable (TVA)", "102": "Régime des biens amortissables (TVA)",
+    "103": "Remboursement (TVA)", "104": "Montant de la taxe déductible ou remboursable (TVA)",
+    "112": "Contenu de la déclaration et des pièces annexes (TVA)",
+    "127": "Actes et conventions imposables (enregistrement)", "129": "Exonérations (enregistrement)",
+    "130": "Conditions d'exonération (enregistrement)", "135": "Droit fixe (enregistrement)",
+    "137": "Obligations des notaires, des adoul, des cadi chargés du taoutiq et des secrétaires greffiers",
+    "146": "Pièces justificatives de dépenses", "212": "Vérification de comptabilité",
+    "220": "Procédure normale de rectification des impositions",
+    "228": "Taxation d'office pour défaut de déclaration ou de présentation d'actes et de conventions",
+    "232": "Dispositions générales relatives aux délais de prescription",
+}
+ARTICLES.update(ARTICLES_VERIFIES_LE_31_12_2026)
 
 
 def livre_de(numero):
@@ -64,7 +94,9 @@ def article(numero):
     titre = ARTICLES.get(numero)
     if titre is None:
         return None
-    return f"Article {numero} du CGI (édition 2026, {livre_de(numero).lower()}) : {titre}."
+    livre = livre_de(numero)
+    livre = "l" + livre[1:] if livre.startswith("Livre I") and not livre.startswith("Livre premier") else livre.lower()
+    return f"Article {numero} du CGI (édition 2026, {livre}) : {titre}."   # « livre II », « livre premier »
 
 
 _NUMERO = r"(\d{1,3}(?:\s+(?:bis|ter))?)\b"
@@ -136,5 +168,6 @@ def reponse_article(texte, memoire=None, utilisateur=None):
     else:
         lignes.append("_Je n'ai pas encore lu le texte de cet article : dépose le PDF du CGI 2026 dans ma bibliothèque "
                       "pour que je le cite mot pour mot._")
-    lignes.append(f"Texte officiel : [CGI 2026 (DGI, PDF)]({ADRESSE}) — intitulé vérifié le {VERIFIE_LE}.")
+    verifie = "31/12/2026" if numero in ARTICLES_VERIFIES_LE_31_12_2026 else VERIFIE_LE
+    lignes.append(f"Texte officiel : [CGI 2026 (DGI, PDF)]({ADRESSE}) — intitulé vérifié le {verifie}.")
     return "\n\n".join(lignes), [s for s, _ in lus] or [SOURCE]

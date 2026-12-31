@@ -1074,6 +1074,13 @@ def test_articles_du_cgi_cites_existent_dans_l_edition_2026():
             assert "art. 41, 73-III" not in ligne
     assert "abrogé" in CGI.article("98") and CGI.livre_de("210") == "Livre II" and CGI.livre_de("42 bis") == "Livre premier"
     assert CGI.article("99").startswith("Article 99 du CGI (édition 2026, livre premier)")
+    # séance du 31/12/2026 : intitulés ajoutés (relus dans le PDF officiel), datés ; « livre II » garde ses majuscules
+    assert CGI.article("212") == "Article 212 du CGI (édition 2026, livre II) : Vérification de comptabilité."
+    assert CGI.article("42 ter").endswith("Auto-entrepreneur : conditions d'application.")
+    assert len(CGI.ARTICLES_VERIFIES_LE_31_12_2026) >= 30 and not set(CGI.ARTICLES_VERIFIES_LE_31_12_2026) & CGI.ABROGES
+    texte, _ = CGI.reponse_article("que dit l'article 232 du CGI ?")
+    assert "Dispositions générales relatives aux délais de prescription" in texte and "vérifié le 31/12/2026" in texte
+    assert "vérifié le 21/11/2026" in CGI.reponse_article("article 99 du CGI")[0]
     from ia_aissa.decortiqueur import FICHES
     assert "ne leur prévoit plus de taux réduit" in str(FICHES)
 

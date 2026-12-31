@@ -428,7 +428,7 @@ et ceux de la TVA des produits de la réforme 2024-2026 (note circulaire DGI n°
 Cotisation minimale (CGI, art. 144-I-D) exercice par exercice de 2020 à 2026 (LF 2020, notes circulaires n° 732 et
 733, CGI 2026) : « cotisation minimale 2021 sur 2 000 000 DH » donne le taux, le montant et l'historique.
 
-Articles du CGI (`ia_aissa/cgi_2026.py`) : intitulé et livre de chaque article cité, vérifiés le 21/11/2026 dans le PDF
+Articles du CGI (`ia_aissa/cgi_2026.py`) : intitulé et livre de chaque article cité (90 articles : 50 vérifiés le 21/11/2026, 40 des plus demandés ajoutés le 31/12/2026), relus dans le PDF
 officiel de l'édition 2026 (numérotation inchangée ; l'article 98 est abrogé). Un test refuse toute citation d'un
 article absent ou abrogé. Dans le chat, « que dit l'article 99 du CGI ? » reçoit d'abord l'intitulé, le livre et le
 lien du PDF officiel, puis le début de l'article lu mot pour mot si le PDF du CGI 2026 est dans la bibliothèque.
