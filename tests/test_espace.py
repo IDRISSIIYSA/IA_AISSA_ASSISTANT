@@ -2760,3 +2760,28 @@ def test_la_voix_dit_la_bulle_et_ecouter_la_suite(tmp_path, monkeypatch):
     assert " ".join(dits).split()[:3] == extrait_a_lire(suite).split()[:3]       # la suite, cette fois
     assert at.session_state["parole"]["texte"] == parole["texte"]              # la bulle ne change pas
     I._VOIX_GARDEES.clear()
+
+
+def test_legendes_pilules_et_boutons_contraste_au_moins_4_5():
+    """Séance du 31/12/2026, mesuré dans Chromium (1200 et 390 px) : légendes #475569 (6,5:1 et plus), pilule du rôle
+    #0369a1 (5,2:1), indicateur de méta-conscience #0f172a (16:1). Corrigés : la pilule active « 💬 Chat avec IA
+    AISSA » (couleur principale #0284c7 : 3,4:1) et le texte blanc de « 🔊 Écouter IA AISSA » sur le haut clair de son
+    dégradé (#38bdf8 : 2,1:1)."""
+    import re as _re
+    from ia_aissa.avatar import avatar
+    from ia_aissa.interface import STYLE, contraste
+    from ia_aissa import voix
+    fonds = ("#ffffff", "#f7f9ff", "#e6f2fa")                  # champ blanc, page, teinte bleue des pilules
+    principale = _re.search(r'primaryColor = "(#[0-9a-f]{6})"', (RACINE / ".streamlit" / "config.toml").read_text())
+    legende = _re.search(r'stCaptionContainer"\] \{ color: (#[0-9a-f]{6})', STYLE).group(1)
+    role = _re.search(r'\.role \{[^}]*?color:(#[0-9a-f]{6})', STYLE).group(1)
+    for couleur in (principale.group(1), legende, role):
+        assert min(contraste(couleur, f) for f in fonds) >= 4.5, couleur
+    assert contraste("#ffffff", principale.group(1)) >= 4.5                # texte blanc des boutons principaux
+    page = avatar("Bonjour", None, "fr-FR", None, "image/png")
+    degrades = [d for source in (page, open(voix.__file__, encoding="utf-8").read()) for d in _re.findall(
+        r"linear-gradient\(180deg, ?(#[0-9a-f]{6}), ?(#[0-9a-f]{6})\)[^\"]*?color: ?#fff", source)]
+    assert len(degrades) == 2                                              # « Écouter IA AISSA » et l'atelier de voix
+    for degrade in degrades:
+        assert min(contraste("#ffffff", c) for c in degrade) >= 4.5, degrade
+    assert _re.search(r'id="ecouter"[^>]*linear-gradient\(180deg,(#[0-9a-f]{6})', page).group(1) == "#0369a1"

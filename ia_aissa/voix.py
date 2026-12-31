@@ -188,7 +188,7 @@ ATELIER_CSS = """
 .sens { font-size: 13.5px; color: #475569; margin-bottom: 8px; }
 button { font-size: 15px; padding: 7px 14px; margin: 3px 6px 3px 0; border-radius: 999px; cursor: pointer;
          border: 1px solid #cbd5e1; background: #fff; color: #0f172a; }
-button.principal { background: linear-gradient(180deg, #38bdf8, #0284c7); color: #fff; border: none; }
+button.principal { background: linear-gradient(180deg, #0369a1, #075985); color: #fff; border: none; }  /* blanc ≥ 5,9:1 */
 .resultat { font-size: 14px; margin-top: 8px; color: #334155; }
 .score { font-size: 22px; font-weight: 700; }
 .ok { color: #15803d; } .ko { color: #b91c1c; text-decoration: underline; cursor: pointer; }

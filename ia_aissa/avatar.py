@@ -263,7 +263,7 @@ def avatar(texte="", audio=None, code_voix="fr-FR", image=None, type_image="imag
     return f"""{_SCRIPT_COMMUN}{_STYLE}
 {meta}<div class="scene">{visage}{texte_bulle}</div>
 {REMONTER if en_haut else ""}
-<div style="margin-top:8px; text-align:center"><button id="ecouter" class="principal" style="display:none; border-radius:999px; padding:8px 18px; background:linear-gradient(180deg,#38bdf8,#0284c7); border:none; color:#fff; font-weight:600; box-shadow:0 4px 0 #075985, 0 8px 18px rgba(2,132,199,.3)">🔊 Écouter IA AISSA</button></div>
+<div style="margin-top:8px; text-align:center"><button id="ecouter" class="principal" style="display:none; border-radius:999px; padding:8px 18px; background:linear-gradient(180deg,#0369a1,#075985); border:none; color:#fff; font-weight:600; box-shadow:0 4px 0 #0c4a6e, 0 8px 18px rgba(2,132,199,.3)">🔊 Écouter IA AISSA</button></div>
 <script>
 const TEXTE = {js(sans_markdown(texte))}, VOIX = {js(code_voix)}, SON = {js(son)}, AUTO = {js(bool(lecture_auto))},
       VITESSE = {js(facteur_vitesse(vitesse))};   // voix du navigateur : même vitesse
