@@ -1439,3 +1439,44 @@ def test_tableau_de_bord_avertit_du_seuil_proche(tmp_path, monkeypatch):
     assert sante and sante[0].proto.expanded
     assert any("Index de lecture au démarrage : relu du disque en 0,8 s (40 000 passages" in m.value
                for m in sante[0].markdown)                                    # séance du 30/12/2026
+
+
+def test_article_du_code_du_travail_place_lien_puis_texte_lu(tmp_path):
+    """Séance du 31/12/2026 : « que dit l'article 53 du Code du travail ? » reçoit sa place dans le code (livre,
+    titre, chapitre, section ; les articles n'ont pas d'intitulé propre), relevée dans la version consolidée du
+    ministère de la Justice, le lien officiel, puis l'article lu s'il est dans la bibliothèque."""
+    from ia_aissa import code_travail as CT
+    from ia_aissa import lecture
+    from ia_aissa.espace import intention
+    from ia_aissa.memoire import Memoire
+    from ia_aissa.pensee import penser
+    for q, n in [("que dit l'article 53 du Code du travail ?", 53), ("article premier du code du travail", 1),
+                 ("Code du travail, art. 184", 184), ("art 350 du code du travail", 350), ("article 99 du CGI", None)]:
+        assert CT.numero_dans(q) == n and (intention(q) == "article_code_travail") == (n is not None), q
+    # repères connus : préavis 43, indemnité 52-53, durée 184, congé 231, ancienneté 350, SMIG 356, dernier 589
+    assert CT.place(43)[-1] == "Section III : Du délai de préavis"
+    assert CT.place(53)[-1] == "Section IV : De l'indemnité de licenciement"
+    assert CT.place(184)[1:] == ["Titre III : De la durée du travail", "Chapitre premier : De la durée normale du travail",
+                                 "Section I : Fixation de la durée"]
+    assert CT.place(231)[-1] == "Section I : De la durée du congé annuel payé"
+    assert CT.place(356)[-1] == "Section II : Du salaire minimum légal" and CT.place(350)[1] == "Titre V : Du salaire"
+    assert CT.place(589) == ["Livre VII : Dispositions finales"] and CT.place(590) == [] and CT.place(0) == []
+    assert all(t[0].isupper() and len(t) < 160 for _, _, t in CT.PLAN)
+    assert [p for p, _, _ in CT.PLAN] == sorted(p for p, _, _ in CT.PLAN)
+    r, sources = CT.reponse_article("que dit l'article 53 du Code du travail ?")
+    assert r.startswith("**Article 53 du Code du travail (loi n° 65-99)**") and "- Livre premier : Des conventions" in r
+    assert CT.ADRESSE in r and "31/12/2026" in r and "dépose le Code du travail" in r and sources == [CT.SOURCE]
+    assert "compte 589 articles" in CT.reponse_article("article 700 du code du travail")[0]
+    assert CT.reponse_article("que dit l'article 99 du CGI ?") is None
+    mem = Memoire(f"sqlite:///{tmp_path / 'm.db'}")
+    mem.garder_passages("IA AISSA", "code-du-travail.pdf", [
+        "Code du travail. Article 53 Le salarié a droit à une indemnité de licenciement calculée selon la durée.",
+        "Code du travail. Article 530 Les inspecteurs du travail sont chargés de veiller à l'application."])
+    mem.garder_passages("IA AISSA", "Statuts", ["Article 53 des statuts : assemblée générale annuelle."])
+    lecture._INDEX.clear()
+    r, sources = CT.reponse_article("que dit l'article 53 du Code du travail ?", mem, "IA AISSA")
+    assert "> Article 53 Le salarié a droit à une indemnité de licenciement" in r and "530" not in r
+    assert "statuts" not in r.lower() and sources == ["code-du-travail.pdf"]
+    reponse, etapes, confiance = penser("Que dit l'article 53 du Code du travail ?", mem, utilisateur="IA AISSA")
+    assert reponse.startswith("**Article 53 du Code du travail") and confiance >= .9
+    lecture._INDEX.clear()

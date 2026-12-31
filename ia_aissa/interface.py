@@ -1108,6 +1108,11 @@ def traiter(r, utilisateur, texte, fichiers):
         exacte = reponse_article(texte, mem, utilisateur)
         if exacte:                      # intitulé et lien vérifiés avant tout moteur, puis le texte lu
             return exacte[0], [], [{"outil": "pensee_propre", "entree": "article du CGI 2026"}], "comptable", "normal"
+    if voulu == "article_code_travail":
+        from .code_travail import reponse_article as article_du_travail
+        exacte = article_du_travail(texte, mem, utilisateur)
+        if exacte:                      # place dans le code (livre, titre, chapitre) et lien officiel, puis le texte lu
+            return exacte[0], [], [{"outil": "pensee_propre", "entree": "article du Code du travail"}], "juriste", "normal"
     if voulu == "heure":
         from .chrono import reponse_heure
         heure = reponse_heure(texte)

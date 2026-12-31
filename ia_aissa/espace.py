@@ -110,6 +110,8 @@ INTENTIONS = {
                                 r"déclaré)\b|\b(khallest|khlest|khellest|khallast|khlast|sallit|salit)\b", re.I),
     "article_cgi": re.compile(r"\bart(?:icle|\.)?\s*\d{1,3}(?:\s+(?:bis|ter))?\b[^?\n]{0,30}?\b(?:CGI|code\s+g[ée]n[ée]ral"
                              r"\s+des\s+imp[ôo]ts)\b|\bCGI,?\s*(?:l')?art(?:icle|\.)?\s*\d", re.I),
+    "article_code_travail": re.compile(r"\bart(?:icle|\.)?\s*(?:\d{1,3}|premier|1er)\b[^?\n]{0,20}?\bcode\s+du\s+"
+                                      r"travail\b|\bcode\s+du\s+travail,?\s*(?:l')?art(?:icle|\.)?\s*\d", re.I),
     "heure": re.compile(r"(quelle heure (est[- ]il|il est)|il est quelle heure|l'heure (qu'il est|actuelle|au maroc)|"
                         r"ch(h|ch)?al (f|fi) ssa3a|chhal ssa3a)", re.I),
     "comptes_courants": re.compile(r"comptes?\s+courants?\s+(d['’\s]\s*|des\s+)?associ", re.I),

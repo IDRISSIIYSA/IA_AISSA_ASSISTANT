@@ -435,6 +435,8 @@ lien du PDF officiel, puis le début de l'article lu mot pour mot si le PDF du C
 De même, « quels sont les taux de TVA en 2026 ? » (ou de l'IS, ou le barème de l'IR) reçoit le barème vérifié de l'année,
 avec sa base légale et ses sources, avant toute lecture ; une année non vérifiée est signalée, jamais inventée.
 
+Articles du Code du travail (`ia_aissa/code_travail.py`) : « que dit l'article 53 du Code du travail ? » reçoit la place de l'article dans le code (livre, titre, chapitre, section — les articles n'ont pas d'intitulé propre), relevée le 31/12/2026 dans la version consolidée du ministère de la Justice (adala.justice.gov.ma, au 26/10/2011, articles 1 à 589), le lien du texte officiel, puis l'article lu s'il est dans la bibliothèque ; il rappelle que des lois plus récentes ont pu en modifier le contenu.
+
 Rappel des échéances : dans « Mes impôts et déclarations (calendrier) », le bouton « 💾 Retenir mon profil » garde votre
 statut et vos chiffres ; demandez ensuite dans le chat « qu'est-ce que je dois payer ce mois-ci ? » (ou « chno khassni
 nkhalles ? ») : échéances du mois, montants estimés, base légale et prochaine échéance.
