@@ -1549,7 +1549,7 @@ def espace_visiteur():
         if suite:                       # réponse longue : la bulle s'arrête à une fin de phrase, la suite se déplie
             with st.expander("📖 Lire la suite"):
                 st.markdown(suite)
-                if r["vocal"] and not parole.get("voix_jeton"):
+                if r["vocal"]:          # toujours là : un clic remplace la voix qui arrive peut-être encore
                     st.button("🔊 Écouter la suite", key="ecouter_suite", on_click=faire_dire,
                               args=(parole, suite, parole.get("langue") or detecter_langue(suite)))
         if parole.get("voix_jeton"):
