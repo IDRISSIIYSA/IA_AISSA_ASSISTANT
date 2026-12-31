@@ -1180,7 +1180,8 @@ def test_bouton_ne_pas_attendre_la_voix(tmp_path, monkeypatch):
     I._VOIX_GARDEES.clear()
 
     def lente(texte, langue):
-        time.sleep(3)
+        if "TVA" in texte:             # la réponse : jamais finie pendant la relance, même sur une machine chargée
+            time.sleep(8)              # (le salut d'accueil, lui, ne doit pas échouer : deux échecs = « panne »)
         return b"ID3-voix"
     monkeypatch.setattr(I, "synthetiser", lente)
     at = AppTest.from_file(str(RACINE / "controle_gestion_ia.py"), default_timeout=300).run()
@@ -2723,3 +2724,39 @@ def test_nettoyer_les_fichiers_d_index_inutilises(tmp_path, monkeypatch):
     lecture.fichier_index(mem, None)
     assert (dossier / "index_demain.npz").exists()                    # déjà nettoyé aujourd'hui
     lecture._NETTOYAGE.clear()
+
+
+def test_la_voix_dit_la_bulle_et_ecouter_la_suite(tmp_path, monkeypatch):
+    """Séance du 31/12/2026 : la voix dit la même partie que la bulle (extrait_bulle) ; sous « 📖 Lire la suite »,
+    « 🔊 Écouter la suite » fait dire la suite à l'alien sans changer sa bulle."""
+    from streamlit.testing.v1 import AppTest
+    import ia_aissa.interface as I
+    from ia_aissa.avatar import extrait_bulle
+    from ia_aissa.parole import extrait_a_lire
+    monkeypatch.setenv("MEMOIRE_URL", f"sqlite:///{tmp_path / 'm.db'}")
+    monkeypatch.setattr(I, "_PANNE_VOIX", {"echecs": 0, "jusqu_a": 0.0})
+    I._VOIX_GARDEES.clear()
+    dits = []
+
+    def synthese(texte, langue):
+        dits.append(texte)
+        return b"ID3-" + str(len(dits)).encode()
+    monkeypatch.setattr(I, "synthetiser", synthese)
+    at = AppTest.from_file(str(RACINE / "controle_gestion_ia.py"), default_timeout=300).run()
+    dits.clear()                                                         # le salut d'accueil
+    at.chat_input[0].set_value("cotisation minimale 2021 sur 2 000 000 dh").run()
+    assert not at.exception
+    parole = at.session_state["parole"]
+    bulle, suite = extrait_bulle(parole["texte"])
+    assert suite                                                         # une réponse plus longue que la bulle
+    entendu = " ".join(dits)
+    assert entendu.split()[:4] == extrait_a_lire(bulle).split()[:4]
+    assert extrait_a_lire(suite).split()[-3] not in " ".join(entendu.split()[-3:])   # la voix s'arrête avec la bulle
+    dits.clear()
+    bouton = [b for b in at.button if b.label == "🔊 Écouter la suite"]
+    assert len(bouton) == 1
+    bouton[0].click().run()
+    assert not at.exception
+    assert " ".join(dits).split()[:3] == extrait_a_lire(suite).split()[:3]       # la suite, cette fois
+    assert at.session_state["parole"]["texte"] == parole["texte"]              # la bulle ne change pas
+    I._VOIX_GARDEES.clear()

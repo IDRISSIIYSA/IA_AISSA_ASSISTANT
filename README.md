@@ -173,7 +173,7 @@ Face à une formulation nouvelle, sa confiance baisse : l'assistante vérifie et
   des yeux, suit la souris du regard et bouge la bouche quand il parle ; en invention, décor cosmique et
   « QUANTUM FUSION ». Sans WebGL, l'alien dessiné en 2D s'affiche ; remplaçable par votre image (page 👋).
   Sa bulle garde environ 400 caractères, coupés à la fin d'une phrase ; une réponse plus longue se déplie sous
-  l'alien avec « 📖 Lire la suite ».
+  l'alien avec « 📖 Lire la suite ». La voix dit la même partie que la bulle ; la suite s'écoute avec « 🔊 Écouter la suite ».
 - **Reconnaissance** : il reconnaît les personnes autorisées à la caméra (OpenCV YuNet + SFace, sur le serveur ;
   seules les empreintes sont gardées, dans la mémoire) et les salue selon l'heure du Maroc. À « quelle heure est-il ? », il répond par l'heure légale du Maroc (GMT
   depuis le 20/09/2026) et la date du jour ; échéances, quotas et sauvegardes suivent aussi la date marocaine.

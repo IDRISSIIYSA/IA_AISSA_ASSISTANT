@@ -314,6 +314,17 @@ _VOIX_EN_COURS = {}                # jeton → {"audio", "fini", "debut"} : voix
 from .temps_voix import ATTENTE_MAX_VOIX_S  # noqa: E402  (12 s : au-delà, la voix du navigateur lit la réponse)
 
 
+def faire_dire(parole, texte, langue):
+    """Fait dire `texte` à l'alien, sans changer sa bulle : la voix se fabrique en arrière-plan et est lue dès qu'elle
+    est prête (« 🔊 La voix arrive… »), ou tout de suite en mode test. Sert à la réponse (la partie de la bulle) et
+    au bouton « 🔊 Écouter la suite » (séance du 31/12/2026)."""
+    jeton = lancer_voix(extrait_a_lire(texte), langue, vitesse_voix())
+    if jeton:
+        parole.update(nouveau=False, voix_jeton=jeton, audio=None)   # lue dès qu'elle est prête (relance séparée)
+    else:
+        parole.update(audio=_dire_mixte(extrait_a_lire(texte), langue, vitesse=vitesse_voix()), nouveau=True)
+
+
 def lancer_voix(texte, langue, vitesse=0):
     """Fabrique la voix dans un fil d'arrière-plan et renvoie son jeton (None en mode test : voix immédiate).
     vitesse : lue dans la session par l'appelant (le fil d'arrière-plan n'a pas accès à la session)."""
@@ -1520,13 +1531,9 @@ def espace_visiteur():
         afficher_message(message, len(st.session_state["affichage"]) - 1, r["voir_outils"])
         apprendre_de_l_echange(r, utilisateur, texte, reponse)
         parole = {"texte": reponse, "audio": None, "voix": LANGUES[langue]["voix"], "nouveau": True, "etat": etat,
-                  "meta": meta}
+                  "meta": meta, "langue": langue}
         if r["vocal"]:                  # la voix se fabrique APRÈS l'affichage : la page ne l'attend jamais
-            jeton = lancer_voix(extrait_a_lire(reponse), langue, vitesse_voix())
-            if jeton:
-                parole.update(nouveau=False, voix_jeton=jeton)   # lue dès qu'elle est prête (relance séparée)
-            else:
-                parole["audio"] = _dire_mixte(extrait_a_lire(reponse), langue, vitesse=vitesse_voix())  # tests
+            faire_dire(parole, extrait_bulle(reponse)[0], langue)    # la voix dit ce que montre la bulle
         st.session_state["parole"] = parole
 
     parole = st.session_state["parole"]
@@ -1542,6 +1549,9 @@ def espace_visiteur():
         if suite:                       # réponse longue : la bulle s'arrête à une fin de phrase, la suite se déplie
             with st.expander("📖 Lire la suite"):
                 st.markdown(suite)
+                if r["vocal"] and not parole.get("voix_jeton"):
+                    st.button("🔊 Écouter la suite", key="ecouter_suite", on_click=faire_dire,
+                              args=(parole, suite, parole.get("langue") or detecter_langue(suite)))
         if parole.get("voix_jeton"):
             attendre_la_voix()          # sous l'alien : « 🔊 La voix arrive… » jusqu'à ce qu'elle soit lue
     parole["nouveau"] = False

@@ -201,7 +201,7 @@ marocains (taux, lois) sur des sources fiables avant de les encoder, et noter le
 - [x] Mémoire du serveur : prévenir dans le tableau de bord (avertissement jaune) quand la date prévue du seuil de 60 000 passages est à moins de 30 jours (fait le 30/12/2026 : sauvegarde.jours_avant_seuil et avertissement_seuil ; « Santé du serveur » s'ouvre alors d'elle-même)
 - [x] Lecture : afficher dans l'administration (Santé) si l'index du serveur a été relu depuis le disque ou rebâti au dernier démarrage, avec la durée et la taille du fichier (fait le 30/12/2026 : lecture.DEMARRAGE_INDEX noté une fois par démarrage, ligne_index_au_demarrage dans « Santé du serveur »)
 - [x] Lecture : effacer les fichiers d'index du dossier temporaire qui ne correspondent plus à la base ni aux visibilités utilisées depuis 7 jours (fait le 30/12/2026 : lecture.nettoyer_index, une fois par jour depuis fichier_index ; le fichier qui sert est rafraîchi, jamais effacé)
-- [ ] Alien : lire à voix haute la même partie que la bulle (extrait_bulle) et proposer « 🔊 Écouter la suite » sous « 📖 Lire la suite »
+- [x] Alien : lire à voix haute la même partie que la bulle (extrait_bulle) et proposer « 🔊 Écouter la suite » sous « 📖 Lire la suite » (fait le 31/12/2026 : interface.faire_dire, bouton dans « 📖 Lire la suite » quand la voix est active)
 - [ ] Accessibilité : mesurer de la même façon (contraste) les légendes, les boutons « pilule » et l'indicateur de méta-conscience sous l'alien, et corriger ceux sous 4,5:1
 - [ ] Fiscalité : compléter cgi_2026.ARTICLES avec les intitulés vérifiés des articles les plus demandés qui manquent (relevés dans les questions « article N du CGI » restées sans intitulé), en datant chaque vérification
 - [ ] Fiscalité : même réponse exacte pour « article N du Code du travail » (intitulé, livre, lien du texte officiel, puis passages lus)
@@ -278,3 +278,4 @@ marocains (taux, lois) sur des sources fiables avant de les encoder, et noter le
 - [ ] Mémoire du serveur : dans l'avertissement du seuil, dire ce qui grandit le plus vite (lectures seule sur le web ou documents donnés), d'après les deux courbes du dernier mois
 - [ ] Lecture : garder dans la mémoire les 10 derniers démarrages de l'index (relu ou rebâti, durée) pour voir dans « Santé du serveur » si le fichier sur disque est souvent perdu (dossier temporaire vidé par Streamlit Cloud)
 - [ ] Lecture : dire dans « Santé du serveur » combien de fichiers d'index le nettoyage du jour a effacés et la place occupée par le dossier des index
+- [ ] Alien : pendant « 🔊 Écouter la suite », montrer la suite dans la bulle (puis revenir au début) pour que la voix et le texte affiché restent les mêmes
