@@ -1480,3 +1480,23 @@ def test_article_du_code_du_travail_place_lien_puis_texte_lu(tmp_path):
     reponse, etapes, confiance = penser("Que dit l'article 53 du Code du travail ?", mem, utilisateur="IA AISSA")
     assert reponse.startswith("**Article 53 du Code du travail") and confiance >= .9
     lecture._INDEX.clear()
+
+
+def test_taux_de_l_is_d_un_exercice_en_tableau():
+    """Séance du 01/01/2027 : « taux de l'IS en 2024 » reçoit le tableau des taux par tranche de bénéfice de
+    l'exercice (note circulaire n° 733), entre l'exercice précédent et le suivant, sans passer par le moteur."""
+    from ia_aissa.pensee import penser
+    from ia_aissa.assistant import SEUIL_REPONSE_PROPRE
+    from ia_aissa.taux_exercice import tableau_is
+    reponse, _, confiance = penser("taux de l'IS en 2024", None)
+    assert confiance >= SEUIL_REPONSE_PROPRE                       # la pensée propre répond avant le grand moteur
+    assert reponse.startswith("**Taux de l'IS pour l'exercice 2024** — sociétés de droit commun")
+    assert "| Bénéfice net fiscal | 2023 | **2024** | 2025 |" in reponse
+    assert "| ≤ 300 000 DH | 12,5 % | **15 %** | 17,5 % |" in reponse
+    assert "| > 1 MDH et < 100 MDH | 28,25 % | **25,5 %** | 22,75 % |" in reponse
+    assert "| ≥ 100 MDH | 32 % | **33 %** | 34 % |" in reponse and "période transitoire" in reponse
+    assert "0,25 % des produits" in reponse and "note circulaire n° 733" in reponse
+    banque = tableau_is(2026, "crédit/assurance")
+    assert "| Bénéfice net fiscal | 2025 | **2026** |" in banque and "**40 %**" in banque and "Bank Al-Maghrib" in banque
+    assert "| Bénéfice net fiscal | **2022** | 2023 |" in tableau_is(2022)
+    assert "industrielles" in penser("taux de l'IS 2025 pour une société industrielle", None)[0]

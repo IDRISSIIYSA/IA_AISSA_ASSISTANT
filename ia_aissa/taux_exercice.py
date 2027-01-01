@@ -330,11 +330,34 @@ def repondre_par_exercice(texte, valeurs, exercice):
                   ("≥ 100 MDH", taux_is(200_000_000, exercice, categorie))]
         if categorie in ("zai/cfc", "crédit/assurance"):
             lignes = [("taux unique", lignes[0][1])]
-        detail = " ; ".join(f"{nom} : **{pct(r['taux'])}**" for nom, r in lignes if r)
-        return (f"Taux d'IS de l'exercice {exercice} ({CATEGORIES_IS[categorie].split(' (')[0].lower()}) : {detail}. "
-                f"Le taux s'applique à tout le bénéfice. _Source : {SOURCE_IS}._",
+        return (tableau_is(exercice, categorie),
                 [f"Exercice trouvé : {exercice} ; catégorie : {categorie}.", "Taux transitoires 2023-2026 de l'IS."])
     return None
+
+
+def tableau_is(exercice, categorie="droit commun"):
+    """Séance du 01/01/2027 : « taux de l'IS en 2024 » → tableau des taux par tranche de bénéfice pour l'exercice
+    demandé, entre l'exercice précédent et le suivant (période transitoire de la LF 2023, jusqu'en 2026)."""
+    tranches = [("≤ 300 000 DH", 1), ("300 001 à 1 000 000 DH", 500_000), ("> 1 MDH et < 100 MDH", 10_000_000),
+                ("≥ 100 MDH", 200_000_000)]
+    if categorie in ("zai/cfc", "crédit/assurance"):
+        tranches = [("Taux unique (quel que soit le bénéfice)", 1)]
+    annees = [a for a in (exercice - 1, exercice, exercice + 1) if a in EXERCICES]
+    entete = ("| Bénéfice net fiscal | " + " | ".join(f"**{a}**" if a == exercice else str(a) for a in annees)
+              + " |\n|---|" + "---|" * len(annees))
+    lignes = [f"| {nom} | " + " | ".join((f"**{pct(taux_is(b, a, categorie)['taux'])}**" if a == exercice
+                                         else pct(taux_is(b, a, categorie)["taux"])) for a in annees) + " |"
+              for nom, b in tranches]
+    transition = ("exercice de la période transitoire 2023-2026 (loi de finances 2023) : les taux convergent vers "
+                  "20 % et 35 % (40 % pour les banques et assurances) en 2026" if 2023 <= exercice <= 2025 else
+                  "fin de la période transitoire : taux cibles de la loi de finances 2023" if exercice == 2026 else
+                  "première année des taux proportionnels (loi de finances 2022)")
+    nom = CATEGORIES_IS[categorie].split(" (")[0]
+    return (f"**Taux de l'IS pour l'exercice {exercice}** — {nom[0].lower() + nom[1:]} "
+            f"(exercice ouvert à compter du 1er janvier {exercice}) :\n\n" + entete + "\n" + "\n".join(lignes) +
+            f"\n\nLe taux de la tranche s'applique à **tout** le bénéfice (taux proportionnel, pas un barème par "
+            f"tranches) ; {transition}. À comparer à la cotisation minimale ({pct(taux_cm(exercice))} des produits, "
+            f"au moins 3 000 DH) : le plus élevé est dû. _Source : {SOURCE_IS}._")
 
 
 def repondre_cm(texte, valeurs, exercice):
