@@ -155,6 +155,54 @@ def taux_is(benefice, exercice, categorie="droit commun"):
     return {"taux": taux, "is": round(b * taux, 2), "regle": regle, "source": SOURCE_IS}
 
 
+# ==========================================
+# 2020 et 2021 : barème PROGRESSIF (chaque tranche à son taux), séance du 01/01/2027
+# CGI, édition 2021 (DGI, finances.gov.ma/Publication/dgi/2021/cgi2021-fr.pdf), art. 19-I-A et B, lu le 01/01/2027 ;
+# LF n° 70-19 (2020), art. 6-IV-6° et 7° : « applicables au titre des exercices ouverts à compter du 1er janvier
+# 2020 » ; la LF 2021 ne modifie pas l'article 19-I.
+# ==========================================
+EXERCICES_PROGRESSIFS = (2020, 2021)
+SOURCE_IS_PROGRESSIF = ("CGI, édition 2021 (DGI), art. 19-I-A et B (barème progressif) et 19-II ; loi de finances "
+                        "n° 70-19 pour 2020, art. 6-IV (exercices ouverts à compter du 1er janvier 2020)")
+ADRESSE_CGI_2021 = "https://www.finances.gov.ma/Publication/dgi/2021/cgi2021-fr.pdf"
+_TRANCHES_2020 = [(300_000, .10), (1_000_000, .20), (None, .31)]
+
+
+def is_par_tranches(benefice, exercice, categorie="droit commun"):
+    """IS d'un exercice ouvert en 2020 ou 2021 : barème progressif, calculé tranche par tranche (10 % jusqu'à
+    300 000 DH, 20 % de 300 001 à 1 000 000 DH, 31 % au-delà ; 28 % au-delà pour l'industrie sous 100 MDH ; 20 % au-delà
+    pour les activités plafonnées) ; taux uniques de 37 % (crédit, assurances) et 15 % (CFC, ZAI).
+    {"is", "taux" (taux moyen), "tranches": [(libellé, base, taux, impôt)], "regle", "source"} ou None."""
+    if exercice not in EXERCICES_PROGRESSIFS or categorie not in CATEGORIES_IS:
+        return None
+    b = max(0.0, float(benefice))
+    if categorie in ("crédit/assurance", "zai/cfc"):
+        taux = .37 if categorie == "crédit/assurance" else .15
+        regle = ("taux de 37 % des établissements de crédit et des assurances (art. 19-I-B)" if taux == .37 else
+                 "taux spécifique de 15 % après les 5 exercices d'exonération (art. 19-II) : statut CFC dès 2020, zones "
+                 "d'accélération industrielle à compter du 1er janvier 2021")
+        return {"is": round(b * taux, 2), "taux": taux, "tranches": [("Tout le bénéfice", b, taux, round(b * taux, 2))],
+                "regle": regle, "source": SOURCE_IS_PROGRESSIF}
+    haut = {"industriel": .28 if b < SEUIL_GRAND else .31, "plafonné": .20}.get(categorie, .31)
+    tranches, bas, total = [], 0.0, 0.0
+    for plafond, taux in [(300_000, .10), (1_000_000, .20), (None, haut)]:
+        base = max(0.0, (b if plafond is None else min(b, plafond)) - bas)
+        libelle = (f"{dh(bas + 1)} à {dh(plafond)}" if plafond and bas else f"jusqu'à {dh(plafond)}" if plafond
+                   else f"au-delà de {dh(bas)}")
+        if base > 0:
+            tranches.append((libelle, base, taux, round(base * taux, 2)))
+            total += base * taux
+        if plafond is None or b <= plafond:
+            break
+        bas = plafond
+    regle = {"industriel": ("activité industrielle : 28 % au lieu de 31 % au-delà de 1 MDH (bénéfice < 100 MDH)"
+                            if haut == .28 else "activité industrielle, bénéfice ≥ 100 MDH : 31 % au-delà de 1 MDH"),
+             "plafonné": "activité plafonnée : 20 % au-delà de 1 MDH (art. 19-I-A, 1° à 9°)"}.get(
+        categorie, "barème progressif de droit commun : 10 %, 20 %, 31 %")
+    return {"is": round(total, 2), "taux": total / b if b else 0.0, "tranches": tranches, "regle": regle,
+            "source": SOURCE_IS_PROGRESSIF}
+
+
 # TVA : produits dont le taux a changé avec la loi de finances 2024 (taux en vigueur au 1er janvier de l'année)
 TVA_PAR_EXERCICE = {
     "énergie électrique": {2023: .14, 2024: .16, 2025: .18, 2026: .20},

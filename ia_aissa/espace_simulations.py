@@ -323,8 +323,9 @@ def construire(nom, memoire):
                                    help="Taux plafonné : exportatrices, hôtelières, minières, artisanales, enseignement "
                                         "privé, sportives, exploitations agricoles… (note circulaire DGI n° 733).")
         c2 = st.columns(3)
-        exercice = c2[0].selectbox("Exercice (ouvert à compter du 1er janvier)", [2026, 2025, 2024, 2023, 2022],
-                                   key="is_ex")
+        exercice = c2[0].selectbox("Exercice (ouvert à compter du 1er janvier)",
+                                   [2026, 2025, 2024, 2023, 2022, 2021, 2020], key="is_ex",
+                                   help="2020 et 2021 : barème progressif, chaque tranche à son taux (CGI 2021, art. 19).")
         debut = c2[1].date_input("Début d'activité de la société", value=datetime.date(2015, 1, 1), key="is_debut")
         base_cm = c2[2].checkbox("Vente de produits de base", key="is_base",
                                  help=f"Taux réduit de cotisation minimale pour : {TE.PRODUITS_DE_BASE} (CGI, art. 144-I-D).")
@@ -364,9 +365,10 @@ def construire(nom, memoire):
         cm = TE.cotisation_minimale(produits, exercice, "IS", cas="produits de base" if base_cm else "normal",
                                     **cas_rcha)
         x["cotisation_minimale"] = cm["montant"]                      # taux de l'exercice (CGI, art. 144-I-D)
-        transitoire = TE.taux_is(benefice, exercice, categorie)        # taux de l'exercice (2023-2026)
+        progressif = TE.is_par_tranches(benefice, exercice, categorie)  # 2020-2021 : tranche par tranche
+        transitoire = progressif or TE.taux_is(benefice, exercice, categorie)   # 2022-2026 : taux de l'exercice
         x["taux"] = transitoire["taux"]
-        x["is"] = round(max(benefice, 0) * x["taux"], 2)
+        x["is"] = progressif["is"] if progressif else round(max(benefice, 0) * x["taux"], 2)
         x["is_du"] = max(x["is"], x["cotisation_minimale"])
         x["retenu"] = "cotisation minimale" if x["cotisation_minimale"] > x["is"] else "IS proportionnel"
         nouvelle = mois_activite <= 36                     # CGI art. 144 : exonération de cotisation minimale 36 mois
@@ -381,29 +383,39 @@ def construire(nom, memoire):
         if benefice > 0 and x["taux"] >= 0.20:
             conseils.append("Vérifiez que toutes les charges déductibles sont comptabilisées (amortissements, provisions "
                             "justifiées, dotations) : chaque 100 000 DH de charge déductible réduit l'IS de "
-                            f"{dh(100_000 * x['taux'])}.")
-        if 90_000_000 <= benefice < 100_000_000 and categorie in ("droit commun", "industriel", "plafonné"):
+                            f"{dh(100_000 * (progressif['tranches'][-1][2] if progressif else x['taux']))}"
+                            + (" (taux de la dernière tranche)." if progressif else "."))
+        if 90_000_000 <= benefice < 100_000_000 and categorie in ("droit commun", "industriel", "plafonné") \
+                and not progressif:
             conseils.append("Bénéfice proche du seuil de 100 millions DH : au-delà, tout le bénéfice passe à 35 %. "
                             "Anticipez avec votre conseil (calendrier des produits et charges, investissements).")
         return rapport(nom, categorie_de(nom), {"Exercice": exercice, "Catégorie": secteur,
                                                 "Début d'activité": debut.strftime("%d/%m/%Y"),
                                                 "Résultat fiscal": dh(benefice_saisi), "Produits": dh(produits)},
                        {**({"Intérêts de comptes courants réintégrés": dh(cca["reintegres"])} if cca else {}),
-                        "Taux d'IS": TE.pct(x["taux"]), "IS proportionnel": dh(x["is"]),
+                        ("Taux moyen d'IS" if progressif else "Taux d'IS"): TE.pct(x["taux"]),
+                        ("IS (barème progressif)" if progressif else "IS proportionnel"): dh(x["is"]),
                         "Cotisation minimale": dh(x["cotisation_minimale"]), "IS dû": dh(x["is_du"]),
                         "Retenu": x["retenu"]},
                        [*([f"Comptes courants d'associés : {dh(cca['verses'])} d'intérêts versés, {dh(cca['deductibles'])} "
                            f"déductibles ({cca['pourquoi']}), {dh(cca['reintegres'])} réintégrés : résultat fiscal "
                            f"porté à {dh(benefice)}."] if cca else []),
-                        f"Taux de l'exercice {exercice} ({transitoire['regle']}) : {TE.pct(x['taux'])}, appliqué à "
-                        "tout le bénéfice (taux proportionnel depuis la LF 2022, transitoire 2023-2026 : 20 %, 35 % ou 40 % "
-                        "en 2026).",
-                        f"IS proportionnel = {dh(max(benefice, 0))} × {TE.pct(x['taux'])} = {dh(x['is'])}.",
+                        *([f"Exercice {exercice} : {progressif['regle']} — chaque tranche est imposée à son propre "
+                           "taux (barème progressif, avant les taux proportionnels de la LF 2022)."] +
+                          [f"Tranche {lib} : {dh(base)} × {TE.pct(t)} = {dh(m)}." for lib, base, t, m in
+                           progressif["tranches"]] +
+                          [f"IS = {' + '.join(dh(m) for *_, m in progressif['tranches'])} = {dh(x['is'])} (taux moyen "
+                           f"{TE.pct(x['taux'])})."] if progressif else
+                          [f"Taux de l'exercice {exercice} ({transitoire['regle']}) : {TE.pct(x['taux'])}, appliqué à "
+                           "tout le bénéfice (taux proportionnel depuis la LF 2022, transitoire 2023-2026 : 20 %, 35 % "
+                           "ou 40 % en 2026).",
+                           f"IS proportionnel = {dh(max(benefice, 0))} × {TE.pct(x['taux'])} = {dh(x['is'])}."]),
                         f"Cotisation minimale {exercice} = max(3 000 DH ; {TE.pct(cm['taux'])} × {dh(produits)}) = "
                         f"{dh(cm['montant'])}" + (" (taux réduit des produits de base)." if base_cm else
                                                   f" ({pourquoi_cm})." if pourquoi_cm else "."),
                         f"IS dû = le plus élevé des deux = {dh(x['is_du'])}."],
-                       [p["loi"], TE.SOURCE_IS + " (taux de chaque exercice, lus le 04/11/2026)",
+                       [p["loi"], (TE.SOURCE_IS_PROGRESSIF + f" — {TE.ADRESSE_CGI_2021}, lu le 01/01/2027" if progressif
+                                   else TE.SOURCE_IS + " (taux de chaque exercice, lus le 04/11/2026)"),
                         TE.SOURCE_CM + " (cotisation minimale de chaque exercice)",
                         *([f"{TE.SOURCE_COMPTES_COURANTS} ; {cca['source']}"] if cca else []),
                         *(f"Source consultée : {s}" for s in p["sources"]), f"Vérifié le {B.VERIFIE_LE}."],
@@ -415,7 +427,10 @@ def construire(nom, memoire):
                            "Non appliqués : sociétés conventionnées à 1,5 milliard de DH (20 % permanent), maintien à "
                            "35 % pendant trois exercices après un bénéfice ≥ 100 MDH, réductions d'impôt spécifiques. "
                            "Appliqué : exonération de cotisation minimale pendant les 36 premiers mois d'activité "
-                           "(CGI, art. 144)."], conseils=conseils)
+                           "(CGI, art. 144).",
+                           *(["2020-2021 : contribution sociale de solidarité sur les bénéfices (loi de finances 2021, "
+                              "édition 2021 du CGI : 1,5 %, 2,5 % ou 3,5 % selon le bénéfice net, dès 1 MDH, calculée "
+                              "sur le dernier exercice clos) non comprise dans ce calcul."] if progressif else [])], conseils=conseils)
     if nom == "TVA due ou crédit de TVA":
         annee = c[0].selectbox("Année de référence", B.annees_couvertes("tva")[::-1], key="tva_annee")
         coll = c[1].number_input("TVA collectée sur les ventes", 0.0, value=prerempli("tva_coll", 50_000.0), key="tva_coll")

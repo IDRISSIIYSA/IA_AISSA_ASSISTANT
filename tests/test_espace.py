@@ -2785,3 +2785,36 @@ def test_legendes_pilules_et_boutons_contraste_au_moins_4_5():
     for degrade in degrades:
         assert min(contraste("#ffffff", c) for c in degrade) >= 4.5, degrade
     assert _re.search(r'id="ecouter"[^>]*linear-gradient\(180deg,(#[0-9a-f]{6})', page).group(1) == "#0369a1"
+
+
+def test_simulation_is_2020_2021_bareme_progressif(tmp_path, monkeypatch):
+    """Séance du 01/01/2027 : exercices 2020 et 2021, barème progressif du CGI 2021 (art. 19-I, LF 70-19 : exercices
+    ouverts à compter du 1er janvier 2020), calculé tranche par tranche et non en taux unique."""
+    from ia_aissa import taux_exercice as TE
+    r = TE.is_par_tranches(5_000_000, 2020)
+    assert r["is"] == 30_000 + 140_000 + 1_240_000 and round(r["taux"], 3) == .282       # 10 %, 20 %, 31 %
+    assert [t[0] for t in r["tranches"]] == ["jusqu'à 300 000 DH", "300 001 DH à 1 000 000 DH",
+                                             "au-delà de 1 000 000 DH"]
+    assert TE.is_par_tranches(800_000, 2021)["is"] == 130_000
+    assert TE.is_par_tranches(5_000_000, 2021, "industriel")["is"] == 170_000 + 4_000_000 * .28
+    assert TE.is_par_tranches(150_000_000, 2021, "industriel")["tranches"][-1][2] == .31   # ≥ 100 MDH : 31 %
+    assert TE.is_par_tranches(5_000_000, 2020, "plafonné")["is"] == 170_000 + 4_000_000 * .20
+    assert TE.is_par_tranches(1_000_000, 2020, "crédit/assurance")["is"] == 370_000
+    assert "2021" in TE.is_par_tranches(1_000_000, 2020, "zai/cfc")["regle"]              # ZAI : dès 2021
+    assert TE.is_par_tranches(1_000_000, 2022) is None and TE.is_par_tranches(1_000_000, 2019) is None
+    assert TE.is_par_tranches(0, 2020)["is"] == 0
+    from streamlit.testing.v1 import AppTest
+    monkeypatch.setenv("MEMOIRE_URL", f"sqlite:///{tmp_path / 'm.db'}")
+    import ia_aissa.parole as P
+    monkeypatch.setattr(P, "synthetiser", lambda t, l: b"ID3")
+    at = AppTest.from_file(str(RACINE / "controle_gestion_ia.py"), default_timeout=300).run()
+    liste = at.sidebar.selectbox[0]
+    liste.select(next(o for o in liste.options if o.endswith("IS (impôt sur les sociétés)"))).run()
+    at.selectbox(key="is_ex").select(2020).run()
+    at.number_input(key="is_ben").set_value(5_000_000.0).run()
+    texte = " ".join(str(getattr(e, "value", "")) for e in list(at.markdown) + list(at.caption) + list(at.table)
+                     + list(at.dataframe)).replace(" ", " ")
+    assert not at.exception
+    assert "1 410 000 DH" in texte and "28,2 %" in texte
+    assert "Tranche au-delà de 1 000 000 DH : 4 000 000 DH × 31 % = 1 240 000 DH" in texte
+    assert "cgi2021-fr.pdf" in texte and "contribution sociale de solidarité" in texte

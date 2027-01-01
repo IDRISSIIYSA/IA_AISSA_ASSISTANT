@@ -424,7 +424,7 @@ BO n° 7488) dans le chat et, dans la simulation IS, part déductible et part r�
 
 Taux par exercice (`ia_aissa/taux_exercice.py`) : les taux transitoires de l'IS 2023-2026 (note circulaire DGI n° 733)
 et ceux de la TVA des produits de la réforme 2024-2026 (note circulaire DGI n° 735), par catégorie et par tranche.
-« taux IS 2024 », « TVA sur 1000 DH d'électricité en 2025 » : la réponse cite le taux de l'exercice et sa source. « Taux de l'IS en 2024 » reçoit le tableau des taux par tranche de bénéfice de l'exercice, entre le précédent et le suivant.
+« taux IS 2024 », « TVA sur 1000 DH d'électricité en 2025 » : la réponse cite le taux de l'exercice et sa source. « Taux de l'IS en 2024 » reçoit le tableau des taux par tranche de bénéfice de l'exercice, entre le précédent et le suivant. La simulation IS couvre aussi 2020 et 2021 : barème progressif de l'époque (10 %, 20 %, 31 % ; 28 % pour l'industrie sous 100 MDH ; 37 % crédit et assurances), calculé tranche par tranche, lu dans l'édition 2021 du CGI (DGI) le 01/01/2027.
 Cotisation minimale (CGI, art. 144-I-D) exercice par exercice de 2020 à 2026 (LF 2020, notes circulaires n° 732 et
 733, CGI 2026) : « cotisation minimale 2021 sur 2 000 000 DH » donne le taux, le montant et l'historique.
 
