@@ -43,19 +43,23 @@ def construire_plus(nom, memoire, c):
         is_prec = c3[1].number_input("IS de l'exercice précédent (DH)", 0.0, value=40_000.0, step=1_000.0, key="ob_isp",
                                      help="Sert à calculer les 4 acomptes provisionnels (25 % chacun).")
         tva = c3[2].number_input("TVA à payer par mois, estimée (DH)", 0.0, value=10_000.0, step=500.0, key="ob_tva")
-        c4 = st.columns(3)
+        c4 = st.columns(4)
         loyer = c4[0].number_input("Loyer mensuel versé à un propriétaire particulier (DH)", 0.0, value=0.0, step=500.0,
                                    key="ob_loyer", help="Retenue à la source de 10 % (15 % si le loyer annuel atteint "
                                    "120 000 DH), sauf si le loyer annuel ne dépasse pas 40 000 DH (CGI, art. 160 bis).")
         honoraires = c4[1].number_input("Honoraires mensuels HT versés à des personnes physiques (DH)", 0.0, value=0.0,
                                         step=500.0, key="ob_hono", help="Avocat, consultant, architecte… au résultat "
                                         "net réel ou simplifié : retenue à la source de 10 % (CGI, art. 157 et 73-II).")
+        aide_5 = ("Retenue de 5 % (hors TVA) sur les sommes versées à des sociétés soumises à l'IS, si votre chiffre "
+                  "d'affaires du dernier exercice clos atteint 500 MDH (dès juillet 2026), 350 MDH (2027) ou 200 MDH "
+                  "(dès 2028) — CGI 2026, art. 157-I et 247-XXXXVI (loi de finances 2026).")
         loyer_societe = c4[2].number_input("Loyer mensuel versé à une société (DH)", 0.0, value=0.0, step=1_000.0,
-                                           key="ob_loyer_soc", help="Chiffre d'affaires d'au moins 500 millions de DH : "
-                                           "retenue de 5 % sur les loyers versés à des sociétés soumises à l'IS, dès "
-                                           "les loyers payés en juillet 2026 (loi de finances 2026).")
+                                           key="ob_loyer_soc", help=aide_5)
+        honoraires_societe = c4[3].number_input("Honoraires mensuels HT versés à des sociétés (DH)", 0.0, value=0.0,
+                                                step=1_000.0, key="ob_hono_soc", help="Honoraires, commissions, "
+                                                "courtages (CGI, art. 15 bis). " + aide_5)
         cal = O.calendrier(forme, annee, debut, ca, salaries if masse else 0, masse, is_prec, tva, aujourdhui,
-                           loyer, honoraires, loyer_societe)
+                           loyer, honoraires, loyer_societe, honoraires_societe)
         utilisateur = st.session_state.get("utilisateur", "Aissa")
         if c3[0].button("💾 Retenir mon profil", key="ob_garder",
                         help="Pour que je vous rappelle vos échéances dans le chat : « qu'est-ce que je dois payer "
@@ -63,7 +67,8 @@ def construire_plus(nom, memoire, c):
             O.garder_profil(memoire, utilisateur, {"forme": forme, "debut": debut, "ca": ca, "benefice": benefice,
                                                    "salaries": salaries, "masse": masse, "is_precedent": is_prec,
                                                    "tva_mensuelle": tva, "loyer": loyer, "honoraires": honoraires,
-                                                   "loyer_societe": loyer_societe})
+                                                   "loyer_societe": loyer_societe,
+                                                   "honoraires_societe": honoraires_societe})
             st.success("Profil retenu : demandez-moi dans le chat « qu'est-ce que je dois payer ce mois-ci ? ».")
         elif O.profil_de(memoire, utilisateur):
             st.caption("✅ Profil retenu pour vos rappels dans le chat (cliquez de nouveau pour le mettre à jour).")

@@ -748,7 +748,17 @@ def test_retenue_de_5_pour_cent_sur_loyers_verses_a_des_societes_grandes_entrepr
     ras = lignes[lignes["Obligation"].str.contains("5 % sur loyers versés à des sociétés")]
     assert len(ras) == 6 and ras["Montant estimé"].eq(10_000).all()                     # juillet à décembre 2026
     assert ras["Date limite"].iloc[0] == "31/08/2026" and "07/2026" in ras["Obligation"].iloc[0]
-    assert "Loi de finances 2026" in ras["Base légale"].iloc[0]
+    assert "247-XXXXVI" in ras["Base légale"].iloc[0] and "seuil de 500 MDH" in ras["Base légale"].iloc[0]
+    # séance du 01/01/2027, relu dans le CGI 2026 (art. 157-I, 247-XXXXVI) : 500 MDH dès le 01/07/2026, 350 MDH dès
+    # 2027, 200 MDH dès 2028 ; les honoraires versés à des sociétés aussi (art. 15 bis)
+    assert [O.seuil_ras_societes(datetime.date(*d)) for d in [(2026, 6, 30), (2026, 7, 1), (2027, 1, 1), (2028, 3, 1)]] \
+        == [None, 500_000_000, 350_000_000, 200_000_000]
+    cinq = lambda ca, annee: O.calendrier(O.FORMES[0], annee, debut, ca, 0, 0, 0, 0, j, 0, 0, 100_000, 40_000)[
+        "tableau"].query("Obligation.str.contains('5 % sur')", engine="python")
+    assert len(cinq(400_000_000, 2026)) == 0 and len(cinq(400_000_000, 2027)) == 24                  # seuil 350 MDH
+    assert len(cinq(250_000_000, 2027)) == 0 and len(cinq(250_000_000, 2028)) == 24                  # seuil 200 MDH
+    hono = cinq(400_000_000, 2027).query("Obligation.str.contains('honoraires')", engine="python")
+    assert len(hono) == 12 and hono["Montant estimé"].eq(2_000).all() and "seuil de 350 MDH" in hono["Base légale"].iloc[0]
     assert len(cal(600_000_000, 2027).query("Obligation.str.contains('5 % sur loyers')", engine="python")) == 12
     assert not cal(499_000_000)["Obligation"].str.contains("5 % sur loyers").any()          # sous le seuil
     assert not O.calendrier(O.FORMES[2], 2026, debut, 600_000_000, 0, 0, 0, 0, j, 0, 0, 200_000)[

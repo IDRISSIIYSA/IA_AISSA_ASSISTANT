@@ -52,6 +52,8 @@ ARTICLES = {
 # plus souvent demandés qui manquaient ; entre parenthèses, l'impôt quand l'intitulé seul est ambigu.
 ARTICLES_VERIFIES_LE_31_12_2026 = {
     "3": "Personnes exclues du champ d'application (IS)", "5": "Territorialité (IS)", "6": "Exonérations (IS)",
+    "15 bis": "Rémunérations allouées à des tiers (retenue à la source, IS)",
+    "15 ter": "Produits de location (retenue à la source, IS)",
     "7": "Conditions d'exonération (IS)", "8": "Résultat fiscal (IS)", "9": "Produits imposables (IS)",
     "11": "Charges non déductibles (IS)", "12": "Déficit reportable (IS)", "24": "Exonérations (IR)",
     "26": "Détermination du revenu global imposable des personnes physiques membres de groupements",

@@ -428,7 +428,7 @@ et ceux de la TVA des produits de la réforme 2024-2026 (note circulaire DGI n°
 Cotisation minimale (CGI, art. 144-I-D) exercice par exercice de 2020 à 2026 (LF 2020, notes circulaires n° 732 et
 733, CGI 2026) : « cotisation minimale 2021 sur 2 000 000 DH » donne le taux, le montant et l'historique.
 
-Articles du CGI (`ia_aissa/cgi_2026.py`) : intitulé et livre de chaque article cité (90 articles : 50 vérifiés le 21/11/2026, 40 des plus demandés ajoutés le 31/12/2026), relus dans le PDF
+Articles du CGI (`ia_aissa/cgi_2026.py`) : intitulé et livre de chaque article cité (92 articles : 50 vérifiés le 21/11/2026, 42 ajoutés les 31/12/2026 et 01/01/2027), relus dans le PDF
 officiel de l'édition 2026 (numérotation inchangée ; l'article 98 est abrogé). Un test refuse toute citation d'un
 article absent ou abrogé. Dans le chat, « que dit l'article 99 du CGI ? » reçoit d'abord l'intitulé, le livre et le
 lien du PDF officiel, puis le début de l'article lu mot pour mot si le PDF du CGI 2026 est dans la bibliothèque.
@@ -445,8 +445,10 @@ l'ouverture, une ligne ⏰ signale une échéance non payée à moins de 5 jours
 Dans la simulation, la colonne « ✅ Payée » du calendrier se coche et se décoche : c'est la même liste que dans le chat. En tête, un résumé dit « X échéances payées sur Y cette année, Z DH déjà versés (estimés) ; reste … à verser ».
 Le profil peut inclure le loyer versé à un propriétaire particulier et les honoraires versés à des personnes
 physiques : les retenues à la source (10 % ou 15 %, CGI art. 157 et 160 bis) et leurs déclarations entrent dans le calendrier.
-Avec un chiffre d'affaires d'au moins 500 MDH, le loyer versé à une société entraîne la retenue de 5 % de la loi de
-finances 2026, dès les loyers payés en juillet 2026 (versement avant la fin du mois suivant).
+Les loyers et honoraires HT versés à une société soumise à l'IS entraînent la retenue de 5 % de la loi de finances
+2026 quand le chiffre d'affaires du dernier exercice clos atteint le seuil du moment : 500 MDH dès juillet 2026, 350 MDH
+en 2027, 200 MDH dès 2028 (CGI 2026, art. 157-I et 247-XXXXVI, relu le 01/01/2027 ; versement avant la fin du mois
+suivant, art. 174-V).
 La taxe professionnelle y figure aussi : déclaration des éléments imposables chaque 31 janvier (loi 47-06, art. 13),
 exonération de 5 ans à compter de l'année du début d'activité (art. 6), inscription dans les 30 jours du début
 d'activité (art. 12) et, chaque 31 janvier, déclaration de chômage d'établissement pour la taxe professionnelle et la
