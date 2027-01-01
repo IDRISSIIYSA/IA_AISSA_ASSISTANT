@@ -655,6 +655,13 @@ def test_colonne_payee_du_calendrier_synchronisee_avec_le_chat(tmp_path, monkeyp
     cnss = (t["Date limite"] == "10/11/2026") & t["Obligation"].str.startswith("CNSS")
     assert t.loc[cnss, O.COLONNE_PAYEE].all() and t[O.COLONNE_PAYEE].sum() == 1        # cochée dans le calendrier
     assert O.enregistrer_coches(mem, "Aissa", t, j) == (0, 0)                           # rien changé : rien écrit
+    # séance du 01/01/2027 : le résumé en tête, d'après la colonne « ✅ Payée »
+    b = O.bilan_payees(t)
+    montant = float(t.loc[cnss, "Montant estimé"].iloc[0])
+    assert b["payees"] == 1 and b["total"] == len(t) and b["verse"] == round(montant, 2) and montant > 0
+    assert round(b["verse"] + b["reste"], 2) == round(float(t["Montant estimé"].sum()), 2)
+    assert b["phrase"].startswith(f"1 échéance payée sur {len(t)} cette année, ") and "déjà versés (estimés)" in b["phrase"]
+    assert O.bilan_payees(O.avec_payees(cal, set()))["phrase"].startswith("0 échéance payée sur")
     tva = (t["Date limite"] == "30/11/2026") & t["Obligation"].str.startswith("TVA")
     t.loc[tva, O.COLONNE_PAYEE] = True                                                  # cochée dans le calendrier
     assert O.enregistrer_coches(mem, "Aissa", t, j) == (1, 0)
@@ -675,6 +682,8 @@ def test_colonne_payee_du_calendrier_synchronisee_avec_le_chat(tmp_path, monkeyp
         liste = at.sidebar.selectbox[0]
         liste.select(next(o for o in liste.options if o.endswith("Mes impôts et déclarations (calendrier)"))).run()
         assert not at.exception
+        assert any(i.value.lstrip("✅ ").startswith("0 échéance payée sur ") for i in at.info)   # résumé en tête
+        assert any("| Payées cette année | **0 sur " in m.value for m in at.markdown)          # en tête des résultats
         calendrier = next(e for e in at.dataframe if O.COLONNE_PAYEE in e.value.columns)
         assert calendrier.proto.editing_mode != calendrier.proto.EditingMode.READ_ONLY   # cochable (data_editor)
         assert calendrier.value[O.COLONNE_PAYEE].dtype == bool

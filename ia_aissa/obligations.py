@@ -319,6 +319,22 @@ def avec_payees(tableau, payees):
     return tableau.assign(**{COLONNE_PAYEE: [cle_echeance(d, o) in payees for d, o in zip(dates, tableau["Obligation"])]})
 
 
+def bilan_payees(tableau):
+    """Séance du 01/01/2027 : d'après la colonne « ✅ Payée » d'un calendrier (avec_payees), le résumé de l'année —
+    {"payees", "total", "verse", "reste"} (montants estimés du calendrier) et la phrase « 3 échéances payées sur 24
+    cette année, 20 201 DH déjà versés (estimés) ; reste 95 000 DH »."""
+    coches = [bool(v) for v in tableau[COLONNE_PAYEE]]
+    montants = [float(m or 0) for m in tableau["Montant estimé"]]
+    verse = sum(m for m, c in zip(montants, coches) if c)
+    reste = sum(m for m, c in zip(montants, coches) if not c)
+    n, total = sum(coches), len(coches)
+    somme = lambda v: f"{v:,.0f}".replace(",", " ") + " DH"
+    phrase = (f"{n} échéance{'s' if n > 1 else ''} payée{'s' if n > 1 else ''} sur {total} cette année, "
+              f"{somme(verse)} déjà versé{'s' if verse >= 2 else ''} (estimé{'s' if verse >= 2 else ''}) ; "
+              f"reste {somme(reste)} à verser.")
+    return {"payees": n, "total": total, "verse": round(verse, 2), "reste": round(reste, 2), "phrase": phrase}
+
+
 def enregistrer_coches(memoire, utilisateur, tableau, aujourdhui=None):
     """Garde les coches du calendrier (colonne « ✅ Payée ») dans la même liste que « j'ai payé la CNSS » du chat :
     les nouvelles s'ajoutent à la fin (« annule mon dernier paiement » les retire), les décochées sont retirées.

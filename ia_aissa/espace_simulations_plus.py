@@ -67,6 +67,10 @@ def construire_plus(nom, memoire, c):
             st.success("Profil retenu : demandez-moi dans le chat « qu'est-ce que je dois payer ce mois-ci ? ».")
         elif O.profil_de(memoire, utilisateur):
             st.caption("✅ Profil retenu pour vos rappels dans le chat (cliquez de nouveau pour le mettre à jour).")
+        payees = O.payees_de(memoire, utilisateur)
+        tableau = O.avec_payees(cal["tableau"], payees)
+        bilan = O.bilan_payees(tableau)                  # en tête : ce qui est déjà réglé cette année
+        (st.success if bilan["payees"] == bilan["total"] and bilan["total"] else st.info)(f"✅ {bilan['phrase']}")
         paie = O.ce_que_je_paie(forme, ca, benefice, debut, annee, salaries if masse else 0, masse)
         st.markdown("#### 💸 Ce que vous payez")
         st.dataframe(paie, hide_index=True, width="stretch")
@@ -85,11 +89,11 @@ def construire_plus(nom, memoire, c):
         if forme.endswith("auto-entrepreneur") and ca > 200_000:
             conseils.append("⚠️ Au-delà de 200 000 DH en services (500 000 DH en commerce) deux années de suite, le "
                             "statut d'auto-entrepreneur est perdu : préparez le passage au réel ou en société.")
-        payees = O.payees_de(memoire, utilisateur)
-        tableau = O.avec_payees(cal["tableau"], payees)
         r = rapport(nom, categorie_de(nom), {"Statut": forme, "Début d'activité": debut.strftime("%d/%m/%Y"),
                                                 "Année": annee, "Chiffre d'affaires HT": dh(ca), "Salariés": salaries},
-                       {"Échéances dans l'année": cal["nombre"], "Montant total estimé à verser": dh(cal["total_estime"]),
+                       {"Payées cette année": f"{bilan['payees']} sur {bilan['total']} — {dh(bilan['verse'])} déjà "
+                                              f"versés (estimés)",
+                        "Échéances dans l'année": cal["nombre"], "Montant total estimé à verser": dh(cal["total_estime"]),
                         "Prochaine échéance": f"{p['Date limite']} — {p['Obligation']}" if p else "aucune cette année"},
                        ["Chaque échéance est datée selon le texte qui la fixe (colonne « Base légale »).",
                         "Montants estimés à partir de vos chiffres : CNSS et AMO selon les taux 2026, IR des salariés "

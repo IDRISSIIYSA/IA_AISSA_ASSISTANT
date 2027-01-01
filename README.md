@@ -442,7 +442,7 @@ statut et vos chiffres ; demandez ensuite dans le chat « qu'est-ce que je dois 
 nkhalles ? ») : échéances du mois, montants estimés, base légale et prochaine échéance.
 « j'ai payé la CNSS » coche l'échéance du mois (plus rappelée), « annule mon dernier paiement » la décoche ; à
 l'ouverture, une ligne ⏰ signale une échéance non payée à moins de 5 jours.
-Dans la simulation, la colonne « ✅ Payée » du calendrier se coche et se décoche : c'est la même liste que dans le chat.
+Dans la simulation, la colonne « ✅ Payée » du calendrier se coche et se décoche : c'est la même liste que dans le chat. En tête, un résumé dit « X échéances payées sur Y cette année, Z DH déjà versés (estimés) ; reste … à verser ».
 Le profil peut inclure le loyer versé à un propriétaire particulier et les honoraires versés à des personnes
 physiques : les retenues à la source (10 % ou 15 %, CGI art. 157 et 160 bis) et leurs déclarations entrent dans le calendrier.
 Avec un chiffre d'affaires d'au moins 500 MDH, le loyer versé à une société entraîne la retenue de 5 % de la loi de
