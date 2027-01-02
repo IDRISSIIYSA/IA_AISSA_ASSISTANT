@@ -204,6 +204,12 @@ def temps_d_ouverture():
                 index="Jour", columns="Page", values="95e centile (s)")
             if len(courbe) > 1:
                 st.line_chart(courbe)
+            parts = t_j[t_j["Part du grand moteur (%)"].notna()].pivot_table(   # séance du 02/01/2027
+                index="Jour", columns="Page", values="Part du grand moteur (%)")
+            if len(parts) > 1:
+                st.caption("Part du grand moteur dans le temps des réponses, jour après jour (au-delà de 50 %, c'est "
+                           "lui qui ralentit ; en dessous, la pensée propre).")
+                st.line_chart(parts)
         else:
             st.caption("Pas encore de résumé gardé : le premier sera pris ce soir, après 20 h.")
         demarrages = chrono.tableau_demarrages(memoire())       # séance du 02/01/2027 : chaque réveil gardé

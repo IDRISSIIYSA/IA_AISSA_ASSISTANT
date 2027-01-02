@@ -1642,6 +1642,8 @@ def test_resume_du_soir_des_temps_garde_en_base(tmp_path):
     for i, d in enumerate([1.0, 2.0, 3.0, 4.0, 10.0]):
         chrono.enregistrer("page", d, soir - 3600 + i)
     chrono.enregistrer("page" + chrono.SUFFIXE_REPONSE, 12.0, soir - 60)
+    chrono._PARTS["page" + chrono.SUFFIXE_REPONSE] = [(soir - 60, 12.0, 9.0), (soir - 30, 4.0, 1.0),
+                                                       (soir - 3 * 86_400, 50.0, 50.0)]      # la dernière : trop vieille
     chrono.enregistrer("page", 99.0, soir - 2 * 86_400)                                  # hors des 24 h
     matin = soir - 13 * 3600
     assert chrono.heure_du_maroc(matin).hour == 8 and chrono.garder_resume_du_soir(mem, matin) is None
@@ -1651,6 +1653,11 @@ def test_resume_du_soir_des_temps_garde_en_base(tmp_path):
     assert r["page"] == {"n": 5, "mediane": 3.0, "p95": 10.0, "max": 10.0} and r["page — réponse"]["n"] == 1
     lignes = chrono.tendance(mem)
     assert {l["Page"] for l in lignes} == {"page", "page — réponse"} and lignes[0]["Jour"] == "2026-11-25"
+    # séance du 02/01/2027 : la part du grand moteur des réponses gardée chaque soir (10 s sur 16 s = 62 %)
+    assert r["page — réponse"]["part_moteur"] == 0.625 and r["page — réponse"]["moteur_p95"] == 9.0
+    rep = next(l for l in lignes if l["Page"] == "page — réponse")
+    assert rep["Part du grand moteur (%)"] == 62 and rep["Pensée propre p95 (s)"] == 3.0
+    assert next(l for l in lignes if l["Page"] == "page")["Part du grand moteur (%)"] is None
     vieux = {f"2026-{m:02d}-{j:02d}": {"pages": {}} for m in range(5, 9) for j in range(1, 29)}
     mem.definir_reglage(chrono.CLE_RESUMES, json.dumps(vieux))
     assert chrono.garder_resume_du_soir(mem, soir) == "2026-11-25"

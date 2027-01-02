@@ -475,7 +475,7 @@ dans les Secrets de Streamlit Cloud SAUVEGARDE_S3_ENDPOINT, SAUVEGARDE_S3_BUCKET
 Le stockage garde les 8 dernières (les plus anciennes sont supprimées par une requête signée) et, une fois par mois, la
 dernière est relue dans le stockage lui-même et restaurée dans une base de test ; le résultat s'affiche dans l'administration.
 Le panneau « ⏱️ Temps d'ouverture des pages » garde chaque soir (après 20 h, heure du Maroc — GMT depuis le
-20/09/2026) le résumé de la journée en base, pour suivre la tendance d'un redémarrage à l'autre ; il donne aussi le
+20/09/2026) le résumé de la journée en base, pour suivre la tendance d'un redémarrage à l'autre (avec, pour les réponses, la part du grand moteur et de la pensée propre, tracée jour après jour) ; il donne aussi le
 temps d'import de chaque gros module (pandas, numpy,
 PyTorch…) mesuré dans le serveur : l'accueil s'ouvre sans pandas ni PyTorch, chargés à leur premier usage. Au démarrage, un fil charge d'avance la voix
 (edge-tts, quelques secondes à froid), puis les SDK des moteurs ; leurs durées s'affichent sous le démarrage à froid. Chaque démarrage à froid (date du Maroc, secondes, pré-chauffage) est gardé en base, les 60 derniers, et tracé en courbe dans l'administration. Les cerveaux d'école sont gardés

@@ -351,6 +351,10 @@ def garder_resume_du_soir(memoire, maintenant=None):
     pages = resume(maintenant)
     if not pages:
         return None
+    for page, m in pages.items():          # séance du 02/01/2027 : part du grand moteur et pensée propre des réponses
+        p = parts(page, maintenant)
+        if p:
+            m.update(moteur_p95=p["moteur_p95"], propre_p95=p["propre_p95"], part_moteur=p["part_moteur"])
     age = age_du_processus()
     tous[jour] = {"pages": pages, "serveur_age_h": round(age / 3600, 1) if age else None,
                   "demarrage_a_froid_s": round(_DEMARRAGE["secondes"], 1) if _DEMARRAGE.get("secondes") else None}
@@ -412,6 +416,8 @@ def tendance(memoire, jours=14):
         for page, m in r["pages"].items():
             lignes.append({"Jour": jour, "Page": page, "Affichages": m["n"], "Médiane (s)": m["mediane"],
                            "95e centile (s)": m["p95"], "Maximum (s)": m["max"],
+                           "Grand moteur p95 (s)": m.get("moteur_p95"), "Pensée propre p95 (s)": m.get("propre_p95"),
+                           "Part du grand moteur (%)": round(m["part_moteur"] * 100) if "part_moteur" in m else None,
                            "Serveur démarré depuis (h)": r.get("serveur_age_h"),
                            "Démarrage à froid (s)": r.get("demarrage_a_froid_s")})
     return lignes
