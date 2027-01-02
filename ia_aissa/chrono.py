@@ -262,6 +262,56 @@ def reponse_heure(texte, maintenant=None):
     return f"Il est **{local:%H:%M}**, heure du Maroc ({nom_du_fuseau(local)}) — nous sommes le {date}."
 
 
+_MOIS_RE = "|".join(MOIS + ("fevrier", "aout", "decembre"))
+_DATE_RE = (r"(?P<j>1er|\d{1,2})(?:\s+(?P<m>" + _MOIS_RE + r")|/(?P<mn>\d{1,2}))(?:\s+|/)?(?P<a>\d{4})?")
+QUESTION_DATE = re.compile(r"(quel jour|quel jour de la semaine|c'est quel jour|tombe quel jour|combien de jours|"
+                           r"ch(h|ch)?al (dyal|men) (l')?yam|ach (men )?nhar)", re.I)
+
+
+def lire_date(texte, aujourdhui):
+    """La première date du texte (« 31 décembre », « 1er mai 2027 », « 25/03 », « 25/03/2028 ») ; sans année, la
+    prochaine à venir (aujourd'hui compris). Renvoie (date, année donnée ?) ou None."""
+    import datetime
+    m = re.search(_DATE_RE, texte or "", re.I)
+    if not m:
+        return None
+    jour = 1 if m["j"].lower() == "1er" else int(m["j"])
+    if m["m"]:
+        nom = m["m"].lower().replace("fevrier", "février").replace("aout", "août").replace("decembre", "décembre")
+        mois = MOIS.index(nom) + 1
+    else:
+        mois = int(m["mn"])
+    try:
+        if m["a"]:
+            return datetime.date(int(m["a"]), mois, jour), True
+        d = datetime.date(aujourdhui.year, mois, jour)
+        return (d if d >= aujourdhui else datetime.date(aujourdhui.year + 1, mois, jour)), False
+    except ValueError:                              # 30 février, 29 février d'une année non bissextile…
+        return None
+
+
+def nom_de_date(d):
+    return f"{JOURS[d.weekday()]} {d.day}{'er' if d.day == 1 else ''} {MOIS[d.month - 1]} {d.year}"
+
+
+def reponse_date(texte, maintenant=None):
+    """Séance du 02/01/2027 : « quel jour tombe le 31 décembre ? », « dans combien de jours est le 1er mai ? » — le
+    jour de la semaine et l'écart, comptés depuis la date du Maroc. None si ce n'est pas la question."""
+    if not QUESTION_DATE.search(texte or ""):
+        return None
+    aujourdhui = aujourdhui_au_maroc(maintenant)
+    lu = lire_date(texte, aujourdhui)
+    if lu is None:
+        return None
+    d, _ = lu
+    ecart = (d - aujourdhui).days
+    quand = ("c'est **aujourd'hui**" if ecart == 0 else "c'est **demain**" if ecart == 1 else
+             f"dans **{ecart} jours**" if ecart > 0 else f"il y a **{-ecart} jours**")
+    verbe = "tombe" if ecart >= 0 else "tombait"
+    return (f"Le {d.day}{'er' if d.day == 1 else ''} {MOIS[d.month - 1]} {d.year} {verbe} un **{JOURS[d.weekday()]}** "
+            f"— {quand} (nous sommes le {nom_de_date(aujourdhui)}, heure du Maroc).")
+
+
 def resume(maintenant=None, fenetre_s=FENETRE_ALERTE_S):
     """Par page (réponses comprises, à part) : nombre d'affichages, médiane, 95e centile et maximum sur la fenêtre."""
     maintenant = maintenant or time.time()

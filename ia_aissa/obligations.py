@@ -9,6 +9,7 @@ sont signalés comme non traités.
 
 import calendar
 import datetime
+import re
 
 
 from .chrono import aujourdhui_au_maroc
@@ -381,7 +382,8 @@ def rappel(profil, aujourdhui=None, horizon_jours=45, payees=frozenset()):
     salaries = int(profil.get("salaries") or 0)
     masse = float(profil.get("masse") or 0)
     tables = []
-    for annee in (aujourdhui.year, aujourdhui.year + 1):          # décembre : les échéances de janvier aussi
+    # l'année passée aussi : en janvier, la CNSS, l'IR et la TVA de décembre (corrigé le 02/01/2027) ; décembre : janvier
+    for annee in (aujourdhui.year - 1, aujourdhui.year, aujourdhui.year + 1):
         cal = calendrier(profil["forme"], annee, debut, float(profil.get("ca") or 0), salaries if masse else 0, masse,
                          float(profil.get("is_precedent") or 0), float(profil.get("tva_mensuelle") or 0), aujourdhui,
                          float(profil.get("loyer") or 0), float(profil.get("honoraires") or 0), float(profil.get("loyer_societe") or 0),
@@ -448,6 +450,48 @@ def reponse_rappel(memoire, utilisateur, aujourdhui=None):
     if len(r["a_venir"]):
         elements.append({"type": "tableau", "titre": "📅 Les semaines suivantes", "donnees": r["a_venir"]})
     return texte, elements
+
+
+QUESTION_DELAI = re.compile(r"(dans combien de (jours|temps)|combien de jours (me )?reste|quand (est|tombe|arrive)|"
+                            r"c'est quand|quelle (est la )?date)[^?\n]{0,60}?(échéance|obligation|déclaration|"
+                            r"\btva\b|\bcnss\b|\bir\b|\bis\b|acompte|loyers?|honoraires?|taxe professionnelle)", re.I)
+
+
+def reponse_delai(memoire, utilisateur, texte, aujourdhui=None):
+    """Séance du 02/01/2027 : « dans combien de jours est l'échéance de la TVA ? » — la prochaine échéance non payée
+    de l'obligation nommée (ou de n'importe laquelle), sa date, son jour et le nombre de jours, d'après le profil
+    retenu et la date du Maroc. None si ce n'est pas la question ; l'invitation au profil s'il manque."""
+    if not QUESTION_DELAI.search(texte or ""):
+        return None
+    profil = profil_de(memoire, utilisateur)
+    if not profil:
+        return reponse_rappel(memoire, utilisateur, aujourdhui)[0]
+    from .chrono import JOURS
+    aujourdhui = aujourdhui or aujourdhui_au_maroc()
+    motifs = [o for q, o in PAIEMENTS if re.search(q, texte.lower())]
+    payees = payees_de(memoire, utilisateur)
+    t = pd.concat([calendrier(profil["forme"], a, datetime.date.fromisoformat(profil["debut"]),
+                              float(profil.get("ca") or 0), int(profil.get("salaries") or 0),
+                              float(profil.get("masse") or 0), float(profil.get("is_precedent") or 0),
+                              float(profil.get("tva_mensuelle") or 0), aujourdhui, float(profil.get("loyer") or 0),
+                              float(profil.get("honoraires") or 0), float(profil.get("loyer_societe") or 0),
+                              float(profil.get("honoraires_societe") or 0))["tableau"]
+                   for a in (aujourdhui.year - 1, aujourdhui.year, aujourdhui.year + 1)], ignore_index=True)
+    t = t.assign(_date=pd.to_datetime(t["Date limite"], format="%d/%m/%Y").dt.date)
+    non_payee = pd.Series([cle_echeance(d, o) not in payees for d, o in zip(t["_date"], t["Obligation"])], index=t.index)
+    t = t[(t["_date"] >= aujourdhui) & non_payee]
+    if motifs:
+        t = t[t["Obligation"].str.contains("|".join(motifs), regex=True)]
+    if not len(t):
+        return ("Je ne trouve pas d'échéance à venir pour cela dans ton calendrier (profil retenu). Vérifie ton profil "
+                "dans **Simulations → Mes impôts et déclarations**.")
+    e = t.sort_values("_date").iloc[0]
+    d, n = e["_date"], (e["_date"] - aujourdhui).days
+    quand = "**aujourd'hui**" if n == 0 else "**demain**" if n == 1 else f"dans **{n} jours**"
+    montant = (", environ **" + f"{e['Montant estimé']:,.0f}".replace(",", " ") + " DH**") if e["Montant estimé"] else ""
+    return (f"⏰ Prochaine échéance : {e['Obligation']}{montant} — date limite le **{JOURS[d.weekday()]} "
+            f"{d.strftime('%d/%m/%Y')}**, {quand} (date du Maroc). _({e['Base légale']})_\n\nDéjà réglée ? Dis-moi "
+            "« j'ai payé … » : je ne te la rappellerai plus.")
 
 
 def marquer_payee(memoire, utilisateur, texte, aujourdhui=None):

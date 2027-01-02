@@ -468,7 +468,10 @@ def penser(texte, memoire=None, conclusion=None, precedente=None, utilisateur=No
         if motif.search(texte) and len(texte.split()) <= 6:
             return reponse, ["Petite conversation reconnue."], 0.95
 
-    from .chrono import reponse_heure
+    from .chrono import reponse_date, reponse_heure
+    date = reponse_date(texte)
+    if date:                                           # « quel jour tombe le 31 décembre ? » : calendrier, pas un moteur
+        return date, ["Tu demandes un jour de la semaine : je le compte depuis la date du Maroc."], 0.99
     heure = reponse_heure(texte)
     if heure:                                          # l'horloge du serveur est en UTC : l'heure légale du Maroc
         return heure, ["Tu demandes l'heure : je donne l'heure légale du Maroc, pas celle du serveur."], 0.99

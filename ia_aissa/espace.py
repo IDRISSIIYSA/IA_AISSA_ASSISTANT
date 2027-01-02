@@ -112,6 +112,14 @@ INTENTIONS = {
                              r"\s+des\s+imp[ôo]ts)\b|\bCGI,?\s*(?:l')?art(?:icle|\.)?\s*\d", re.I),
     "article_code_travail": re.compile(r"\bart(?:icle|\.)?\s*(?:\d{1,3}|premier|1er)\b[^?\n]{0,20}?\bcode\s+du\s+"
                                       r"travail\b|\bcode\s+du\s+travail,?\s*(?:l')?art(?:icle|\.)?\s*\d", re.I),
+    # séance du 02/01/2027 : « dans combien de jours est l'échéance de la TVA ? » puis « quel jour tombe le 31/12 ? »
+    "delai_echeance": re.compile(r"(dans combien de (jours|temps)|combien de jours (me )?reste|quand (est|tombe|arrive)|"
+                                 r"c'est quand)[^?\n]{0,60}?(échéance|obligation|\btva\b|\bcnss\b|acompte|"
+                                 r"taxe professionnelle)", re.I),
+    "date_jour": re.compile(r"(quel jour|combien de jours)[^?\n]{0,40}?\b(1er|\d{1,2})(\s+(janvier|f[ée]vrier|mars|avril|"
+                            r"mai|juin|juillet|ao[ûu]t|septembre|octobre|novembre|d[ée]cembre)|/\d{1,2})|\b(1er|\d{1,2})"
+                            r"(\s+(janvier|f[ée]vrier|mars|avril|mai|juin|juillet|ao[ûu]t|septembre|octobre|novembre|"
+                            r"d[ée]cembre)|/\d{1,2})[^?\n]{0,30}?quel jour", re.I),
     "heure": re.compile(r"(quelle heure (est[- ]il|il est)|il est quelle heure|l'heure (qu'il est|actuelle|au maroc)|"
                         r"ch(h|ch)?al (f|fi) ssa3a|chhal ssa3a)", re.I),
     "comptes_courants": re.compile(r"comptes?\s+courants?\s+(d['’\s]\s*|des\s+)?associ", re.I),

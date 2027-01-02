@@ -832,7 +832,8 @@ def test_taxe_professionnelle_declarations_du_31_janvier_et_exoneration_de_5_ans
     O.garder_profil(mem, "Aissa", {"forme": O.FORMES[0], "debut": datetime.date(2015, 1, 1), "ca": 1e6, "salaries": 0,
                                    "masse": 0, "is_precedent": 0, "tva_mensuelle": 0})
     jan = datetime.date(2027, 1, 20)
-    assert "Taxe professionnelle" in O.rappel_discret(mem, "Aissa", datetime.date(2027, 1, 28))
+    assert "31/01" in O.rappel_discret(mem, "Aissa", datetime.date(2027, 1, 28))   # avec la TVA de 12/2026 (même jour)
+    assert "Taxe professionnelle" in O.reponse_rappel(mem, "Aissa", datetime.date(2027, 1, 28))[0]
     cochees = O.marquer_payee(mem, "Aissa", "j'ai fait la déclaration de taxe professionnelle", jan)[1]
     assert cochees and cochees[0]["Obligation"].startswith("Taxe professionnelle")
 
@@ -1550,3 +1551,37 @@ def test_chaque_demarrage_a_froid_garde_en_base(tmp_path):
         chrono.garder_demarrage(mem, {}, (), t0 + 7200 + i)
     assert len(chrono.demarrages(mem)) == chrono.GARDER_DEMARRAGES and chrono.demarrages(mem)[-1]["secondes"] == 64.0
     chrono.reinitialiser()
+
+
+def test_quel_jour_tombe_une_date_et_delai_d_une_echeance(tmp_path):
+    """Séance du 02/01/2027 : « quel jour tombe le 31 décembre ? » (jour de la semaine et écart depuis la date du
+    Maroc) et « dans combien de jours est l'échéance de la TVA ? » (prochaine échéance non payée du profil). En
+    janvier, les échéances de décembre (CNSS du 10, IR et TVA du 31) ne doivent plus manquer au rappel du mois."""
+    import datetime
+    from ia_aissa import chrono, obligations as O
+    from ia_aissa.espace import intention
+    from ia_aissa.memoire import Memoire
+    t = 1_798_848_000.0                                                      # samedi 02/01/2027 00:00 (GMT)
+    assert "**vendredi** — dans **363 jours**" in chrono.reponse_date("quel jour tombe le 31 décembre ?", t)
+    assert "1er mai 2027 tombe un **samedi**" in chrono.reponse_date("le 1er mai 2027 c'est quel jour ?", t)
+    assert "25 mars 2027 tombe un **jeudi** — dans **82 jours**" in chrono.reponse_date("dans combien de jours est le 25/03 ?", t)
+    assert "tombait un **jeudi** — il y a **366 jours**" in chrono.reponse_date("quel jour tombe le 1er janvier 2026", t)
+    assert "c'est **aujourd'hui**" in chrono.reponse_date("quel jour tombe le 2 janvier", t)
+    assert chrono.reponse_date("quel jour tombe le 30 février", t) is None and chrono.reponse_date("31 décembre", t) is None
+    assert intention("quel jour tombe le 31 décembre ?") == "date_jour"
+    assert intention("dans combien de jours est l'échéance de la TVA ?") == "delai_echeance"
+    assert intention("quelle heure est-il") == "heure"
+    j = datetime.date(2027, 1, 2)
+    profil = {"forme": O.FORMES[0], "debut": datetime.date(2015, 1, 1), "ca": 3e6, "salaries": 3, "masse": 30_000,
+              "is_precedent": 40_000, "tva_mensuelle": 10_000}
+    assert O.rappel({**profil, "debut": "2015-01-01"}, j)["ce_mois"]["Date limite"].tolist().count("10/01/2027") == 1
+    mem = Memoire(f"sqlite:///{tmp_path / 'm.db'}")
+    assert "j'ai besoin de ton profil" in O.reponse_delai(mem, "Aissa", "quand tombe la CNSS ?", j)
+    O.garder_profil(mem, "Aissa", profil)
+    tva = O.reponse_delai(mem, "Aissa", "dans combien de jours est l'échéance de la TVA ?", j)
+    assert "TVA du mois 12/2026" in tva and "**dimanche 31/01/2027**, dans **29 jours**" in tva and "10 000 DH" in tva
+    assert "salaires de 12/2026" in O.reponse_delai(mem, "Aissa", "quand tombe la CNSS ?", j)
+    O.marquer_payee(mem, "Aissa", "j'ai payé la CNSS", j)
+    assert "salaires de 01/2027" in O.reponse_delai(mem, "Aissa", "quand tombe la CNSS ?", j)      # payée : la suivante
+    assert "acompte provisionnel n° 1" in O.reponse_delai(mem, "Aissa", "c'est quand l'acompte d'IS ?", j)
+    assert O.reponse_delai(mem, "Aissa", "quel temps fait-il ?", j) is None

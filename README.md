@@ -177,6 +177,8 @@ Face à une formulation nouvelle, sa confiance baisse : l'assistante vérifie et
 - **Reconnaissance** : il reconnaît les personnes autorisées à la caméra (OpenCV YuNet + SFace, sur le serveur ;
   seules les empreintes sont gardées, dans la mémoire) et les salue selon l'heure du Maroc. À « quelle heure est-il ? », il répond par l'heure légale du Maroc (GMT
   depuis le 20/09/2026) et la date du jour ; échéances, quotas et sauvegardes suivent aussi la date marocaine.
+  À « quel jour tombe le 31 décembre ? », il donne le jour de la semaine et le nombre de jours ; à « dans combien de jours
+  est l'échéance de la TVA ? » (ou de la CNSS, de l'acompte d'IS…), la prochaine échéance non payée de votre profil.
 - **Mémoire** : en ouvrant une conversation, il rappelle la précédente et ce qu'il sait de vous.
 - **Étude autonome** (`ia_aissa/autonomie.py`) : chaque question à laquelle il ne sait pas répondre avec
   assurance devient une lacune ; dès trois lacunes, il les étudie seul avec son moteur de conversation,

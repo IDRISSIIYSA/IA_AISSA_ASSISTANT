@@ -1113,6 +1113,16 @@ def traiter(r, utilisateur, texte, fichiers):
         exacte = article_du_travail(texte, mem, utilisateur)
         if exacte:                      # place dans le code (livre, titre, chapitre) et lien officiel, puis le texte lu
             return exacte[0], [], [{"outil": "pensee_propre", "entree": "article du Code du travail"}], "juriste", "normal"
+    if voulu == "delai_echeance":
+        from .obligations import reponse_delai
+        delai = reponse_delai(mem, utilisateur, texte)
+        if delai:                       # la prochaine échéance nommée, comptée depuis la date du Maroc
+            return delai, [], [{"outil": "pensee_propre", "entree": "délai d'une échéance"}], "comptable", "normal"
+    if voulu == "date_jour":
+        from .chrono import reponse_date
+        date = reponse_date(texte)
+        if date:                        # jour de la semaine et écart, depuis la date du Maroc (pas celle du serveur)
+            return date, [], [{"outil": "pensee_propre", "entree": "date du Maroc"}], "compagnon", "normal"
     if voulu == "heure":
         from .chrono import reponse_heure
         heure = reponse_heure(texte)
