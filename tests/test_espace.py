@@ -469,6 +469,8 @@ def test_simulations_dans_une_seule_liste_deroulante(tmp_path, monkeypatch):
     liste = at.sidebar.selectbox[0]
     assert len(at.sidebar.selectbox) == 1 and liste.value is None and not at.sidebar.expander
     assert len(liste.options) == sum(len(v) for v in CATEGORIES.values())
+    heure = at.sidebar.caption[0].value                   # séance du 02/01/2027 : l'heure du Maroc, en petit, en haut
+    assert heure.startswith("🕐 Au Maroc : **") and "(GMT" in heure and "heure du Maroc" in heure
     liste.select("👥 Bulletin de paie complet").run()
     assert not at.exception and at.session_state["simulation"] == "Bulletin de paie complet"
     assert any(m.value == "### Bulletin de paie complet" for m in at.markdown) and len(at.chat_input) == 0

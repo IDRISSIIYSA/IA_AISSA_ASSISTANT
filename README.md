@@ -179,6 +179,8 @@ Face à une formulation nouvelle, sa confiance baisse : l'assistante vérifie et
   depuis le 20/09/2026) et la date du jour ; échéances, quotas et sauvegardes suivent aussi la date marocaine.
   À « quel jour tombe le 31 décembre ? », il donne le jour de la semaine et le nombre de jours ; à « dans combien de jours
   est l'échéance de la TVA ? » (ou de la CNSS, de l'acompte d'IS…), la prochaine échéance non payée de votre profil.
+  En haut de la barre latérale, l'heure du Maroc et la date s'affichent en petit (mises à jour chaque minute), pour les
+  visiteurs de l'étranger.
 - **Mémoire** : en ouvrant une conversation, il rappelle la précédente et ce qu'il sait de vous.
 - **Étude autonome** (`ia_aissa/autonomie.py`) : chaque question à laquelle il ne sait pas répondre avec
   assurance devient une lacune ; dès trois lacunes, il les étudie seul avec son moteur de conversation,

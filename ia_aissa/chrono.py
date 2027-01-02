@@ -312,6 +312,13 @@ def reponse_date(texte, maintenant=None):
             f"— {quand} (nous sommes le {nom_de_date(aujourdhui)}, heure du Maroc).")
 
 
+def ligne_heure(maintenant=None):
+    """Séance du 02/01/2027 : la petite ligne de la barre latérale — l'heure légale du Maroc, son fuseau et la date,
+    pour que les visiteurs de l'étranger sachent à quelle heure tombent les échéances."""
+    local = heure_du_maroc(maintenant)
+    return f"🕐 Au Maroc : **{local:%H:%M}** ({nom_du_fuseau(local)}) · {nom_de_date(local.date())}"
+
+
 def resume(maintenant=None, fenetre_s=FENETRE_ALERTE_S):
     """Par page (réponses comprises, à part) : nombre d'affichages, médiane, 95e centile et maximum sur la fenêtre."""
     maintenant = maintenant or time.time()

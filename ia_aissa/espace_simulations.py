@@ -102,6 +102,7 @@ def barre_laterale():
 
     actuelle = st.session_state.get("simulation")
     with st.sidebar:
+        heure_du_maroc_laterale()
         st.markdown("## 🧮 Simulations")
         st.caption(f"{len(toutes)} simulations et guides, classés par type. Résultats justifiés (lois, articles, année, "
                    "taux) et rapport PDF traçable.")
@@ -112,6 +113,13 @@ def barre_laterale():
         if actuelle:
             st.button("✖ Fermer la simulation", width="stretch", on_click=naviguer)
     return actuelle
+
+
+@st.fragment(run_every=60)
+def heure_du_maroc_laterale():
+    """L'heure du Maroc en petit, redessinée seule chaque minute (le reste de la page ne se relance pas)."""
+    from .chrono import ligne_heure
+    st.caption(ligne_heure() + " — dates limites comptées à l'heure du Maroc.")
 
 
 MODES = ["💬 Chat avec IA AISSA", "🧮 Simulations et guides"]
