@@ -328,6 +328,17 @@ def resume_du_soir():
         return None
 
 
+def demarrage_garde():
+    """À chaque visite : le démarrage à froid de ce serveur est gardé en base (une fois, après le pré-chauffage), pour
+    suivre son évolution dans l'administration. Une erreur de base ne gêne jamais la page."""
+    from .assistant import MODULES_PRECHAUFFES, PRECHAUFFAGE
+    from .chrono import garder_demarrage
+    try:
+        return garder_demarrage(memoire(), PRECHAUFFAGE, MODULES_PRECHAUFFES)
+    except Exception:
+        return None
+
+
 def repas_du_jour():
     """À chaque visite : si IA AISSA n'a pas encore mangé aujourd'hui, elle lit en arrière-plan l'article de Wikipédia
     qui répond à une de ses lacunes (au plus un appel au grand moteur par jour). Secret facultatif :

@@ -206,6 +206,18 @@ def temps_d_ouverture():
                 st.line_chart(courbe)
         else:
             st.caption("Pas encore de résumé gardé : le premier sera pris ce soir, après 20 h.")
+        demarrages = chrono.tableau_demarrages(memoire())       # séance du 02/01/2027 : chaque réveil gardé
+        st.markdown(f"**Démarrages à froid gardés** ({len(demarrages)} sur les {chrono.GARDER_DEMARRAGES} derniers, "
+                    "heure du Maroc)")
+        if demarrages:
+            t_d = pd.DataFrame(demarrages)
+            if len(t_d) > 1:
+                st.line_chart(t_d.iloc[::-1].set_index("Quand (heure du Maroc)")[["Démarrage à froid (s)",
+                                                                                  "Pré-chauffage (s)"]])
+            st.dataframe(t_d, hide_index=True, width="stretch")
+        else:
+            st.caption("Pas encore de démarrage gardé : le prochain réveil du serveur sera noté ici, après son "
+                       "pré-chauffage.")
         st.markdown("**Temps d'import des gros modules** (mesuré au premier import dans ce serveur, sous-modules compris)")
         st.dataframe(chrono.temps_imports(), hide_index=True, width="stretch")
         st.caption("💤 = pas encore chargé : importé seulement à son premier usage (pandas au premier tableau, PyTorch au "

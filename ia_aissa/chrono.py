@@ -303,6 +303,51 @@ def garder_resume_du_soir(memoire, maintenant=None):
     return jour
 
 
+CLE_DEMARRAGES = "chrono:demarrages"
+GARDER_DEMARRAGES = 60            # les 60 derniers démarrages à froid (environ deux mois de réveils)
+ATTENTE_PRECHAUFFAGE_S = 120      # au-delà, le démarrage est gardé même si le pré-chauffage n'a pas fini
+
+
+def demarrages(memoire):
+    """Les démarrages à froid gardés, du plus ancien au plus récent : [{"quand", "secondes", "page", "prechauffage"}]."""
+    import json
+    brut = memoire.reglage(CLE_DEMARRAGES) if memoire is not None else None
+    return json.loads(brut) if brut else []
+
+
+def garder_demarrage(memoire, prechauffage, modules_attendus=(), maintenant=None):
+    """Séance du 02/01/2027 : à chaque visite, garde UNE fois par processus le démarrage à froid mesuré (date du Maroc,
+    secondes, première page, pré-chauffage module par module), dès que le pré-chauffage a fini (ou après
+    ATTENTE_PRECHAUFFAGE_S). Renvoie l'entrée gardée, ou None (déjà gardé, rien mesuré, pré-chauffage en cours)."""
+    import json
+    if _DEMARRAGE.get("garde") or not _DEMARRAGE.get("secondes"):
+        return None
+    maintenant = maintenant or time.time()
+    _DEMARRAGE.setdefault("premier_affichage", maintenant)
+    fini = all(m in prechauffage for m in modules_attendus)
+    if not fini and maintenant - _DEMARRAGE["premier_affichage"] < ATTENTE_PRECHAUFFAGE_S:
+        return None
+    entree = {"quand": heure_du_maroc(maintenant).strftime("%Y-%m-%d %H:%M"),
+              "secondes": round(_DEMARRAGE["secondes"], 1), "page": _DEMARRAGE.get("page"),
+              "prechauffage": {m: prechauffage.get(m) for m in modules_attendus}}
+    _DEMARRAGE["garde"] = True                    # même si l'écriture échoue : pas de nouvelle tentative à chaque page
+    tous = (demarrages(memoire) + [entree])[-GARDER_DEMARRAGES:]
+    memoire.definir_reglage(CLE_DEMARRAGES, json.dumps(tous, ensure_ascii=False))
+    return entree
+
+
+def tableau_demarrages(memoire):
+    """Les démarrages gardés pour l'administration (les plus récents d'abord), avec le total du pré-chauffage."""
+    lignes = []
+    for d in reversed(demarrages(memoire)):
+        chauffe = d.get("prechauffage") or {}
+        duree = sum(v for v in chauffe.values() if v is not None)
+        lignes.append({"Quand (heure du Maroc)": d["quand"], "Démarrage à froid (s)": d["secondes"],
+                       "Première page": d.get("page") or "", "Pré-chauffage (s)": round(duree, 1) if chauffe else None,
+                       "Échecs du pré-chauffage": ", ".join(m for m, v in chauffe.items() if v is None)})
+    return lignes
+
+
 def tendance(memoire, jours=14):
     """Les résumés gardés, une ligne par jour et par page (les plus récents d'abord), pour l'administration."""
     lignes = []

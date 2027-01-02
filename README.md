@@ -474,7 +474,7 @@ Le panneau « ⏱️ Temps d'ouverture des pages » garde chaque soir (après 20
 20/09/2026) le résumé de la journée en base, pour suivre la tendance d'un redémarrage à l'autre ; il donne aussi le
 temps d'import de chaque gros module (pandas, numpy,
 PyTorch…) mesuré dans le serveur : l'accueil s'ouvre sans pandas ni PyTorch, chargés à leur premier usage. Au démarrage, un fil charge d'avance la voix
-(edge-tts, quelques secondes à froid), puis les SDK des moteurs ; leurs durées s'affichent sous le démarrage à froid. Les cerveaux d'école sont gardés
+(edge-tts, quelques secondes à froid), puis les SDK des moteurs ; leurs durées s'affichent sous le démarrage à froid. Chaque démarrage à froid (date du Maroc, secondes, pré-chauffage) est gardé en base, les 60 derniers, et tracé en courbe dans l'administration. Les cerveaux d'école sont gardés
 en mémoire en float16 (moitié moins de mémoire, examen identique) ; les fichiers et les révisions restent en float32.
 L'int8 a été mesuré (11/12/2026) et écarté : deux fois plus lent que le float16 sur ces petits réseaux, et moins juste pour 15 cerveaux.
 Pour les réponses, le tableau sépare l'attente du grand moteur (appels réseau) de la pensée propre (cerveaux, lecture,

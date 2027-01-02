@@ -1519,3 +1519,34 @@ def test_taux_de_l_is_d_un_exercice_en_tableau():
     assert "| Bénéfice net fiscal | 2025 | **2026** |" in banque and "**40 %**" in banque and "Bank Al-Maghrib" in banque
     assert "| Bénéfice net fiscal | **2022** | 2023 |" in tableau_is(2022)
     assert "industrielles" in penser("taux de l'IS 2025 pour une société industrielle", None)[0]
+
+
+def test_chaque_demarrage_a_froid_garde_en_base(tmp_path):
+    """Séance du 02/01/2027 : chaque démarrage à froid (date du Maroc, secondes, pré-chauffage) est gardé en base, une
+    fois par processus et après le pré-chauffage, pour tracer son évolution dans l'administration."""
+    from ia_aissa import chrono
+    from ia_aissa.memoire import Memoire
+    mem = Memoire(f"sqlite:///{tmp_path / 'm.db'}")
+    chrono.reinitialiser()
+    t0 = 1_798_761_600.0                                                     # 01/01/2027 00:00 UTC
+    assert chrono.garder_demarrage(mem, {}, ("edge_tts",), t0) is None                  # rien mesuré
+    chrono._DEMARRAGE.update(secondes=14.26, page="page")
+    assert chrono.garder_demarrage(mem, {}, ("edge_tts", "openai"), t0) is None         # pré-chauffage en cours
+    e = chrono.garder_demarrage(mem, {"edge_tts": 3.9, "openai": None}, ("edge_tts", "openai"), t0 + 5)
+    assert e == {"quand": "2027-01-01 00:00", "secondes": 14.3, "page": "page",
+                 "prechauffage": {"edge_tts": 3.9, "openai": None}}       # heure du Maroc (GMT depuis le 20/09/2026)
+    assert chrono.garder_demarrage(mem, {"edge_tts": 1}, ("edge_tts",), t0 + 60) is None  # une fois par processus
+    chrono.reinitialiser()                                                   # nouveau processus, pré-chauffage bloqué
+    chrono._DEMARRAGE.update(secondes=9.0, page="page")
+    assert chrono.garder_demarrage(mem, {}, ("edge_tts",), t0 + 3600) is None
+    assert chrono.garder_demarrage(mem, {}, ("edge_tts",), t0 + 3600 + chrono.ATTENTE_PRECHAUFFAGE_S)["secondes"] == 9.0
+    assert [d["secondes"] for d in chrono.demarrages(mem)] == [14.3, 9.0]
+    lignes = chrono.tableau_demarrages(mem)
+    assert lignes[0]["Démarrage à froid (s)"] == 9.0 and lignes[0]["Échecs du pré-chauffage"] == "edge_tts"
+    assert lignes[1]["Pré-chauffage (s)"] == 3.9 and lignes[1]["Échecs du pré-chauffage"] == "openai"
+    for i in range(chrono.GARDER_DEMARRAGES + 5):                           # les 60 derniers seulement
+        chrono.reinitialiser()
+        chrono._DEMARRAGE.update(secondes=float(i), page="page")
+        chrono.garder_demarrage(mem, {}, (), t0 + 7200 + i)
+    assert len(chrono.demarrages(mem)) == chrono.GARDER_DEMARRAGES and chrono.demarrages(mem)[-1]["secondes"] == 64.0
+    chrono.reinitialiser()

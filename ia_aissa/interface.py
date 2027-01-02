@@ -35,7 +35,7 @@ from .invention import annonce_darija, debattre, evoluer
 from .langues import (ECRITURE_ARABE, LANGUES, detecter_langue, partie_dans_la_langue, phrase_a_travailler,
                       phrases_du_theme, theme_atelier, voix_de_la_phrase)
 from .memoire import historique_api
-from .partage import broutage_autonome, etat_memoire, memoire, memoire_du_serveur, repas_du_jour, resume_du_soir, \
+from .partage import broutage_autonome, demarrage_garde, etat_memoire, memoire, memoire_du_serveur, repas_du_jour, resume_du_soir, \
     sauvegarde_auto, secret, ligne_memoire_visiteur, retenter_memoire
 from .parole import charger_oreille, extrait_a_lire, synthetiser, transcrire
 from .reconnaissance import Yeux, moment_de_la_journee, qui_est_ce
@@ -1404,6 +1404,7 @@ def application():
         broutage_autonome()             # le travailleur autonome (démarré une seule fois par serveur)
         repas_du_jour()                 # une lacune nourrie par jour, en arrière-plan
         resume_du_soir()                # le soir, résumé des temps d'ouverture gardé en base (tendance)
+        demarrage_garde()               # chaque démarrage à froid gardé en base (courbe dans l'administration)
         sauvegarde_auto()               # chaque semaine, si un stockage objet est configuré (secrets SAUVEGARDE_S3_…)
         memoire_du_serveur()            # un point par heure : courbe de la mémoire du processus
         retenter_memoire()              # base injoignable (quota, panne) : nouvelle tentative au plus tous les 1/4 h
